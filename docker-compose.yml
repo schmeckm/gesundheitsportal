@@ -1,0 +1,34 @@
+services:
+  portal:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Zurich
+      DB_PATH: /data/health.db
+      SCAN_DIR: /data/scans
+    volumes:
+      - portal-data:/data
+    ports:
+      # BIND_ADDRESS auf die Tailscale-IP des Servers setzen, dann ist nur das VPN erreichbar
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Manuell starten: docker compose run --rm backup
+  backup:
+    image: restic/restic:latest
+    env_file: .env
+    volumes:
+      - portal-data:/data:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["restic backup /data && restic forget --keep-daily 14 --keep-weekly 8 --prune"]
+    profiles: ["backup"]
+
+volumes:
+  portal-data:

@@ -1,0 +1,128 @@
+import { db } from './db.js';
+
+// Der Code rechnet, Claude erklärt. Diese Datei liefert nur Zahlen.
+const MIN_PAIRS = 5; // darunter keine Korrelation, nur Anzahl
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const round = (x) => (x == null ? null : Math.round(x * 100) / 100);
+
+function pearson(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - mx, dy = ys[i] - my;
+    sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
+  }
+  if (sxx === 0 || syy === 0) return null;
+  return sxy / Math.sqrt(sxx * syy);
+}
+
+function mean(list) {
+  return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
+}
+
+// Mittel der Apple-Werte in den 7 Tagen bis zu einem Labordatum
+function weekBefore(parameter, day) {
+  const rows = db
+    .prepare(`SELECT value FROM measurements
+              WHERE parameter = ? AND source = 'apple' AND value IS NOT NULL
+                AND measured_on BETWEEN date(?, '-7 day') AND ?`)
+    .all(parameter, day, day);
+  return rows.length ? mean(rows.map((r) => r.value)) : null;
+}
+
+function refStatus(v, lo, hi) {
+  if (v == null) return 'unbekannt';
+  if (lo != null && v < lo) return 'unter Referenz';
+  if (hi != null && v > hi) return 'über Referenz';
+  if (lo == null && hi == null) return 'ohne Referenz';
+  return 'im Referenzbereich';
+}
+
+function labParameters() {
+  return db.prepare(`SELECT DISTINCT parameter FROM measurements WHERE source != 'apple' ORDER BY parameter`).all().map((r) => r.parameter);
+}
+
+function appleParameters() {
+  return db.prepare(`SELECT DISTINCT parameter FROM measurements WHERE source = 'apple' ORDER BY parameter`).all().map((r) => r.parameter);
+}
+
+export function buildSummary() {
+  const labs = labParameters().map((p) => {
+    const pts = db
+      .prepare(`SELECT measured_on AS d, value AS v, unit, ref_low, ref_high FROM measurements
+                WHERE parameter = ? AND source != 'apple' AND value IS NOT NULL AND measured_on GLOB '[0-9][0-9][0-9][0-9]-*'
+                ORDER BY measured_on`)
+      .all(p);
+    if (!pts.length) return null;
+    const last = pts[pts.length - 1];
+    return {
+      parameter: p,
+      unit: last.unit,
+      messungen: pts.length,
+      letzter_wert: last.v,
+      letztes_datum: last.d,
+      referenz: refStatus(last.v, last.ref_low, last.ref_high),
+      verlauf: pts.length >= 2
+        ? { von: pts[0].d, bis: last.d, erster: pts[0].v, letzter: last.v,
+            aenderung_prozent: pts[0].v ? round(((last.v - pts[0].v) / Math.abs(pts[0].v)) * 100) : null }
+        : null,
+    };
+  }).filter(Boolean);
+
+  // Apple: Mittel der letzten 30 Tage gegen die 30 Tage davor
+  const apple = appleParameters().map((p) => {
+    const rows = db.prepare(`
+      SELECT measured_on AS d, value AS v FROM measurements
+      WHERE parameter = ? AND source = 'apple' AND value IS NOT NULL
+        AND measured_on >= date('now', '-60 day')
+      ORDER BY measured_on`).all(p);
+    if (!rows.length) return null;
+    const recent = rows.filter((r) => r.d >= db.prepare("SELECT date('now','-30 day') AS d").get().d).map((r) => r.v);
+    const before = rows.filter((r) => r.d < db.prepare("SELECT date('now','-30 day') AS d").get().d).map((r) => r.v);
+    const mr = mean(recent), mb = mean(before);
+    return {
+      parameter: p,
+      tage_gesamt: rows.length,
+      mittel_letzte_30_tage: round(mr),
+      mittel_davor_30_tage: round(mb),
+      veraenderung_prozent: mr != null && mb ? round(((mr - mb) / Math.abs(mb)) * 100) : null,
+    };
+  }).filter(Boolean);
+
+  // Korrelation: Laborwert gegen Apple-Mittel der 7 Tage davor
+  const korrelationen = [];
+  for (const lab of labs) {
+    const labPts = db
+      .prepare(`SELECT measured_on AS d, value AS v FROM measurements
+                WHERE parameter = ? AND source != 'apple' AND value IS NOT NULL AND measured_on GLOB '[0-9][0-9][0-9][0-9]-*'`)
+      .all(lab.parameter);
+    for (const a of apple) {
+      const xs = [], ys = [];
+      for (const pt of labPts) {
+        if (!DAY_RE.test(pt.d)) continue;
+        const avg = weekBefore(a.parameter, pt.d);
+        if (avg != null) { xs.push(avg); ys.push(pt.v); }
+      }
+      if (xs.length === 0) continue;
+      const entry = { laborwert: lab.parameter, apple: a.parameter, paare: xs.length };
+      if (xs.length >= MIN_PAIRS) {
+        const r = pearson(xs, ys);
+        entry.korrelation = round(r);
+        entry.hinweis = 'Zusammenhang, keine Ursache. Bei so wenigen Messpunkten schwach belastbar.';
+      } else {
+        entry.hinweis = `Zu wenige Messpunkte (mind. ${MIN_PAIRS} nötig), keine Aussage möglich.`;
+      }
+      korrelationen.push(entry);
+    }
+  }
+
+  return {
+    erstellt: new Date().toISOString(),
+    laborwerte: labs,
+    apple_verlauf_60_tage: apple,
+    korrelationen,
+  };
+}

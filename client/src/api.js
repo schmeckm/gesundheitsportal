@@ -1,0 +1,37 @@
+// Einheitlicher Aufruf der Schnittstellen. Bei 401 wird die Anmeldung zurückgesetzt.
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function api(path, opts = {}) {
+  const isForm = opts.body instanceof FormData;
+  const headers = { ...(opts.body && !isForm ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}) };
+  const res = await fetch(path, { credentials: 'same-origin', ...opts, headers });
+  if (res.status === 401 && path !== '/api/me' && path !== '/api/login') {
+    window.dispatchEvent(new Event('session-ended'));
+  }
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || `Fehler ${res.status}`);
+  return data;
+}
+
+export const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+export const put = (path, body) => api(path, { method: 'PUT', body: JSON.stringify(body) });
+export const patch = (path, body) => api(path, { method: 'PATCH', body: JSON.stringify(body) });
+
+export const esc = (s) => String(s ?? '');
+
+export function fmtDate(d) {
+  if (!d) return 'ohne Datum';
+  const [y, m, t] = String(d).slice(0, 10).split('-');
+  return y && m && t ? `${t}.${m}.${y}` : String(d);
+}
