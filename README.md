@@ -9,7 +9,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal. Befunde hochladen, Labor
 ## Was das Portal kann
 
 - Befunde (PDF, JPG, PNG) hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt und können von Hand korrigiert werden.
-- Verlauf einzelner Werte mit Referenzbereich.
+- Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Medikamente und Einnahmezeiten erfassen, zum Beispiel L-Thyroxin morgens oder abends.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.

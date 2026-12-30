@@ -3,6 +3,7 @@ import { LogOut, Stethoscope } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
 import { Verlauf, Chat, Befund, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
+import { Verlaeufe } from './trends.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
 export default function App() {
@@ -41,6 +42,7 @@ export default function App() {
       <main className="grid">
         <Verlauf key={'v' + refresh} />
         <Chat />
+        <Verlaeufe key={'t' + refresh} />
         <Befund onDone={bump} />
         <Einnahme onSaved={bump} />
         <Profil />

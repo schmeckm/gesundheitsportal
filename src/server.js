@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { db } from './db.js';
 import { encrypt } from './crypto.js';
 import { extractDocument, callClaude } from './extract.js';
+import { buildSeries, buildEvents } from './trends.js';
 import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary } from './analysis.js';
@@ -200,6 +201,15 @@ app.get('/api/values', (req, res) => {
       `)
       .all(req.query.parameter || ''),
   );
+});
+
+// Alle Laborwerte auf einmal, dazu Dosisänderungen und neue Präparate
+app.get('/api/trends', (req, res) => {
+  const rows = db
+    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab FROM measurements WHERE source != 'apple'")
+    .all();
+  const intakes = db.prepare('SELECT medication, dose, taken_at, slot FROM intakes').all();
+  res.json({ ...buildSeries(rows), events: buildEvents(intakes) });
 });
 
 // ---- Dr. Assistant ----

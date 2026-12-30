@@ -31,8 +31,9 @@ export function Verlauf() {
   }, [param]);
 
   const labels = rows.map((r) => r.measured_on);
-  const lo = rows.find((r) => r.ref_low != null)?.ref_low;
-  const hi = rows.find((r) => r.ref_high != null)?.ref_high;
+  // Referenzbereich aus dem jeweiligen Befund, nicht aus dem ersten
+  const hasLo = rows.some((r) => r.ref_low != null);
+  const hasHi = rows.some((r) => r.ref_high != null);
   const datasets = [{
     label: param,
     data: rows.map((r) => r.value),
@@ -43,8 +44,8 @@ export function Verlauf() {
     pointRadius: 4,
     pointBackgroundColor: '#8b5cf6',
   }];
-  if (lo != null) datasets.push({ label: 'Ref. min', data: labels.map(() => lo), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
-  if (hi != null) datasets.push({ label: 'Ref. max', data: labels.map(() => hi), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
+  if (hasLo) datasets.push({ label: 'Ref. min', data: rows.map((r) => r.ref_low), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
+  if (hasHi) datasets.push({ label: 'Ref. max', data: rows.map((r) => r.ref_high), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
 
   return (
     <Card title="Verlauf" icon={<Activity size={16} />}>
