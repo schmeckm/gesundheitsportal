@@ -24,6 +24,6 @@ COPY --from=client /app/dist ./dist
 RUN mkdir -p /data && chown node:node /data
 USER node
 
-ENV NODE_ENV=production
+ENV NODE_ENV=production DB_PATH=/data/health.db SCAN_DIR=/data/scans
 EXPOSE 3000
 CMD ["node", "src/server.js"]

@@ -62,10 +62,11 @@ nano .env
 
 Wichtige Werte:
 
-- `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach werden sie nicht mehr gelesen.
+- `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal unter Profil.
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: die Tailscale-Adresse des Servers, damit das Portal nur im VPN erreichbar ist. Ohne Eintrag gilt `127.0.0.1`, dann ist es nur auf dem Server selbst erreichbar.
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
+- `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `COOKIE_SECURE`: auf `false` lassen, solange kein HTTPS davor liegt.
 
 **5. Starten**
@@ -74,6 +75,8 @@ Wichtige Werte:
 docker compose up -d --build
 docker compose logs -f portal
 ```
+
+Fehlt ein Pflichtwert, steht im Log, welcher.
 
 Im Browser auf einem Gerät im Tailscale-Netz öffnest du `http://<BIND_ADDRESS>:3000`. Die Anmeldung läuft über das Formular, die Sitzung bleibt sieben Tage auf dem Gerät.
 
@@ -90,24 +93,47 @@ Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten.
 
 Das Backup läuft mit restic und ist ein eigener Dienst, den du von Hand startest.
 
+`RESTIC_REPOSITORY` und `RESTIC_PASSWORD` stehen in der `.env`. Bewahre das Passwort auch ausserhalb des Servers auf, sonst ist das Backup wertlos.
+
+**Einmalig: Repository anlegen**
+
 ```bash
-docker compose run --rm -e RESTIC_REPOSITORY -e RESTIC_PASSWORD backup
+docker compose run --rm backup "restic init"
 ```
 
-Beim ersten Mal muss das Repository einmal angelegt werden (`restic init`). Eine Wiederherstellung solltest du testen, bevor du den ersten echten Befund einträgst.
+**Backup erstellen**
+
+Das Portal kurz anhalten, damit die Datenbank vollständig gesichert wird:
+
+```bash
+docker compose stop portal
+docker compose run --rm backup
+docker compose start portal
+```
+
+**Wiederherstellung testen**
+
+Vor dem ersten echten Befund einmal ausführen. Der Befehl schreibt in den Ordner `restore` und ändert die laufenden Daten nicht:
+
+```bash
+mkdir -p restore
+docker compose run --rm -v "$PWD/restore:/restore" backup "restic restore latest --target /restore && ls -la /restore/data"
+```
+
+Im Ordner `restore/data` liegen danach `health.db` (mit zwei Begleitdateien) und `scans`. Lösche ihn nach der Prüfung wieder, er enthält deine Daten.
 
 ## Lokal ausprobieren
 
 Ohne Docker, zum Testen auf dem eigenen Rechner:
 
 ```bash
-npm install
-cd client && npm install && npm run build && cd ..
+npm ci
+cd client && npm ci && npm run build && cd ..
 cp .env.example .env   # Werte eintragen, APP_ENCRYPTION_KEY nicht vergessen
 npm start
 ```
 
-Dann im Browser `http://localhost:3000` öffnen.
+Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. Im Browser `http://localhost:3000` öffnen.
 
 ## Hinweise zu Sicherheit und Datenschutz
 
@@ -121,12 +147,12 @@ Dann im Browser `http://localhost:3000` öffnen.
 ## Status
 
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
-- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import, Backup-Wiederherstellung.
+- Mit Testdaten geprüft: Backup und Wiederherstellung.
+- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import.
 
 ## Nächste Schritte
 
 - Schilddrüsen-Erklärtexte einbinden, danach Blutbild-Texte
-- Verlaufsgrafiken pro Wert mit Referenzband
 - Körperkarte mit Organstatus (Schilddrüse zuerst)
 - Jostel-TSH-Index mit Hinweis, die Formeln für SPINA-GT und GD folgen nach Prüfung der Quelle
 - Apple-Health-Import (Schlaf, Puls, HRV) und Yazio-Daten

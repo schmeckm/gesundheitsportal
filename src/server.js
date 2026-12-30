@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db } from './db.js';
 import { encrypt } from './crypto.js';
+import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
 import { buildSeries, buildEvents } from './trends.js';
 import { notify } from './notify.js';
@@ -15,10 +16,10 @@ import { bodyView } from './body.js';
 
 const app = express();
 
-// Start abbrechen, wenn der Verschlüsselungsschlüssel fehlt oder falsch ist (statt später im Betrieb zu scheitern)
-encrypt(Buffer.from('start-check'));
+// Start mit klarer Meldung abbrechen, wenn Pflichtwerte fehlen (statt später im Betrieb zu scheitern)
+exitOnErrors(checkConfig(db.prepare('SELECT COUNT(*) AS n FROM users').get().n));
 
-const SCAN_DIR = process.env.SCAN_DIR || '/data/scans';
+const SCAN_DIR = process.env.SCAN_DIR || './data/scans';
 fs.mkdirSync(SCAN_DIR, { recursive: true });
 
 const upload = multer({
@@ -118,6 +119,34 @@ app.use('/api', (req, res, next) => {
   if (!username) return res.status(401).json({ error: 'Anmeldung erforderlich' });
   req.user = username;
   next();
+});
+
+// ---- Passwort ändern. Andere Geräte werden dabei abgemeldet. ----
+const MIN_PASSWORD = 10;
+app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
+  if (tooManyFailures(req.ip)) {
+    return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' });
+  }
+  const current = String(req.body?.current || '');
+  const next = String(req.body?.next || '');
+  if (next.length < MIN_PASSWORD) return res.status(400).json({ error: `Das neue Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.` });
+  // bcrypt wertet nur die ersten 72 Byte aus
+  if (Buffer.byteLength(next) > 72) return res.status(400).json({ error: 'Das neue Passwort ist zu lang (höchstens 72 Byte).' });
+  if (next === current) return res.status(400).json({ error: 'Das neue Passwort ist gleich wie das bisherige.' });
+
+  const { pass_hash: hash } = db.prepare('SELECT pass_hash FROM users WHERE username = ?').get(req.user);
+  if (!bcrypt.compareSync(current, hash)) {
+    failures.set(req.ip, [...(failures.get(req.ip) || []), Date.now()]);
+    // 403 statt 401, damit die Oberfläche die laufende Sitzung nicht beendet
+    return res.status(403).json({ error: 'Das bisherige Passwort stimmt nicht.' });
+  }
+  const newHash = bcrypt.hashSync(next, 12);
+  db.transaction(() => {
+    db.prepare('UPDATE users SET pass_hash = ? WHERE username = ?').run(newHash, req.user);
+    db.prepare('DELETE FROM sessions WHERE username = ? AND token_hash != ?').run(req.user, sha256(cookieValue(req)));
+    db.prepare("INSERT INTO audit_log (entity, field, source) VALUES ('user', 'passwort', 'manuell')").run();
+  })();
+  res.json({ ok: true });
 });
 
 // ---- Dokumente hochladen und auslesen ----
@@ -492,8 +521,6 @@ app.post('/api/values', express.json({ limit: '5kb' }), (req, res) => {
 });
 
 // ---- Vorsorge-Erinnerungen (aus dem Laborverlauf abgeleitet) ----
-const REMINDER_DAYS = Number(process.env.LAB_REMINDER_DAYS) || 90;
-const TSH_REMINDER_DAYS = 180;
 
 function daysSince(day) {
   if (!day) return null;
@@ -505,7 +532,7 @@ function reminders() {
   const lastLab = db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE source != 'apple' AND measured_on GLOB '[0-9][0-9][0-9][0-9]-*'").get().d;
   const lastDays = daysSince(lastLab);
   if (lastDays == null) out.push('Noch keine Laborwerte erfasst.');
-  else if (lastDays > REMINDER_DAYS) out.push(`Letzte Laborkontrolle vor ${lastDays} Tagen. Kontrolle prüfen.`);
+  else if (lastDays > LAB_REMINDER_DAYS) out.push(`Letzte Laborkontrolle vor ${lastDays} Tagen. Kontrolle prüfen.`);
 
   const hasThyroxin = db.prepare("SELECT 1 FROM intakes WHERE medication = 'L-Thyroxin' LIMIT 1").get();
   const lastTsh = db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE parameter = 'TSH' AND source != 'apple'").get().d;
