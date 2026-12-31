@@ -54,7 +54,7 @@ export function Koerper() {
 }
 
 // ---- Tages-Check-in ----
-export function Checkin({ onSaved }) {
+export function Checkin({ onSaved, refreshKey }) {
   const [sex, setSex] = useState(localStorage.getItem('figSex') || 'm');
   const [view, setView] = useState(localStorage.getItem('figView') || 'front');
   const [sel, setSel] = useState(new Set());
@@ -63,7 +63,7 @@ export function Checkin({ onSaved }) {
   const [status, setStatus] = useState('');
 
   const load = () => api('/api/checkins').then(setRows).catch(() => {});
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [refreshKey]);
 
   const pick = (sx) => { setSex(sx); try { localStorage.setItem('figSex', sx); } catch {} };
   const pickView = (v) => { setView(v); try { localStorage.setItem('figView', v); } catch {} };
@@ -165,6 +165,7 @@ const LANES = [
   ['befund', 'Befunde', '#6366f1'],
   ['einnahme', 'Medikamente', '#14b8a6'],
   ['checkin', 'Check-ins', '#f59e0b'],
+  ['symptom', 'Symptome', '#e11d48'],
 ];
 
 export function Zeitachse() {
@@ -178,7 +179,7 @@ export function Zeitachse() {
   if (!items.length) {
     return (
       <Card title="Zeitachse: wann was angefallen ist" icon={<CalendarClock size={16} />} wide>
-        <p className="muted">Noch keine Einträge. Befunde, Einnahmen und Check-ins erscheinen hier.</p>
+        <p className="muted">Noch keine Einträge. Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
       </Card>
     );
   }
