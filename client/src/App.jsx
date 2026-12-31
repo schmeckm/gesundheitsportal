@@ -3,13 +3,17 @@ import { Stethoscope } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
 import UserMenu from './UserMenu.jsx';
-import { Verlauf, Chat, Befund, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
+import { Verlauf, Chat, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
+import { Befund, Pruefen } from './review.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = prüft noch
   const [refresh, setRefresh] = useState(0);
+  const [docs, setDocs] = useState(0); // nur Befundlisten neu laden, solange keine Werte dazukommen
+  const [review, setReview] = useState(null); // Befund, mit dem die Prüfung beginnt
+  const docsKey = `${refresh}-${docs}`;
   const bump = () => setRefresh((n) => n + 1);
 
   useEffect(() => {
@@ -44,7 +48,7 @@ export default function App() {
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />
-        <Befund onDone={bump} />
+        <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} />
         <AppleHealth onDone={bump} />
         <Einnahme onSaved={bump} />
         <Profil />
@@ -54,8 +58,9 @@ export default function App() {
         <Checkin onSaved={bump} />
         <Erinnerungen key={'e' + refresh} />
         <Zeitachse key={'z' + refresh} />
-        <Dokumente refreshKey={refresh} onChange={bump} />
+        <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
       </main>
+      {review && <Pruefen startId={review} onChange={bump} onClose={() => setReview(null)} />}
     </>
   );
 }

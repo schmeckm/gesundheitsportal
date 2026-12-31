@@ -1,8 +1,9 @@
 // Einheitlicher Aufruf der Schnittstellen. Bei 401 wird die Anmeldung zurückgesetzt.
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, data = null) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -20,7 +21,7 @@ export async function api(path, opts = {}) {
   } catch {
     data = text;
   }
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || `Fehler ${res.status}`);
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || `Fehler ${res.status}`, data);
   return data;
 }
 

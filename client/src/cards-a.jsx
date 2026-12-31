@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { MessageCircle, Upload, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
+import { MessageCircle, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
 
@@ -132,41 +132,6 @@ export function Chat() {
         <input className="input grow" placeholder="Frag mich etwas …" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn primary" type="submit" disabled={busy}><Send size={15} /> Senden</button>
       </form>
-    </Card>
-  );
-}
-
-// ---- Befund hochladen ----
-export function Befund({ onDone }) {
-  const [file, setFile] = useState(null);
-  const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function upload() {
-    if (!file) return;
-    setBusy(true);
-    setStatus('Lese Befund … das kann etwas dauern.');
-    const fd = new FormData();
-    fd.append('file', file);
-    try {
-      const r = await api('/api/documents', { method: 'POST', body: fd });
-      setStatus(`Fertig: ${r.values} Werte erkannt, ${r.alerts} außerhalb des Bereichs.`);
-      setFile(null);
-      onDone?.();
-    } catch (e) {
-      setStatus('Fehler: ' + e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card title="Befund hochladen" icon={<Upload size={16} />}>
-      <div className="row">
-        <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files[0] || null)} />
-        <button className="btn primary" onClick={upload} disabled={!file || busy}>Einlesen</button>
-      </div>
-      <div className="status">{status}</div>
     </Card>
   );
 }
