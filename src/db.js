@@ -232,6 +232,8 @@ export const PERSONAL = ['documents', 'measurements', 'audit_log', 'checkins', '
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
+// Backup, Telegram und Import-Schlüssel stehen in der .env und gehören deshalb der ersten Person
+export const isOwner = () => scope.getStore() === OWNER;
 db.function('person', { deterministic: true }, () => {
   const id = scope.getStore();
   if (!Number.isInteger(id)) throw new Error('Datenzugriff ohne angemeldete Person');
@@ -293,6 +295,8 @@ function addPersons() {
   `);
 }
 if (!columnsOf('users').includes('person_id')) db.transaction(addPersons).immediate();
+// must_change: Startpasswort, beim nächsten Anmelden muss ein eigenes gesetzt werden
+if (!columnsOf('users').includes('must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {

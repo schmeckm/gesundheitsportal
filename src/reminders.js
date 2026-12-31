@@ -1,5 +1,5 @@
 import express from 'express';
-import { db } from './db.js';
+import { db, isOwner } from './db.js';
 import { isDay } from './trends.js';
 import { listCheckups, items } from './reports.js';
 import { addDays, buildCalendar, localNow } from './calendar.js';
@@ -60,8 +60,9 @@ remindersRouter.get('/checkups/:id/kalender.ics', (req, res) => sendCalendar(res
 remindersRouter.get('/kalender.ics', (req, res) => sendCalendar(res, listCheckups().filter((c) => !c.done_on && c.due_on >= today())));
 
 // ---- Telegram: Stand und Probe ----
-remindersRouter.get('/telegram', (req, res) => res.json(telegramStatus()));
+remindersRouter.get('/telegram', (req, res) => res.json(isOwner() ? telegramStatus() : { available: false }));
 remindersRouter.post('/telegram/test', async (req, res) => {
+  if (!isOwner()) return res.status(403).json({ error: 'Telegram richtet nur ein, wem das Portal gehört.' });
   try {
     const sent = await notify('Gesundheitsportal: Testnachricht. Die Hinweise kommen hier an.');
     if (!sent) return res.status(409).json({ error: 'Telegram ist noch nicht eingerichtet.' });

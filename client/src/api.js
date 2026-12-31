@@ -7,9 +7,13 @@ export class ApiError extends Error {
   }
 }
 
+// Kennung der angemeldeten Person. Der Server lehnt ab, wenn der Browser inzwischen ein anderes Konto benutzt.
+let person = null;
+export const setPerson = (id) => { person = id; };
+
 export async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
-  const headers = { ...(opts.body && !isForm ? { 'content-type': 'application/json' } : {}), ...(opts.headers || {}) };
+  const headers = { ...(opts.body && !isForm ? { 'content-type': 'application/json' } : {}), ...(person && { 'x-person': String(person) }), ...(opts.headers || {}) };
   const res = await fetch(path, { credentials: 'same-origin', ...opts, headers });
   if (res.status === 401 && path !== '/api/me' && path !== '/api/login') {
     window.dispatchEvent(new Event('session-ended'));

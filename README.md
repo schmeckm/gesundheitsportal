@@ -4,7 +4,7 @@
 ![Node.js 22.9+](https://img.shields.io/badge/Node.js-22.9%2B-339933.svg)
 ![Status: in Entwicklung](https://img.shields.io/badge/Status-in%20Entwicklung-f59e0b.svg)
 
-Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde hochladen, Laborwerte als Verlauf sehen, Medikamente und Check-ins erfassen und den Dr. Assistant fragen.
+Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen Konten für weitere Personen. Befunde hochladen, Laborwerte als Verlauf sehen, Medikamente und Check-ins erfassen und den Dr. Assistant fragen.
 
 > **Kein Medizinprodukt.** Das Portal stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Automatisch erkannte Werte können falsch sein und müssen mit dem Originalbefund verglichen werden.
 
@@ -18,6 +18,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - [Technik](#technik)
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
+- [Konten für weitere Personen](#konten-für-weitere-personen)
 - [Backup](#backup)
 - [Termine und Kalender](#termine-und-kalender)
 - [Hinweise über Telegram](#hinweise-über-telegram)
@@ -153,6 +154,19 @@ docker compose up -d --build
 ```
 
 Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten.
+
+## Konten für weitere Personen
+
+Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt „Konten“.
+
+- **Anlegen:** Benutzername eintragen. Das Portal zeigt einmalig ein Startpasswort. Beim ersten Anmelden muss die Person ein eigenes setzen, vorher zeigt das Portal keine Daten.
+- **Getrennte Daten:** Jedes Konto hat eine eigene Akte. Auch das Konto der einrichtenden Person sieht die anderen Akten nicht.
+- **Zurücksetzen:** Vergisst jemand das Passwort, gibt es ein neues Startpasswort. Alle Geräte dieser Person werden abgemeldet, die Daten bleiben.
+- **Löschen:** Entfernt das Konto mit allen Werten und Scans. In älteren Backups bleiben die Daten, bis diese ablaufen.
+
+Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise, der automatische Apple-Import und der Hinweis auf fehlende Backups. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
+
+Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt.
 
 ## Backup
 

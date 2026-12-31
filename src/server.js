@@ -8,7 +8,8 @@ import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
-import { db, OWNER, asPerson } from './db.js';
+import { db, OWNER, asPerson, isOwner } from './db.js';
+import { accountRoutes } from './accounts.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
@@ -77,7 +78,7 @@ function cookieValue(req) {
 function currentUser(req) {
   const token = cookieValue(req);
   if (!token) return null;
-  return db.prepare('SELECT u.username, u.person_id FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
+  return db.prepare('SELECT u.username, u.person_id, u.must_change FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
     .get(sha256(token), Date.now()) || null;
 }
 
@@ -92,10 +93,12 @@ function tooManyFailures(ip) {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
+const me = (user) => ({ username: user.username, person: user.person_id, owner: user.person_id === OWNER, must_change: !!user.must_change });
+
 app.get('/api/me', (req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Nicht angemeldet' });
-  res.json({ username: user.username });
+  res.json(me(user));
 });
 
 app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
@@ -105,7 +108,7 @@ app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
   }
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '');
-  const user = username ? db.prepare('SELECT username, pass_hash FROM users WHERE username = ?').get(username) : null;
+  const user = username ? db.prepare('SELECT username, pass_hash, person_id, must_change FROM users WHERE username = ?').get(username) : null;
   const ok = bcrypt.compareSync(password, user ? user.pass_hash : DUMMY_HASH) && !!user;
   if (!ok) {
     failures.set(ip, [...(failures.get(ip) || []), Date.now()]);
@@ -123,7 +126,7 @@ app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
     maxAge: SESSION_MS,
     secure: COOKIE_SECURE,
   });
-  res.json({ username: user.username });
+  res.json(me(user));
 });
 
 app.post('/api/logout', (req, res) => {
@@ -165,6 +168,9 @@ app.post('/api/import/apple', (req, res, next) => {
 app.use('/api', (req, res, next) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Anmeldung erforderlich' });
+  // Hat sich in einem anderen Tab jemand anderes angemeldet, darf eine noch offene Seite nicht in dessen Akte schreiben
+  if (req.headers['x-person'] && req.headers['x-person'] !== String(user.person_id)) return res.status(401).json({ error: 'In diesem Browser ist inzwischen ein anderes Konto angemeldet.' });
+  if (user.must_change && req.path !== '/password') return res.status(403).json({ error: 'Bitte zuerst ein eigenes Passwort setzen.' });
   req.user = user.username;
   req.person = user.person_id;
   asPerson(user.person_id, next);
@@ -172,10 +178,21 @@ app.use('/api', (req, res, next) => {
 
 // ---- Passwort ändern. Andere Geräte werden dabei abgemeldet. ----
 const MIN_PASSWORD = 10;
-app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
+// Eigenes Passwort nochmal prüfen. Antwortet bei einem Fehler selbst.
+function confirmPassword(req, res, password = String(req.body?.password || ''), message = 'Dein Passwort stimmt nicht.') {
   if (tooManyFailures(req.ip)) {
-    return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' });
+    res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' });
+    return false;
   }
+  const { pass_hash: hash } = db.prepare('SELECT pass_hash FROM users WHERE username = ?').get(req.user);
+  if (bcrypt.compareSync(password, hash)) return true;
+  failures.set(req.ip, [...(failures.get(req.ip) || []), Date.now()]);
+  // 403 statt 401, damit die Oberfläche die laufende Sitzung nicht beendet
+  res.status(403).json({ error: message });
+  return false;
+}
+
+app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
   const current = String(req.body?.current || '');
   const next = String(req.body?.next || '');
   if (next.length < MIN_PASSWORD) return res.status(400).json({ error: `Das neue Passwort braucht mindestens ${MIN_PASSWORD} Zeichen.` });
@@ -183,20 +200,17 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
   if (Buffer.byteLength(next) > 72) return res.status(400).json({ error: 'Das neue Passwort ist zu lang (höchstens 72 Byte).' });
   if (next === current) return res.status(400).json({ error: 'Das neue Passwort ist gleich wie das bisherige.' });
 
-  const { pass_hash: hash } = db.prepare('SELECT pass_hash FROM users WHERE username = ?').get(req.user);
-  if (!bcrypt.compareSync(current, hash)) {
-    failures.set(req.ip, [...(failures.get(req.ip) || []), Date.now()]);
-    // 403 statt 401, damit die Oberfläche die laufende Sitzung nicht beendet
-    return res.status(403).json({ error: 'Das bisherige Passwort stimmt nicht.' });
-  }
+  if (!confirmPassword(req, res, current, 'Das bisherige Passwort stimmt nicht.')) return;
   const newHash = bcrypt.hashSync(next, 12);
   db.transaction(() => {
-    db.prepare('UPDATE users SET pass_hash = ? WHERE username = ?').run(newHash, req.user);
+    db.prepare('UPDATE users SET pass_hash = ?, must_change = 0 WHERE username = ?').run(newHash, req.user);
     db.prepare('DELETE FROM sessions WHERE username = ? AND token_hash != ?').run(req.user, sha256(cookieValue(req)));
     db.prepare("INSERT INTO main.audit_log (entity, field, source, person_id) VALUES ('user', 'passwort', 'manuell', person())").run();
   })();
   res.json({ ok: true });
 });
+
+accountRoutes(app, confirmPassword);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.
@@ -441,9 +455,9 @@ function saveReview(doc, checked) {
   return { values: rows.length, duplicates: doubles, alerts: rows.filter(outOfRange).length };
 }
 
-// Auffällige Werte: Benachrichtigung ohne Details. Scheitert sie, bleibt der Befund trotzdem übernommen.
+// Auffällige Werte: Benachrichtigung ohne Details, nur für die erste Person, denn der Telegram-Chat ist ihrer. Scheitert sie, bleibt der Befund trotzdem übernommen.
 function notifyAlerts(alerts) {
-  if (!alerts) return;
+  if (!alerts || !isOwner()) return;
   notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.')
     .catch((err) => console.error('Benachrichtigung fehlgeschlagen:', err.message));
 }
@@ -797,7 +811,7 @@ const upsertApple = db.prepare(`
 // Stand des automatischen Wegs, für die Karte «Apple Health importieren»
 app.get('/api/import/apple', (req, res) => {
   const last = db.prepare("SELECT value FROM profile WHERE key = 'apple_auto_last'").get()?.value;
-  res.json({ active: !!IMPORT_TOKEN, last: last || null });
+  res.json({ active: !!IMPORT_TOKEN && isOwner(), last: last || null });
 });
 
 // ---- Apple-Health-Import als Datei (Zip oder XML aus "Alle Gesundheitsdaten exportieren") ----
@@ -1224,7 +1238,7 @@ function reminders({ checkups = true } = {}) {
 
   if (checkups) out.push(...checkupReminders());
 
-  const backup = backupReminder();
+  const backup = isOwner() && backupReminder();
   if (backup) out.push(backup);
 
   return out;
