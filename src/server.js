@@ -167,6 +167,9 @@ app.post('/api/documents', upload.single('file'), async (req, res) => {
     db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(storedPath, docId);
 
     const ex = await extractDocument(req.file.buffer, req.file.mimetype);
+    if (!db.prepare('SELECT 1 FROM documents WHERE id = ?').get(docId)) {
+      return res.status(410).json({ error: 'Der Befund wurde während des Auslesens gelöscht.' });
+    }
     const values = Array.isArray(ex.values) ? ex.values : [];
 
     const insert = db.prepare(`
@@ -213,8 +216,68 @@ app.post('/api/documents', upload.single('file'), async (req, res) => {
 
 app.get('/api/documents', (req, res) => {
   res.json(
-    db.prepare('SELECT id, filename, doc_date, provider, doc_type, status FROM documents ORDER BY doc_date DESC, id DESC').all(),
+    db.prepare(`
+      SELECT id, filename, doc_date, provider, doc_type, status,
+             (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) AS value_count
+      FROM documents ORDER BY doc_date DESC, id DESC
+    `).all(),
   );
+});
+
+// ---- Löschen, einzeln oder mehrere auf einmal: { "ids": [1, 2] } ----
+function idList(body) {
+  const ids = body?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 1000) return null;
+  return ids.every((n) => Number.isSafeInteger(n) && n > 0) ? [...new Set(ids)] : null;
+}
+const logDelete = db.prepare(`
+  INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source)
+  VALUES (?, ?, ?, 'gelöscht', ?, NULL, 'manuell')
+`);
+
+// Befund mit allen erkannten Werten und dem verschlüsselten Scan
+const deleteDocument = db.transaction((doc) => {
+  const values = db.prepare('DELETE FROM measurements WHERE document_id = ?').run(doc.id).changes;
+  db.prepare('DELETE FROM documents WHERE id = ?').run(doc.id);
+  logDelete.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, `${values} Werte`);
+  // Zuletzt die Datei: Schlägt das fehl, wird die Transaktion zurückgerollt und der Befund bleibt sichtbar
+  fs.rmSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`), { force: true });
+  return values;
+});
+
+app.post('/api/documents/delete', express.json({ limit: '20kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  const out = { deleted: 0, values: 0, failed: 0 };
+  for (const id of ids) {
+    const doc = db.prepare('SELECT id, doc_date, stored_path FROM documents WHERE id = ?').get(id);
+    if (!doc) continue;
+    try {
+      out.values += deleteDocument(doc);
+      out.deleted++;
+    } catch (err) {
+      console.error(`Befund ${id} nicht gelöscht: ${err.code || err.message}`);
+      out.failed++;
+    }
+  }
+  res.json(out);
+});
+
+// Einzelne erkannte Werte eines Befunds, der Befund selbst bleibt
+app.post('/api/values/delete', express.json({ limit: '20kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  let deleted = 0;
+  db.transaction(() => {
+    for (const id of ids) {
+      const row = db.prepare('SELECT id, parameter, value, value_text FROM measurements WHERE id = ? AND document_id IS NOT NULL').get(id);
+      if (!row) continue;
+      db.prepare('DELETE FROM measurements WHERE id = ?').run(id);
+      logDelete.run('measurement', id, row.parameter, row.value == null ? row.value_text : String(row.value));
+      deleted++;
+    }
+  })();
+  res.json({ deleted });
 });
 
 // ---- Werte für Diagramme ----

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { MessageCircle, Upload, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
+import { Markdown } from './markdown.js';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -99,8 +100,11 @@ export function Chat() {
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
 
+  // Zur letzten Frage scrollen, damit lange Antworten von oben gelesen werden
   useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    const el = box.current;
+    const mine = el?.querySelectorAll('.msg.me');
+    if (mine?.length) el.scrollTop = mine[mine.length - 1].offsetTop - el.offsetTop - 4;
   }, [msgs]);
 
   async function send() {
@@ -122,7 +126,7 @@ export function Chat() {
   return (
     <Card title="Dr. Assistant" icon={<MessageCircle size={16} />}>
       <div className="chat" ref={box}>
-        {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.text}</div>)}
+        {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.who === 'me' ? m.text : <Markdown text={m.text} />}</div>)}
       </div>
       <form className="row" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input className="input grow" placeholder="Frag mich etwas …" value={text} onChange={(e) => setText(e.target.value)} />
@@ -326,48 +330,7 @@ export function Profil() {
         <button className="btn" onClick={save}>Speichern</button>
       </div>
       <div className="status">{status}</div>
-      <Passwort />
     </Card>
-  );
-}
-
-// ---- Passwort ändern ----
-function Passwort() {
-  const empty = { current: '', next: '', repeat: '' };
-  const [f, setF] = useState(empty);
-  const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-
-  async function save(e) {
-    e.preventDefault();
-    if (f.next !== f.repeat) return setMsg({ bad: true, text: 'Die beiden neuen Passwörter sind verschieden.' });
-    setBusy(true);
-    try {
-      await post('/api/password', { current: f.current, next: f.next });
-      setF(empty);
-      setMsg({ text: 'Passwort geändert. Andere Geräte sind abgemeldet.' });
-    } catch (err) {
-      setMsg({ bad: true, text: err.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <details className="pw">
-      <summary>Passwort ändern</summary>
-      <form onSubmit={save}>
-        <label className="field"><span>Bisheriges Passwort</span>
-          <input className="input" type="password" autoComplete="current-password" value={f.current} onChange={set('current')} required /></label>
-        <label className="field"><span>Neues Passwort, mindestens 10 Zeichen</span>
-          <input className="input" type="password" autoComplete="new-password" minLength={10} value={f.next} onChange={set('next')} required /></label>
-        <label className="field"><span>Neues Passwort wiederholen</span>
-          <input className="input" type="password" autoComplete="new-password" value={f.repeat} onChange={set('repeat')} required /></label>
-        <button className="btn primary" disabled={busy}>Passwort ändern</button>
-      </form>
-      {msg && <div className={msg.bad ? 'alert' : 'status'} role="status">{msg.text}</div>}
-    </details>
   );
 }
 
@@ -410,7 +373,7 @@ export function Auswertung() {
           )) : <div>Noch keine Paare</div>}
         </div>
       )}
-      {explain && <div className="explain">{explain}</div>}
+      {explain && <div className="explain"><Markdown text={explain} /></div>}
     </Card>
   );
 }

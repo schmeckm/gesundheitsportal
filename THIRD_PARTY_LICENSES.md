@@ -140,6 +140,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [@kurkle/color](https://www.npmjs.com/package/@kurkle/color) | 0.6.6 | MIT |
 | [chart.js](https://www.npmjs.com/package/chart.js) | 4.6.4 | MIT |
 | [lucide-react](https://www.npmjs.com/package/lucide-react) | 1.96.0 | ISC |
+| [marked](https://www.npmjs.com/package/marked) | 18.4.5 | MIT |
 | [react](https://www.npmjs.com/package/react) | 19.3.1 | MIT |
 | [react-chartjs-2](https://www.npmjs.com/package/react-chartjs-2) | 6.0.2 | MIT |
 | [react-dom](https://www.npmjs.com/package/react-dom) | 19.3.1 | MIT |

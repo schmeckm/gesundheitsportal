@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, Stethoscope } from 'lucide-react';
+import { Stethoscope } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
+import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, Befund, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
@@ -36,7 +37,7 @@ export default function App() {
             <div className="muted small">Dein persönliches Gesundheitsportal</div>
           </div>
         </div>
-        <button className="btn ghost" onClick={logout} title="Abmelden"><LogOut size={15} /> Abmelden</button>
+        <UserMenu username={user.username} onLogout={logout} />
       </header>
 
       <main className="grid">

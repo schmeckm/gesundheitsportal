@@ -21,6 +21,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - [Backup](#backup)
 - [Apple-Health-Daten importieren](#apple-health-daten-importieren)
 - [Lokal ausprobieren](#lokal-ausprobieren)
+  - [Mit Docker Desktop unter Windows](#mit-docker-desktop-unter-windows)
+  - [Ohne Docker](#ohne-docker)
 - [Entwicklung](#entwicklung)
 - [Hinweise zu Sicherheit und Datenschutz](#hinweise-zu-sicherheit-und-datenschutz)
 - [Status](#status)
@@ -30,6 +32,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 ## Was das Portal kann
 
 - Befunde (PDF, JPG, PNG) hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt und können von Hand korrigiert werden.
+- Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
 - Medikamente und Einnahmezeiten erfassen.
@@ -95,9 +98,10 @@ nano .env
 
 Wichtige Werte:
 
-- `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal unter Profil.
+- `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal oben rechts im Benutzermenü.
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: die Tailscale-Adresse des Servers, damit das Portal nur im VPN erreichbar ist. Ohne Eintrag gilt `127.0.0.1`, dann ist es nur auf dem Server selbst erreichbar.
+- `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `COOKIE_SECURE`: auf `false` lassen, solange kein HTTPS davor liegt.
@@ -111,7 +115,7 @@ docker compose logs -f portal
 
 Fehlt ein Pflichtwert, steht im Log, welcher.
 
-Im Browser auf einem Gerät im Tailscale-Netz öffnest du `http://<BIND_ADDRESS>:3000`. Die Anmeldung läuft über das Formular, die Sitzung bleibt sieben Tage auf dem Gerät.
+Im Browser auf einem Gerät im Tailscale-Netz öffnest du `http://<BIND_ADDRESS>:<PORT>`. Die Anmeldung läuft über das Formular, die Sitzung bleibt sieben Tage auf dem Gerät.
 
 **Aktualisieren**
 
@@ -173,7 +177,33 @@ Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Ta
 
 ## Lokal ausprobieren
 
-Ohne Docker, zum Testen auf dem eigenen Rechner:
+### Mit Docker Desktop unter Windows
+
+Docker Desktop muss laufen. Die Befehle gehören in die PowerShell:
+
+```powershell
+git clone https://github.com/schmeckm/gesundheitsportal.git
+cd gesundheitsportal
+Copy-Item .env.example .env
+docker run --rm node:22-alpine node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+notepad .env
+```
+
+Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER` und `APP_PASSWORD`. `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
+
+```powershell
+docker compose up -d --build
+```
+
+Im Browser `http://localhost:3000` öffnen. Mit `docker compose down` hältst du das Portal an, die Daten bleiben erhalten.
+
+**Port 3000 ist schon belegt?** Trage in der `.env` einen anderen Port ein, zum Beispiel `PORT=3001`, und starte noch einmal mit `docker compose up -d`. Das Portal ist dann unter `http://localhost:3001` erreichbar. Welches Programm den Port belegt, zeigt dieser Befehl:
+
+```powershell
+Get-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess
+```
+
+### Ohne Docker
 
 ```bash
 npm ci
@@ -188,6 +218,7 @@ Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. 
 
 ```bash
 npm test                        # Tests des Servers
+cd client && npm test           # Tests der Oberfläche
 cd client && npm run dev        # Oberfläche mit automatischem Neuladen
 ```
 

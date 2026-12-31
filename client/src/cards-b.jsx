@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { Heart, ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save } from 'lucide-react';
+import { Heart, ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save, Trash2 } from 'lucide-react';
 import { api, post, patch, esc, fmtDate } from './api.js';
 import Figure, { REGION_LABEL } from './Figure.jsx';
 import { Card, chartOpts } from './cards-a.jsx';
@@ -249,7 +249,48 @@ export function Erinnerungen() {
   );
 }
 
-// ---- Dokumente mit Bearbeitung und Audit Trail ----
+// ---- Nachfrage vor dem Löschen, zeigt was gelöscht wird ----
+function LoeschDialog({ title, items, note, onConfirm, onClose }) {
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { ref.current.showModal(); }, []);
+
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm();
+      onClose();
+    } catch (e) {
+      setError('Fehler: ' + e.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog ref={ref} className="dialog" aria-labelledby="loesch-titel" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}>
+      <h3 id="loesch-titel">{title}</h3>
+      <ul className="dialog-list">{items.map((i) => <li key={i.id}>{i.text}</li>)}</ul>
+      <p className="small">{note}</p>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="row dialog-actions">
+        <button className="btn" onClick={onClose} disabled={busy} autoFocus>Abbrechen</button>
+        <button className="btn danger" onClick={confirm} disabled={busy}><Trash2 size={15} /> {busy ? 'Lösche …' : 'Endgültig löschen'}</button>
+      </div>
+    </dialog>
+  );
+}
+
+const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
+const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
+const toggled = (set, id) => {
+  const next = new Set(set);
+  next.has(id) ? next.delete(id) : next.add(id);
+  return next;
+};
+
+// ---- Dokumente mit Bearbeitung, Löschen und Audit Trail ----
 export function Dokumente({ refreshKey, onChange }) {
   const [docs, setDocs] = useState([]);
   const [openId, setOpenId] = useState(null);
@@ -257,6 +298,10 @@ export function Dokumente({ refreshKey, onChange }) {
   const [drafts, setDrafts] = useState({});
   const [status, setStatus] = useState('');
   const [audit, setAudit] = useState([]);
+  const [selDocs, setSelDocs] = useState(new Set());
+  const [selVals, setSelVals] = useState(new Set());
+  const [docStatus, setDocStatus] = useState('');
+  const [ask, setAsk] = useState(null); // { kind: 'docs' | 'vals', rows }
 
   const loadDocs = () => api('/api/documents').then(setDocs).catch(() => {});
   const loadAudit = () => api('/api/audit').then(setAudit).catch(() => {});
@@ -266,6 +311,7 @@ export function Dokumente({ refreshKey, onChange }) {
   async function open(id) {
     setOpenId(id);
     setStatus('');
+    setSelVals(new Set());
     const rows = await api(`/api/documents/${id}/values`);
     setVals(rows);
     setDrafts({});
@@ -293,25 +339,87 @@ export function Dokumente({ refreshKey, onChange }) {
     }
   }
 
+  async function deleteDocs(rows) {
+    const r = await post('/api/documents/delete', { ids: rows.map((d) => d.id) });
+    setDocStatus(`${r.deleted} Befund${r.deleted === 1 ? '' : 'e'} mit ${r.values === 1 ? '1 Wert' : `${r.values} Werten`} gelöscht.`
+      + (r.failed ? ` ${r.failed} nicht gelöscht, weil der Scan nicht entfernt werden konnte.` : ''));
+    setSelDocs(new Set());
+    if (rows.some((d) => d.id === openId)) setOpenId(null);
+    onChange?.();
+  }
+
+  async function deleteVals(rows) {
+    const r = await post('/api/values/delete', { ids: rows.map((v) => v.id) });
+    const gone = new Set(rows.map((v) => v.id));
+    // Nur die Zeilen entfernen, damit noch nicht gespeicherte Korrekturen erhalten bleiben
+    setVals((prev) => prev.filter((v) => !gone.has(v.id)));
+    setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !gone.has(Number(id)))));
+    setSelVals(new Set());
+    setStatus(`${werte(r.deleted)} gelöscht.`);
+    onChange?.();
+  }
+
+  const pickedDocs = docs.filter((d) => selDocs.has(d.id));
+  const pickedVals = vals.filter((v) => selVals.has(v.id));
+
   return (
     <>
+      {ask?.kind === 'docs' && (
+        <LoeschDialog
+          title={ask.rows.length === 1 ? 'Diesen Befund löschen?' : `${ask.rows.length} Befunde löschen?`}
+          items={ask.rows.map((d) => ({ id: d.id, text: `${docName(d)} (${werte(d.value_count)})` }))}
+          note="Gelöscht werden der Befund, der Scan und alle daraus erkannten Werte. Das lässt sich nicht rückgängig machen. Frühere Korrekturen bleiben im Audit Trail stehen."
+          onConfirm={() => deleteDocs(ask.rows)}
+          onClose={() => setAsk(null)}
+        />
+      )}
+      {ask?.kind === 'vals' && (
+        <LoeschDialog
+          title={ask.rows.length === 1 ? 'Diesen Wert löschen?' : `${ask.rows.length} Werte löschen?`}
+          items={ask.rows.map((v) => ({ id: v.id, text: `${v.parameter}: ${v.value ?? v.value_text ?? '–'} ${v.unit || ''} (${fmtDate(v.measured_on)})` }))}
+          note="Der Befund und der Scan bleiben erhalten. Das lässt sich nicht rückgängig machen, der alte Wert steht danach nur noch im Audit Trail."
+          onConfirm={() => deleteVals(ask.rows)}
+          onClose={() => setAsk(null)}
+        />
+      )}
       <Card title="Dokumente" icon={<FolderOpen size={16} />}>
+        {docs.length > 0 && (
+          <div className="row doc-actions">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={pickedDocs.length === docs.length}
+                onChange={() => setSelDocs(pickedDocs.length === docs.length ? new Set() : new Set(docs.map((d) => d.id)))}
+              />
+              Alle auswählen
+            </label>
+            <button className="btn danger" disabled={!pickedDocs.length} onClick={() => setAsk({ kind: 'docs', rows: pickedDocs })}>
+              <Trash2 size={15} /> Ausgewählte löschen ({pickedDocs.length})
+            </button>
+          </div>
+        )}
         {docs.length ? docs.map((d) => (
           <div key={d.id} className="doc-line">
-            <button className="link-btn" onClick={() => open(d.id)}>
-              {fmtDate(d.doc_date)} · {d.doc_type || '?'} · {d.provider || ''}
-            </button>
-            <span className="muted small"> [{d.status}]</span>
+            <input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selDocs.has(d.id)} onChange={() => setSelDocs(toggled(selDocs, d.id))} />
+            <span className="doc-name">
+              <button className="link-btn" onClick={() => open(d.id)}>{docName(d)}</button>
+              <span className="muted small"> [{d.status}] {werte(d.value_count)}</span>
+            </span>
+            <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => setAsk({ kind: 'docs', rows: [d] })}><Trash2 size={16} /></button>
           </div>
         )) : <p className="muted">Noch keine Dokumente</p>}
 
+        <div className="status" role="status">{docStatus}</div>
+
         {openId && (vals.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Parameter</th><th>Wert</th><th>Einheit</th><th>von</th><th>bis</th><th>Datum</th></tr></thead>
+          <>
+            <div className="table-wrap"><table>
+              <thead><tr><th><span className="sr-only">Auswahl</span></th><th><span className="sr-only">Löschen</span></th><th>Parameter</th><th>Wert</th><th>Einheit</th><th>von</th><th>bis</th><th>Datum</th></tr></thead>
               <tbody>
                 {vals.map((r) => (
                   <tr key={r.id}>
+                    <td><input type="checkbox" aria-label={`${r.parameter} auswählen`} checked={selVals.has(r.id)} onChange={() => setSelVals(toggled(selVals, r.id))} /></td>
+                    <td><button className="icon-btn" title="Wert löschen" aria-label={`${r.parameter} löschen`} onClick={() => setAsk({ kind: 'vals', rows: [r] })}><Trash2 size={16} /></button></td>
                     <td>{r.parameter}</td>
                     <td><input className="input narrow" value={cell(r, 'value')} onChange={(e) => edit(r, 'value', e.target.value)} /></td>
                     <td><input className="input narrow" value={cell(r, 'unit')} onChange={(e) => edit(r, 'unit', e.target.value)} /></td>
@@ -321,10 +429,14 @@ export function Dokumente({ refreshKey, onChange }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-            <div className="row"><button className="btn primary" onClick={save}>Änderungen speichern</button></div>
+            </table></div>
+            <div className="row"><button className="btn primary" onClick={save}>Änderungen speichern</button>
+              <button className="btn danger" disabled={!pickedVals.length} onClick={() => setAsk({ kind: 'vals', rows: pickedVals })}>
+                <Trash2 size={15} /> Ausgewählte Werte löschen ({pickedVals.length})
+              </button>
+            </div>
             <div className="status">{status}</div>
-          </div>
+          </>
         ) : <p className="muted">Keine Werte in diesem Dokument</p>)}
       </Card>
 

@@ -101,7 +101,7 @@ test('Fehler werden verständlich gemeldet', async () => {
 });
 
 test('Upload: Anmeldung nötig, Dateiname egal, Wiederholung ohne Doppelte, Datei wird gelöscht', async (t) => {
-  const PORT = 3988;
+  const PORT = 3989;
   const url = `http://127.0.0.1:${PORT}`;
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
   const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
