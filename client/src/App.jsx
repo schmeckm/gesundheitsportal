@@ -10,6 +10,7 @@ import { GmailImport, cameFromGoogle } from './gmail.jsx';
 import { OrnamentVorschau } from './ornament.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Zusammenhaenge } from './correlations.jsx';
+import { Schilddruese } from './thyroid.jsx';
 import { Hinzufuegen } from './add.jsx';
 import { Vitalwerte } from './vitals.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
@@ -76,6 +77,7 @@ export default function App() {
         <Verlauf key={'v' + refresh} />
         <Chat refreshKey={docsKey} />
         <Verlaeufe key={'t' + refresh} />
+        <Schilddruese refreshKey={refresh} onChange={bump} />
         <Zusammenhaenge key={'k' + refresh} />
         <Vitalwerte key={'w' + refresh} />
         <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />

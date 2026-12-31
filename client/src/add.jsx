@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Files, PenLine, Pill, ClipboardCheck, ChevronDown, ChevronUp, X, Trash2, History } from 'lucide-react';
+import { Camera, Files, PenLine, Pill, ClipboardCheck, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card, Einnahme, ManuellWert } from './cards-a.jsx';
 import { Checkin, LoeschDialog } from './cards-b.jsx';
 import { Befund } from './review.jsx';
+import { SchilddruesenForm } from './thyroid-form.jsx';
 import { MEALS, VITALS, SYMPTOMS, OTHER, STRENGTH, iconOf, valueText, localNow } from './entry-types.js';
 import './add.css';
 
@@ -61,6 +62,7 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onOrn
         <label className="tile"><Files size={22} /> Aus Dateien
           <input className="sr-only" type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={pick} /></label>
         <Tile icon={PenLine} onClick={() => show({ form: 'labor' })}>Manuell eingeben</Tile>
+        <Tile icon={TestTubes} onClick={() => show({ form: 'schilddruese' })}>Schilddrüse</Tile>
       </Section>
 
       <Zuletzt refresh={refresh} onEdit={(e) => show({ form: 'entry', entry: e })} onChange={onSaved} />
@@ -73,6 +75,7 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onOrn
       {open?.form === 'checkin' && <Sheet wide onClose={close}><Checkin onSaved={onSaved} refreshKey={refresh} /></Sheet>}
       {open?.form === 'einnahme' && <Sheet wide onClose={close}><Einnahme onSaved={onSaved} refreshKey={refresh} /></Sheet>}
       {open?.form === 'labor' && <Sheet onClose={close}><ManuellWert onSaved={onSaved} /></Sheet>}
+      {open?.form === 'schilddruese' && <Sheet onClose={close}><SchilddruesenForm onDone={(text) => { close(); setSaved(text); onSaved(); }} /></Sheet>}
       {open?.form === 'befund' && (
         <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onReview={(id) => { close(); onReview(id); }} onOrnament={() => { close(); onOrnament(); }} />
       )}
@@ -94,7 +97,7 @@ function Tile({ icon: Icon, expanded, onClick, children }) {
 }
 
 // Auf dem Handy von unten, auf dem Desktop in der Mitte
-function Sheet({ wide = false, locked = false, onClose, children }) {
+export function Sheet({ wide = false, locked = false, onClose, children }) {
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);
   return (

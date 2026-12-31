@@ -12,7 +12,7 @@ import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
 import { readOrnament, OrnamentError } from './ornament.js';
-import { markDuplicates, adoptNames } from './duplicates.js';
+import { compare, markDuplicates, adoptNames } from './duplicates.js';
 import { unify } from './units.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements, parseNumber } from './review.js';
 import { reportsRouter, annotate, applySuggestions, checkupReminders, chatReports, listMedications } from './reports.js';
@@ -25,6 +25,7 @@ import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
 import { findKnowledge } from './knowledge/index.js';
+import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from './thyroid.js';
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { gmailRoutes } from './gmail.js';
@@ -1047,6 +1048,50 @@ app.post('/api/values', express.json({ limit: '5kb' }), (req, res) => {
   res.json({ id: info.lastInsertRowid });
 });
 
+// ---- Schilddrüse: TSH, fT3 und fT4 pro Tag, Lage im Referenzbereich und Jostel-TSH-Index ----
+const thyroidRows = () => db
+  .prepare("SELECT id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, ref_source, source FROM measurements WHERE source != 'apple' ORDER BY measured_on DESC, id DESC")
+  .all()
+  .filter((r) => thyroidKind(r.parameter));
+
+app.get('/api/thyroid', (req, res) => res.json({ tage: buildThyroid(thyroidRows()), bereich: INDEX_RANGE }));
+
+app.post('/api/thyroid', express.json({ limit: '5kb' }), (req, res) => {
+  const { rows, error } = cleanThyroid(req.body, zurichToday());
+  if (error) return res.status(400).json({ error });
+  const known = thyroidRows();
+  const insert = db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_low, ref_high, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
+  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell')");
+  const out = { saved: [], existing: [] };
+  db.transaction(() => {
+    for (const r of rows) {
+      const same = known.filter((k) => thyroidKind(k.parameter) === r.kind);
+      const sameUnit = same.filter((k) => normUnit(r.kind, k.unit) === normUnit(r.kind, r.unit));
+      if (sameUnit.some((k) => k.measured_on === r.measured_on && k.value === r.value) || same.some((k) => compare(r, k) === 'gleich')) { out.existing.push(r.parameter); continue; }
+      // Schreibweise aus den Befunden übernehmen, sonst entstehen im Verlauf zwei Reihen
+      const name = (sameUnit[0] || same[0])?.parameter || r.parameter;
+      const id = insert.run(r.measured_on, name, r.value, sameUnit[0]?.unit || r.unit, r.ref_low, r.ref_high).lastInsertRowid;
+      log.run(id, name, String(r.value));
+      out.saved.push(r.parameter);
+    }
+  })();
+  res.json(out);
+});
+
+// Nur von Hand eingetragene Schilddrüsenwerte. Werte aus Befunden löscht die Dokumentenliste.
+app.post('/api/thyroid/delete', express.json({ limit: '5kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  const rows = thyroidRows().filter((r) => r.source === 'manuell' && ids.includes(r.id));
+  db.transaction(() => {
+    for (const r of rows) {
+      db.prepare('DELETE FROM measurements WHERE id = ?').run(r.id);
+      logDelete.run('measurement', r.id, r.parameter, String(r.value));
+    }
+  })();
+  res.json({ deleted: rows.length });
+});
+
 // ---- Schnelles Erfassen: Mahlzeiten, Vitalwerte und Symptome ----
 const ENTRY_COLS = 'id, kind, name, at, value, value2, unit, context, note';
 const zurichToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
@@ -1249,6 +1294,7 @@ app.get('/api/chronology', (req, res) => {
     zeitachse: zeitachse.sort(byDay),
     medikamente,
     ausreisser: ausreisser.sort(byDay),
+    schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null).reverse(), bereich: INDEX_RANGE },
   });
 });
 

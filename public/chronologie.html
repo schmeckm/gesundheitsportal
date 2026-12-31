@@ -64,6 +64,11 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
   <h2>Auffälligkeiten und Ausreißer</h2>
   <div id="ausreisser"></div>
 
+  <section id="schilddruese" hidden>
+    <h2>Jostel-TSH-Index (eigene Auswertung)</h2>
+    <div id="tshi"></div>
+  </section>
+
   <footer>Erstellt aus dem Gesundheitsportal. Quellen sind die hochgeladenen Befunde und die erfassten Werte.</footer>
 </div>
 
@@ -101,6 +106,20 @@ async function load() {
   document.getElementById('ausreisser').innerHTML = c.ausreisser.length
     ? `<ul class="liste">${c.ausreisser.map((a) => `<li><span class="datum">${datum(a.day)}</span> · <span class="warn">${esc(a.typ)}</span>: ${esc(a.text)}</li>`).join('')}</ul>`
     : '<div class="leer">Keine Ausreißer oder Auffälligkeiten erfasst.</div>';
+
+  // Nur drucken, wenn sich der Index mindestens einmal berechnen liess
+  const { tage, bereich } = c.schilddruese;
+  if (tage.length) {
+    const z = (n, stellen) => n.toLocaleString('de-CH', stellen == null ? { maximumFractionDigits: 3 } : { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+    document.getElementById('schilddruese').hidden = false;
+    document.getElementById('tshi').innerHTML = `
+      <table><tr><th>Datum</th><th>TSH (mU/l)</th><th>fT4 (pmol/l)</th><th>Index</th></tr>
+        ${tage.map((t) => `<tr><td>${datum(t.day)}</td><td>${z(t.tsh_wert)}</td><td>${z(t.ft4_wert)}${t.ft4_original ? ` (umgerechnet aus ${esc(t.ft4_original)})` : ''}</td><td>${z(t.index, 2)}</td></tr>`).join('')}
+      </table>
+      <p class="meta">Forschungskennzahl, keine Diagnose. Vom Portal berechnet, nicht vom Labor: ln(TSH) + 0,1345 × fT4, nur aus Werten vom selben Tag.
+        Vergleichsbereich der Originalstudie ${z(bereich.low, 2)} bis ${z(bereich.high, 2)} (Mittel ± 2 Standardabweichungen), ermittelt bei Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung
+        und deshalb bei einer Schilddrüsenerkrankung nur eingeschränkt übertragbar. Quelle: Jostel et al., Clin Endocrinol 2009;71:529–534.</p>`;
+  }
 }
 
 load().catch((e) => {

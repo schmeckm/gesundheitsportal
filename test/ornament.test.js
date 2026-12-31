@@ -73,7 +73,7 @@ test('Hochladen, Vorschau, sammelnd übernehmen, Doppelte', async (t) => {
   await call('POST', '/api/values', { parameter: 'TSH', value: '2.5', unit: 'mU/l', measured_on: '2021-03-02' });
 
   const pdf = ornamentPdf(REPORTS);
-  assert.deepEqual(await send(pdf), { ornament: true, status: 'review', documents: 4, values: 10, skipped: 0 });
+  assert.deepEqual(await send(pdf), { id: 1, ornament: true, status: 'review', documents: 4, values: 10, skipped: 0 });
   assert.equal(fs.readFileSync(log, 'utf8'), ''); // kein Aufruf der Anthropic-API
   assert.deepEqual((await call('GET', '/api/parameters')).body, ['GOT', 'TSH']);
 

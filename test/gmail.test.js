@@ -77,7 +77,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
 
   // Import wartet auf die Prüfung, zählt vorher nirgends
   const imp = (message_id, part_id) => call('POST', '/api/gmail/import', { message_id, part_id });
-  assert.deepEqual((await imp('m1', '0.2')).body, { id: 1, status: 'review', values: 1 });
+  assert.deepEqual((await imp('m1', '0.2')).body, { id: 1, status: 'review', values: 1, suggestions: 0 });
   assert.deepEqual((await call('GET', '/api/parameters')).body, []);
   assert.deepEqual((await call('GET', '/api/documents')).body.map((d) => [d.filename, d.status]), [['Laborbefund März 2020.pdf', 'review']]);
   assert.equal(await (await fetch(`${URL_}/api/documents/1/file`, { headers: { cookie } })).text(), '%PDF-1.4 Testbefund A');
