@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import './appointment.css';
-import { MessageCircleQuestion, Plus, Printer, Trash2 } from 'lucide-react';
+import { MessageCircleQuestion, Plus, Printer, Share2, Trash2 } from 'lucide-react';
 import { api, post, patch } from './api.js';
 import { Card } from './cards-a.jsx';
+import { Freigaben } from './shares.jsx';
 
 // ---- Arzttermin: Fragen sammeln und die Zusammenfassung zum Ausdrucken öffnen ----
 export function Arzttermin() {
   const [questions, setQuestions] = useState([]);
   const [text, setText] = useState('');
   const [status, setStatus] = useState('');
+  const [sharing, setSharing] = useState(false);
 
   const run = async (request, ok = '') => {
     try {
@@ -47,6 +49,8 @@ export function Arzttermin() {
       </div>
       <p className="muted small">Offene Fragen stehen in der Zusammenfassung ganz oben. Abgehakte nicht mehr.</p>
       <a className="btn summary-link" href="/chronologie.html"><Printer size={15} /> Zusammenfassung öffnen</a>
+      <button className="btn summary-link" onClick={() => setSharing(true)}><Share2 size={15} /> Freigeben</button>
+      {sharing && <Freigaben onClose={() => setSharing(false)} />}
       <div className="status" role="status">{status}</div>
     </Card>
   );

@@ -19,6 +19,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
+- [Zusammenfassung freigeben](#zusammenfassung-freigeben)
 - [Backup](#backup)
 - [Termine und Kalender](#termine-und-kalender)
 - [Hinweise über Telegram](#hinweise-über-telegram)
@@ -167,6 +168,16 @@ Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt �
 Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise, der automatische Apple-Import und der Hinweis auf fehlende Backups. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
 
 Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt.
+
+## Zusammenfassung freigeben
+
+In der Karte „Arzttermin“ erstellt „Freigeben“ einen Link auf die Arzt-Zusammenfassung, zum Beispiel für die Praxis. Die Person braucht dafür kein Konto.
+
+- **Nur lesend und begrenzt:** Der Link zeigt ausschliesslich die gewählten Abschnitte. Alles andere verlässt den Server nicht.
+- **Befristet:** 1 bis 30 Tage, danach ist der Link ungültig.
+- **Widerrufbar:** „Widerrufen“ gilt sofort. Die Liste zeigt, wie oft und wann zuletzt ein Link geöffnet wurde.
+
+Wer den Link hat, kann ihn öffnen. Der Schlüssel darin wird nur einmal angezeigt, die Datenbank kennt nur seinen Hash. Der Link funktioniert nur dort, wo das Portal erreichbar ist. Läuft es nur auf dem eigenen Rechner oder im VPN, bleibt für die Praxis der Ausdruck oder das PDF. Nach dem Wiederherstellen eines älteren Backups können inzwischen widerrufene Links wieder gelten, bis sie ablaufen. Die Liste danach bitte prüfen.
 
 ## Backup
 

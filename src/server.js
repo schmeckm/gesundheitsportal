@@ -10,6 +10,7 @@ import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, isOwner } from './db.js';
 import { accountRoutes } from './accounts.js';
+import { publicShare, sharesRouter } from './shares.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
@@ -163,6 +164,9 @@ app.post('/api/import/apple', (req, res, next) => {
   }));
   res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
 });
+
+// Freigabe-Link für Ärztinnen und Ärzte, prüft seinen eigenen Schlüssel
+publicShare(app, () => chronology());
 
 // Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten dieser Person (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
@@ -1043,6 +1047,7 @@ app.get('/api/body', (req, res) => res.json(bodyView()));
 // ---- Überblick: Diagnosen und Empfehlungen ----
 app.use('/api', overviewRouter);
 app.use('/api', questionsRouter);
+app.use('/api', sharesRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
 const CHECK_REGIONS = ['kopf', 'hals', 'nacken', 'schulter', 'brust', 'bauch', 'rücken', 'kreuz', 'gesäß', 'arme', 'beine', 'knie'];
@@ -1294,7 +1299,9 @@ const parseList = (s) => {
   }
 };
 
-app.get('/api/chronology', (req, res) => {
+app.get('/api/chronology', (req, res) => res.json(chronology()));
+
+function chronology() {
   const zeitachse = [];
   const ausreisser = [];
 
@@ -1377,7 +1384,7 @@ app.get('/api/chronology', (req, res) => {
     .all());
 
   const byDay = (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-  res.json({
+  return {
     erstellt: new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich' }),
     tag: zurichToday(),
     fragen: openQuestions(),
@@ -1393,8 +1400,8 @@ app.get('/api/chronology', (req, res) => {
     medikamente,
     ausreisser: ausreisser.sort(byDay),
     schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null).reverse(), bereich: INDEX_RANGE },
-  });
-});
+  };
+}
 
 // ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Montag 8 Uhr ----
 const runTick = () => asPerson(OWNER, () => tick(() => reminders().length));
@@ -1404,6 +1411,8 @@ setInterval(runTick, 15 * 60 * 1000);
 // ---- Statische Oberfläche: gebaute React-App (dist) und Druckseite (public) ----
 // Rücksprung von der Google-Anmeldung, die Oberfläche übernimmt den Code aus der Adresse
 app.get('/gmail', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }).sendFile(path.resolve('dist/index.html')));
+// Freigabe-Link: dieselbe Seite wie der Ausdruck. Der Schlüssel steht hinter dem # und erreicht den Server so nicht über die Adresse.
+app.get('/freigabe', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }).sendFile(path.resolve('public/chronologie.html')));
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
