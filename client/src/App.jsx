@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Stethoscope, LayoutDashboard, CirclePlus } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
+import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Befund, Pruefen } from './review.jsx';
@@ -67,6 +68,7 @@ export default function App() {
 
       {/* Nur ausgeblendet, damit ein laufendes Gespräch oder ein Upload beim Wechsel erhalten bleibt */}
       <main className="grid" hidden={page !== ''}>
+        <Ueberblick refreshKey={refresh} onChange={bump} />
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />
