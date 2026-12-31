@@ -41,6 +41,7 @@
 .review-hints .out { color: #b45309; }
 .review-hints .dup { color: #92400e; }
 .removed .input { text-decoration: line-through; background: var(--bg); color: var(--muted); }
+.removed .input:placeholder-shown { text-decoration: none; }
 .review-finding { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 .review-finding textarea { flex: 1; }
 .review-values textarea { resize: vertical; line-height: 1.4; }
