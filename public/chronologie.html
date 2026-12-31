@@ -49,6 +49,7 @@ h3 { font-size: 13px; margin: 12px 0 4px; }
 .leer { color: #6b7490; font-style: italic; }
 footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; color: #6b7490; font-size: 11px; }
 @media screen and (max-width: 600px) { th, td { hyphens: auto; overflow-wrap: anywhere; padding: 5px 4px; } }
+@media screen and (max-width: 600px) { th { hyphens: manual; overflow-wrap: normal; } .labor :is(th, td):nth-child(3), .nurbreit { display: none; } }
 @media screen and (max-width: 600px) { section > div { overflow-x: auto; } }
 @media print {
   body { background: #fff; }
@@ -61,7 +62,7 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
 <body>
 <div class="page">
   <div class="toolbar noprint">
-    <a href="/">Zurück zum Portal</a>
+    <a href="/" id="zurueck">Zurück zum Portal</a>
     <button type="button" onclick="window.print()">Drucken oder als PDF speichern</button>
   </div>
 
@@ -142,7 +143,7 @@ function labor(c) {
     return `<tr><td><b>${esc(s.parameter)}</b>${s.unit ? `<br>${esc(s.unit)}` : ''}</td><td>${bereich(letzte[0])}</td><td>${linie(s.points)}</td>
       <td>${letzte.map((p) => `<span class="messung"><span class="datum">${datum(p.day)}</span> <span${p.out ? ' class="warn"' : ''}>${p.sign ? `${esc(p.sign)} ` : ''}${zahl(p.value)}</span></span>`).join(' ')}${s.points.length > MESSUNGEN ? `<span class="meta">insgesamt ${s.points.length}</span>` : ''}</td></tr>`;
   });
-  if (zeilen.length) hinweise.unshift(`Neueste Messung zuerst, höchstens ${MESSUNGEN} pro Wert. Die Linie zeigt alle Messungen. Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`);
+  if (zeilen.length) hinweise.unshift(`Neueste Messung zuerst, höchstens ${MESSUNGEN} pro Wert. <span class="nurbreit">Die Linie zeigt alle Messungen. </span>Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`);
   const text = c.labor_ohne_zahl.length
     ? `<h3>Ergebnisse ohne Zahl</h3><ul class="liste">${c.labor_ohne_zahl.map((t) => `<li><span class="datum">${datum(t.day)}</span> · ${esc(t.parameter)}: ${esc(t.text)}</li>`).join('')}</ul>` : '';
   return (zeilen.length ? `<table class="labor"><thead><tr><th>Wert</th><th>Referenz</th><th>Verlauf</th><th>Messungen</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>` : text ? '' : leer('Keine Laborwerte erfasst.'))
@@ -215,13 +216,23 @@ function zeigen(c) {
   $('nichts').hidden = sichtbar > 0;
 }
 
+// Unter /freigabe öffnet eine Ärztin oder ein Arzt die Seite ohne Anmeldung. Der Schlüssel steht hinter dem # in der Adresse.
+const FREIGABE = location.pathname === '/freigabe';
+if (FREIGABE) $('zurueck').hidden = true;
+
 async function load() {
-  const r = await fetch('/api/chronology');
+  const r = await fetch(FREIGABE ? '/api/share' : '/api/chronology', FREIGABE ? { headers: { authorization: `Bearer ${location.hash.slice(1)}` } } : undefined);
+  if (FREIGABE && !r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Laden fehlgeschlagen: ${r.status}`);
   if (!r.ok) throw new Error(r.status === 401 ? 'Bitte zuerst im Portal anmelden.' : 'Laden fehlgeschlagen: ' + r.status);
   const c = await r.json();
   $('stand').textContent = `Erstellt am ${c.erstellt}`;
   $('fuss').textContent = `Auszug aus dem persönlichen Gesundheitsportal, erstellt am ${c.erstellt}. Quellen sind hochgeladene Befunde und eigene Eingaben. Keine ärztliche Beurteilung, keine Diagnose.`;
   document.title = `Zusammenfassung Arzttermin ${c.tag}`; // wird zum Dateinamen des PDF
+  if (FREIGABE) {
+    $('stand').textContent = `Freigegeben von ${c.freigabe.von}, Stand ${c.erstellt}. Die Freigabe gilt bis ${new Date(c.freigabe.bis).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}.`;
+    ohne = new Set(TEILE.map(([id]) => id).filter((id) => !c.freigabe.sections.includes(id)));
+    return zeigen(c);
+  }
 
   $('abschnitte').innerHTML = TEILE.map(([id, name]) => `<label><input type="checkbox" value="${id}"${ohne.has(id) ? '' : ' checked'}> ${name}</label>`).join('');
   $('auswahl').hidden = false;

@@ -227,8 +227,9 @@ CREATE TABLE IF NOT EXISTS questions (
 // SCHREIBEN: Sichten sind nicht beschreibbar. Deshalb main.<tabelle> nennen, person_id = person() eintragen und danach filtern.
 // Neue Tabellen mit persönlichen Daten gehören in PERSONAL, sonst schlägt test/persons.test.js fehl.
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
-export const PERSONAL = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
-  'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions'];
+const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
+  'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
+export const PERSONAL = [...FROM_START, 'shares'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
@@ -267,7 +268,7 @@ function addPersons() {
   });
   db.exec('CREATE UNIQUE INDEX idx_users_person ON users(person_id)');
 
-  for (const table of PERSONAL) {
+  for (const table of FROM_START) {
     const count = () => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
     const before = count();
     if (REBUILD[table]) {
@@ -297,6 +298,22 @@ function addPersons() {
 if (!columnsOf('users').includes('person_id')) db.transaction(addPersons).immediate();
 // must_change: Startpasswort, beim nächsten Anmelden muss ein eigenes gesetzt werden
 if (!columnsOf('users').includes('must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
+
+// Freigaben für Ärztinnen und Ärzte (shares.js), Zeiten in Millisekunden
+db.exec(`
+CREATE TABLE IF NOT EXISTS shares (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  label TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  sections TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER,
+  last_used_at INTEGER,
+  uses INTEGER NOT NULL DEFAULT 0,
+  ${PERSON}
+);
+`);
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {

@@ -21,10 +21,10 @@ export function bodyView() {
   return { ...body, gesamt: { ...summarize(body), aktualisiert: lastChange() } };
 }
 
-// Wann zuletzt Werte oder Befunde dazukamen oder geändert wurden (UTC). Passwort und Gmail-Verbindung zählen nicht.
+// Wann zuletzt Werte oder Befunde dazukamen oder geändert wurden (UTC). Passwort, Gmail-Verbindung und Freigaben zählen nicht.
 function lastChange() {
   const { audit, docs } = db.prepare(`
-    SELECT (SELECT MAX(at) FROM audit_log WHERE entity NOT IN ('user', 'gmail')) AS audit,
+    SELECT (SELECT MAX(at) FROM audit_log WHERE entity NOT IN ('user', 'gmail', 'share')) AS audit,
            (SELECT MAX(created_at) FROM documents) AS docs`).get();
   const auto = db.prepare("SELECT value FROM profile WHERE key = 'apple_auto_last'").get()?.value;
   const all = [audit, docs].filter(Boolean).map((s) => `${s.replace(' ', 'T')}Z`);
