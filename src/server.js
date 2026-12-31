@@ -555,7 +555,6 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
           text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}\n\nFrage: ${message}`,
         },
       ],
-      maxTokens: 1500,
     });
     res.json({ reply });
   } catch (err) {
@@ -586,7 +585,6 @@ app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
     const reply = await callClaude({
       system: COACH_PROMPT,
       content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
-      maxTokens: 1500,
     });
     res.json({ reply });
   } catch (err) {
