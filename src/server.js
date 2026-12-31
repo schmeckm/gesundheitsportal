@@ -559,55 +559,70 @@ const clearImportDir = () => fs.rmSync(IMPORT_DIR, { recursive: true, force: tru
 clearImportDir(); // Rest eines abgebrochenen Imports
 let importing = false;
 
+const TOO_BIG = 'Die Datei ist zu gross (höchstens 4 GB).';
+
+// Nimmt die Datei entgegen und speichert die Tageswerte. Fehler kommen als AppleHealthError oder technischer Fehler zurück.
+async function importAppleFile(req) {
+  fs.mkdirSync(IMPORT_DIR, { recursive: true, mode: 0o700 });
+  const file = path.join(IMPORT_DIR, 'export');
+  let size = 0;
+  const limit = new Transform({
+    transform(chunk, enc, cb) {
+      size += chunk.length;
+      cb(size > MAX_IMPORT_BYTES ? new AppleHealthError(TOO_BIG) : null, chunk);
+    },
+  });
+  await pipeline(req, limit, fs.createWriteStream(file, { mode: 0o600 }));
+  if (!size) throw new AppleHealthError('Keine Datei');
+
+  const { rows, ignored } = await readExport(file);
+  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie).');
+
+  const summary = new Map();
+  db.transaction(() => {
+    for (const r of rows) {
+      upsertApple.run(r.day, r.parameter, r.value, r.unit);
+      const s = summary.get(r.parameter) || { parameter: r.parameter, days: 0, from: r.day, to: r.day };
+      s.days++;
+      if (r.day < s.from) s.from = r.day;
+      if (r.day > s.to) s.to = r.day;
+      summary.set(r.parameter, s);
+    }
+    db.prepare("INSERT INTO audit_log (entity, parameter, field, new_value, source) VALUES ('import', 'Apple Health', 'Import', ?, 'apple')")
+      .run(`${rows.length} Tageswerte`);
+  })();
+  return { imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) };
+}
+
 app.post('/api/import/apple/file', async (req, res) => {
   const fail = (status, error) => res.status(status).set('Connection', 'close').json({ error });
   if (importing) return fail(409, 'Es läuft bereits ein Import. Bitte kurz warten.');
-  const tooBig = 'Die Datei ist zu gross (höchstens 4 GB).';
-  if (Number(req.headers['content-length']) > MAX_IMPORT_BYTES) return fail(413, tooBig);
+  if (Number(req.headers['content-length']) > MAX_IMPORT_BYTES) return fail(413, TOO_BIG);
 
   importing = true;
+  let result;
+  let error;
   try {
-    fs.mkdirSync(IMPORT_DIR, { recursive: true, mode: 0o700 });
-    const file = path.join(IMPORT_DIR, 'export');
-    let size = 0;
-    const limit = new Transform({
-      transform(chunk, enc, cb) {
-        size += chunk.length;
-        cb(size > MAX_IMPORT_BYTES ? new AppleHealthError(tooBig) : null, chunk);
-      },
-    });
-    await pipeline(req, limit, fs.createWriteStream(file, { mode: 0o600 }));
-    if (!size) return fail(400, 'Keine Datei');
-
-    const { rows, ignored } = await readExport(file);
-    if (!rows.length) return fail(400, 'Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie).');
-
-    const summary = new Map();
-    db.transaction(() => {
-      for (const r of rows) {
-        upsertApple.run(r.day, r.parameter, r.value, r.unit);
-        const s = summary.get(r.parameter) || { parameter: r.parameter, days: 0, from: r.day, to: r.day };
-        s.days++;
-        if (r.day < s.from) s.from = r.day;
-        if (r.day > s.to) s.to = r.day;
-        summary.set(r.parameter, s);
-      }
-      db.prepare("INSERT INTO audit_log (entity, parameter, field, new_value, source) VALUES ('import', 'Apple Health', 'Import', ?, 'apple')")
-        .run(`${rows.length} Tageswerte`);
-    })();
-    res.json({ imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) });
+    result = await importAppleFile(req);
   } catch (err) {
-    if (res.destroyed) return; // Upload abgebrochen
-    if (err instanceof AppleHealthError) {
-      if (err.cause) console.error('Apple-Health-Import:', err.cause.message);
-      return fail(400, err.message);
-    }
-    console.error('Apple-Health-Import fehlgeschlagen:', err.code || err.message);
-    fail(500, err.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
-  } finally {
-    clearImportDir();
-    importing = false;
+    error = err;
   }
+  // Erst aufräumen, dann antworten: Mit der Antwort ist die Datei weg und der nächste Import möglich.
+  try {
+    clearImportDir();
+  } catch (err) {
+    console.error('Apple-Health-Import: Export-Datei konnte nicht gelöscht werden:', err.code || err.message);
+  }
+  importing = false;
+
+  if (res.destroyed) return; // Upload abgebrochen
+  if (!error) return res.json(result);
+  if (error instanceof AppleHealthError) {
+    if (error.cause) console.error('Apple-Health-Import:', error.cause.message);
+    return fail(400, error.message);
+  }
+  console.error('Apple-Health-Import fehlgeschlagen:', error.code || error.message);
+  fail(500, error.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
 });
 
 // ---- Profil (Größe) ----
