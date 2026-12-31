@@ -13,7 +13,7 @@ export function layoutTimeline(items, years, now) {
   const shown = items.filter((i) => time(i.to || i.day) >= from).map((i) => (time(i.day) < from ? { ...i, date: i.date || i.day, day: new Date(from).toISOString().slice(0, 10) } : i));
   const min = from - 7 * DAY;
   const max = Math.max(now, ...shown.map((i) => time(i.day))) + 7 * DAY;
-  const px = Math.min(6, MAX_WIDTH / ((max - min) / DAY));
+  const px = Math.min(12, MAX_WIDTH / ((max - min) / DAY));
   const x = (t) => Math.round(((t - min) / DAY) * px);
   const width = Math.ceil(((max - min) / DAY) * px) + 12;
 
@@ -36,7 +36,7 @@ export function groupDots(items, xOf) {
   for (const i of [...items].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))) {
     const at = xOf(i.day);
     const last = out.at(-1);
-    if (last && at - last.x < 10) last.items.push(i);
+    if (last && at - last.x < 11) last.items.push(i);
     else out.push({ x: at, items: [i] });
   }
   return out;

@@ -75,7 +75,7 @@ export function Verlauf() {
     }
   }
 
-  const labels = rows.map((r) => r.measured_on);
+  const labels = rows.map((r) => fmtDate(r.measured_on));
   // Referenzbereich aus dem jeweiligen Befund, nicht aus dem ersten
   const hasLo = rows.some((r) => r.ref_low != null);
   const hasHi = rows.some((r) => r.ref_high != null);
@@ -108,6 +108,7 @@ export function Verlauf() {
 }
 
 export const chartOpts = {
+  maintainAspectRatio: false,
   plugins: { legend: { labels: { color: '#6b7490' } } },
   scales: {
     x: { ticks: { color: '#6b7490' }, grid: { color: '#e6e9f2' } },

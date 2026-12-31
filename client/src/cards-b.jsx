@@ -55,7 +55,7 @@ export function Checkin({ onSaved, refreshKey }) {
 
   const asc = [...rows].reverse();
   const chartData = {
-    labels: asc.map((r) => r.day),
+    labels: asc.map((r) => fmtDate(r.day).slice(0, 6)),
     datasets: [
       { label: 'Energie', data: asc.map((r) => r.energie), borderColor: '#14b8a6', spanGaps: true },
       { label: 'Stimmung', data: asc.map((r) => r.stimmung), borderColor: '#8b5cf6', spanGaps: true },
@@ -109,7 +109,7 @@ export function Checkin({ onSaved, refreshKey }) {
           </div>
           <div className="list small">
             {rows.slice(0, 5).map((r) => (
-              <div key={r.day}>{r.day} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen : ''}</div>
+              <div key={r.day}>{fmtDate(r.day)} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen.split(',').map((k) => REGION_LABEL[k] || k).join(', ') : ''}</div>
             ))}
           </div>
         </div>
@@ -173,7 +173,7 @@ export function Zeitachse() {
                 ))}
                 {groupDots(shown.filter((i) => i.lane === key), xOf).map((g) => {
                   const text = g.items.map((i) => `${fmtPartial(i.date || i.day)} · ${i.label}`).join('\n');
-                  return <button key={g.x} className="tl-dot" title={text} aria-label={text} style={{ left: g.x, background: color }} onClick={() => setDetail(text)} />;
+                  return <button key={g.x} className="tl-dot" title={text} aria-label={text} style={{ left: g.x, '--dot': color }} onClick={() => setDetail(text)} />;
                 })}
               </div>
             ))}

@@ -15,7 +15,7 @@ test('Zeitachse: Jahrzehnte passen, kurze Zeiträume zeigen Andauerndes', () => 
   const year = layoutTimeline(items, 1, now);
   assert.deepEqual(year.shown.map((i) => [i.label, i.date]), [['a', '1985-01-01'], ['c', undefined]]);
   const short = layoutTimeline([{ day: '2020-05-01' }], 0, now);
-  assert.deepEqual([short.spans, short.xOf('2020-05-02') - short.xOf('2020-05-01')], [[0], 6]);
+  assert.deepEqual([short.spans, short.xOf('2020-05-02') - short.xOf('2020-05-01')], [[0], 12]);
 });
 
 test('Punkte am selben Tag werden zusammengefasst', () => {
