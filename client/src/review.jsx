@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
+import { Upload, Mail, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { LoeschDialog, docName, werte } from './cards-b.jsx';
@@ -10,7 +10,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 
 // ---- Befunde hochladen und Liste der noch nicht geprüften ----
 // initialFiles und onBusy: für die Seite «Hinzufügen», wo die Dateien schon gewählt sind
-export function Befund({ refreshKey, onDone, onReview, initialFiles = [], onBusy }) {
+export function Befund({ refreshKey, onDone, onReview, onGmail, initialFiles = [], onBusy }) {
   const [files, setFiles] = useState(initialFiles);
   const [items, setItems] = useState([]); // { name, state, text }
   const [busy, setBusy] = useState(false);
@@ -64,6 +64,7 @@ export function Befund({ refreshKey, onDone, onReview, initialFiles = [], onBusy
           ? <span className="small chosen">{files.map((f) => f.name).join(', ')}</span>
           : <input ref={input} type="file" multiple aria-label="Befunde auswählen" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => { setFiles([...e.target.files]); setItems([]); }} />}
         <button className="btn primary" onClick={upload} disabled={!files.length || busy}>{files.length > 1 ? `${files.length} Befunde einlesen` : 'Einlesen'}</button>
+        {onGmail && <button className="btn" onClick={onGmail} disabled={busy}><Mail size={15} /> Aus Gmail importieren</button>}
       </div>
       <div role="status">
         {items.length > 0 && (
