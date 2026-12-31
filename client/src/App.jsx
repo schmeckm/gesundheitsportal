@@ -5,6 +5,7 @@ import Login from './Login.jsx';
 import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Befund, Pruefen } from './review.jsx';
+import { GmailImport, cameFromGoogle } from './gmail.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
@@ -13,6 +14,7 @@ export default function App() {
   const [refresh, setRefresh] = useState(0);
   const [docs, setDocs] = useState(0); // nur Befundlisten neu laden, solange keine Werte dazukommen
   const [review, setReview] = useState(null); // Befund, mit dem die Prüfung beginnt
+  const [gmail, setGmail] = useState(cameFromGoogle); // nach der Google-Anmeldung gleich wieder offen
   const docsKey = `${refresh}-${docs}`;
   const bump = () => setRefresh((n) => n + 1);
 
@@ -48,7 +50,7 @@ export default function App() {
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />
-        <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} />
+        <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} />
         <AppleHealth onDone={bump} />
         <Einnahme onSaved={bump} />
         <Profil />
@@ -60,6 +62,7 @@ export default function App() {
         <Zeitachse key={'z' + refresh} />
         <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
       </main>
+      {gmail && <GmailImport onDone={() => setDocs((n) => n + 1)} onReview={(id) => { setGmail(false); setReview(id); }} onClose={() => setGmail(false)} />}
       {review && <Pruefen startId={review} onChange={bump} onClose={() => setReview(null)} />}
     </>
   );

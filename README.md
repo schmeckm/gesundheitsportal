@@ -20,6 +20,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Backup](#backup)
 - [Apple-Health-Daten importieren](#apple-health-daten-importieren)
+- [Befunde aus Gmail importieren](#befunde-aus-gmail-importieren)
 - [Lokal ausprobieren](#lokal-ausprobieren)
   - [Mit Docker Desktop unter Windows](#mit-docker-desktop-unter-windows)
   - [Ohne Docker](#ohne-docker)
@@ -32,6 +33,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 ## Was das Portal kann
 
 - Einen oder mehrere Befunde (PDF, JPG, PNG) auf einmal hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt.
+- Befunde aus Gmail holen: Das Portal sucht passende Anhänge, importiert wird nur, was du ankreuzt.
 - Erkannte Werte neben dem Original prüfen, korrigieren, streichen oder ergänzen. Erst nach der Bestätigung zählen sie im Verlauf, in Auswertungen und beim Dr. Assistant.
 - Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, markiert die Prüfansicht die schon vorhandenen Werte.
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
@@ -177,6 +179,38 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 
 Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API.
 
+## Befunde aus Gmail importieren
+
+Das Portal liest dein Postfach nur und kann nichts senden, ändern oder löschen. Dafür brauchst du einmalig einen eigenen Zugang bei Google.
+
+**1. Zugang bei Google anlegen**
+
+1. Im Portal unter «Befunde hochladen» auf «Aus Gmail importieren» klicken. Das Fenster offen lassen, dort steht die Adresse für Schritt 4.
+2. Den [persönlichen Modus](https://console.cloud.google.com/auth/overview/personal?clientType=web) öffnen und mit dem Google-Konto anmelden, in dem die Befunde liegen. Nur dieses Konto kann sich später verbinden.
+3. Ein neues Projekt anlegen. Ein Projekt, das schon auf «Extern» oder «Intern» steht, lässt sich nicht umstellen.
+4. Anwendungstyp «Webanwendung» wählen, den Haken für KI-Agenten entfernen und als autorisierte Weiterleitungs-URI die Adresse aus dem Portal eintragen, zum Beispiel `http://localhost:3001/gmail`. Sie muss genau übereinstimmen.
+5. Client-ID und Clientschlüssel ins Portal kopieren und speichern. Google zeigt den Schlüssel nur einmal.
+6. Im selben Projekt die [Gmail-API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) aktivieren.
+
+**2. Verbinden und importieren**
+
+«Mit Google verbinden» klicken und den Lesezugriff erlauben. Danach erscheint die Liste der gefundenen Anhänge. Ankreuzen, importieren und die Werte wie beim Hochladen prüfen. Fehlt ein Befund, hilft der Name des Labors oder der Praxis als Suchbegriff.
+
+**Gut zu wissen**
+
+- Google kennt keinen Lesezugriff nur für Befunde, die Erlaubnis gilt für das ganze Postfach. Das Portal fragt nur Absender, Betreff, Datum und Anhänge der Treffer ab, nicht den Mailtext.
+- Clientschlüssel und Anmeldung liegen mit dem `APP_ENCRYPTION_KEY` verschlüsselt in der Datenbank.
+- «Trennen» löscht die Anmeldung im Portal und widerruft sie bei Google. Nach einer Änderung des Google-Passworts oder sechs Monaten ohne Nutzung musst du neu verbinden.
+- Der persönliche Modus hat keine Ablauffrist. Bei einem Projekt vom Typ «Extern» im Testmodus endet die Anmeldung nach sieben Tagen.
+
+**Portal auf einem Server:** Google erlaubt die Anmeldung nur über `https` oder `localhost`, nicht über die Tailscale-IP. Zum Verbinden reicht einmal ein SSH-Tunnel vom eigenen Rechner, danach geht der Import von jedem Gerät:
+
+```bash
+ssh -L 3001:<BIND_ADDRESS>:<PORT> <benutzer>@<server>
+```
+
+Dann `http://localhost:3001` öffnen und verbinden. Port 3001 muss dafür auf dem Rechner frei sein.
+
 ## Lokal ausprobieren
 
 ### Mit Docker Desktop unter Windows
@@ -242,6 +276,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
 - Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
+- Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Die `.env` gehört nie ins Git-Repository.
 - Die Erklärtexte zu Laborwerten sind Entwürfe und müssen von einer Ärztin oder einem Arzt gegengelesen werden.
 - Die Hinweise im Portal sind Forschungskennzahlen und Anhaltspunkte, keine Diagnose.
@@ -250,7 +285,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: Backup und Wiederherstellung.
-- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import mit einem echten Export (bisher nur mit erfundenen Daten).
+- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export (beides bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 

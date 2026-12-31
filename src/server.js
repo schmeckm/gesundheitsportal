@@ -17,6 +17,7 @@ import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary } from './analysis.js';
 import { bodyView } from './body.js';
 import { readExport, AppleHealthError } from './apple-health.js';
+import { gmailRoutes } from './gmail.js';
 
 const app = express();
 
@@ -195,8 +196,8 @@ async function readDocument(docId, buffer, mime, res) {
   }
 }
 
-app.post('/api/documents', receiveFile, async (req, res) => {
-  const { buffer, mimetype, originalname } = req.file;
+// Datei ablegen und auslesen, egal ob hochgeladen oder aus Gmail
+async function storeAndRead({ buffer, mimetype, originalname }, res) {
   let docId;
   try {
     const print = fingerprint(buffer);
@@ -221,7 +222,10 @@ app.post('/api/documents', receiveFile, async (req, res) => {
     return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
   }
   await readDocument(docId, buffer, mimetype, res);
-});
+}
+
+app.post('/api/documents', receiveFile, (req, res) => storeAndRead(req.file, res));
+gmailRoutes(app, storeAndRead);
 
 const readScan = (doc) => decrypt(fs.readFileSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`)));
 
@@ -904,6 +908,8 @@ function weeklyTick() {
 setInterval(weeklyTick, 60 * 60 * 1000);
 
 // ---- Statische Oberfläche: gebaute React-App (dist) und Druckseite (public) ----
+// Rücksprung von der Google-Anmeldung, die Oberfläche übernimmt den Code aus der Adresse
+app.get('/gmail', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }).sendFile(path.resolve('dist/index.html')));
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
