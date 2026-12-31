@@ -10,6 +10,7 @@ import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, isOwner } from './db.js';
 import { accountRoutes } from './accounts.js';
+import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN } from './config.js';
@@ -116,6 +117,11 @@ app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
     return res.status(401).json({ error: 'Benutzername oder Passwort falsch' });
   }
 
+  startSession(res, user);
+});
+
+// Passwort und Passkey führen zur selben Sitzung
+function startSession(res, user) {
   const token = crypto.randomBytes(32).toString('base64url');
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
   db.prepare('INSERT INTO sessions (token_hash, username, expires_at) VALUES (?, ?, ?)')
@@ -128,6 +134,13 @@ app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
     secure: COOKIE_SECURE,
   });
   res.json(me(user));
+}
+passkeyLogin(app, {
+  startSession,
+  guard: {
+    blocked: (req, res) => tooManyFailures(req.ip) && !!res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' }),
+    failed: (req) => failures.set(req.ip, [...(failures.get(req.ip) || []), Date.now()]),
+  },
 });
 
 app.post('/api/logout', (req, res) => {
@@ -215,6 +228,7 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 });
 
 accountRoutes(app, confirmPassword);
+passkeyRoutes(app, confirmPassword);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.

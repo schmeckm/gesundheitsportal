@@ -54,6 +54,7 @@ export function accountRoutes(app, confirmPassword) {
     db.transaction(() => {
       db.prepare('UPDATE users SET pass_hash = ?, must_change = 1 WHERE person_id = ?').run(hash, user.person_id);
       db.prepare('DELETE FROM sessions WHERE username = ?').run(user.username);
+      db.prepare('DELETE FROM main.passkeys WHERE person_id = ?').run(user.person_id); // sonst bliebe ein alter Zugang offen
       log('Passwort zurückgesetzt', user.username);
     })();
     res.json({ username: user.username, password, accounts: list() });

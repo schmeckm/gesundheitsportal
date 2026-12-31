@@ -12,6 +12,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
     "chart.js": "^4.6.4",
     "lucide-react": "^1.96.0",
     "marked": "^18.4.5",

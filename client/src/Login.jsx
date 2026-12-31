@@ -1,12 +1,26 @@
-import React, { useState } from 'react';
-import { Lock } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Fingerprint, Lock } from 'lucide-react';
 import { api } from './api.js';
+import { supported, signIn } from './passkeys.jsx';
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [passkey, setPasskey] = useState(false); // gibt es für diese Adresse einen?
+  useEffect(() => { if (supported()) api('/api/passkey').then((r) => setPasskey(r.available)).catch(() => {}); }, []);
+
+  async function withPasskey() {
+    setBusy(true);
+    setError('');
+    try {
+      onLogin(await signIn());
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -42,6 +56,7 @@ export default function Login({ onLogin }) {
         </label>
         {error && <div className="alert">{error}</div>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Anmelden …' : 'Anmelden'}</button>
+        {passkey && <button className="btn" type="button" onClick={withPasskey} disabled={busy}><Fingerprint size={16} /> Mit Passkey anmelden</button>}
       </form>
     </div>
   );

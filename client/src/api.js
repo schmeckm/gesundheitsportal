@@ -15,7 +15,7 @@ export async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
   const headers = { ...(opts.body && !isForm ? { 'content-type': 'application/json' } : {}), ...(person && { 'x-person': String(person) }), ...(opts.headers || {}) };
   const res = await fetch(path, { credentials: 'same-origin', ...opts, headers });
-  if (res.status === 401 && path !== '/api/me' && path !== '/api/login') {
+  if (res.status === 401 && !['/api/me', '/api/login', '/api/passkey/login'].includes(path)) {
     window.dispatchEvent(new Event('session-ended'));
   }
   if (res.ok && opts.blob) return res.blob();
