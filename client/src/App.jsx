@@ -5,6 +5,7 @@ import Login from './Login.jsx';
 import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, Befund, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Verlaeufe } from './trends.jsx';
+import { Zusammenhaenge } from './correlations.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
 export default function App() {
@@ -44,6 +45,7 @@ export default function App() {
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />
+        <Zusammenhaenge key={'k' + refresh} />
         <Befund onDone={bump} />
         <AppleHealth onDone={bump} />
         <Einnahme onSaved={bump} />
