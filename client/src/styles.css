@@ -219,21 +219,49 @@ td .input { padding: 6px 8px; }
 
 @media print { .topbar, .btn { display: none; } }
 
-/* Verläufe aller Werte */
-.trends { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); margin-top: 14px; }
-.trend { border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
-.trend-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.trend-head h3 { margin: 0; color: var(--text); font-size: 15px; overflow-wrap: anywhere; }
-.trend-chart { position: relative; height: 180px; margin: 6px 0; }
-.trend summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
+/* Alle Werte: Zeilen mit Mini-Verlauf, Antippen öffnet den grossen */
+.value-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.value-range { position: relative; display: inline-flex; align-items: center; }
+.value-range select { appearance: none; border: 0; padding: 8px 28px 8px 0; font-size: 18px; font-weight: 600; cursor: pointer; background: none; }
+.value-range svg { position: absolute; right: 2px; pointer-events: none; }
+.value-search { position: relative; flex: 1 1 180px; }
+@media (min-width: 700px) { .value-search { max-width: 260px; } }
+.value-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.value-search .input { width: 100%; padding-left: 36px; }
+h3.value-group { margin: 22px 0 4px; }
+.values { list-style: none; margin: 0; padding: 0; }
+.value-item + .value-item { border-top: 1px solid var(--line); }
+.value-line { display: flex; align-items: center; }
+.value-row {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 0;
+  font: inherit; color: var(--text); text-align: left; background: none; border: 0; cursor: pointer;
+}
+.value-row:hover .value-name { color: #0f766e; }
+.mini { flex: none; width: 92px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfd; }
+.mini-empty { border-style: dashed; }
+.value-name { flex: 1; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.value-last > span { display: block; }
+.value-last { flex: none; max-width: 45%; text-align: right; }
+@media (max-width: 520px) {
+  .value-row { gap: 10px; }
+  .mini { width: 74px; height: 36px; }
+  .value-last { max-width: 110px; }
+}
+.value-state { flex: none; width: 13px; display: grid; place-items: center; }
+.star { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; background: none; border: 0; color: #8a93ab; cursor: pointer; }
+.star.on { color: #b45309; }
+.value-detail { padding: 0 0 14px; }
+.trend-note { margin: 0; }
+.trend-chart { position: relative; height: 220px; margin: 6px 0; }
+.value-detail summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
 .trend-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .trend-events { margin: 10px 0 0; padding-left: 22px; columns: 260px; }
 .trend-events li::marker { color: #6d28d9; font-weight: 600; }
 .key-band { width: 18px; height: 10px; background: #14b8a62e; border-block: 1px solid #14b8a680; }
 .key-dot { width: 9px; height: 9px; border-radius: 50%; background: #0f766e; }
+.key-plain { background: #64748b; }
 .key-out { width: 9px; height: 9px; background: #b45309; transform: rotate(45deg); }
-.key-event { height: 14px; border-left: 2px dashed #8b5cf6; }
 
 /* Apple Health */
 .hint { margin: 0 0 10px; line-height: 1.5; }
