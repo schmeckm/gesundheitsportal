@@ -328,6 +328,31 @@ CREATE TABLE IF NOT EXISTS passkeys (
 );
 `);
 
+// KI-Kosten (ai-costs.js). Gehören zum Portal, nicht zu einer Person: ohne Inhalte und ohne Hinweis, welches Konto es war.
+db.exec(`
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  month TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL,
+  output_tokens INTEGER NOT NULL,
+  cache_write_tokens INTEGER NOT NULL,
+  cache_read_tokens INTEGER NOT NULL,
+  cost_usd REAL NOT NULL,
+  known_price INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_month ON ai_usage(month);
+-- Genau eine Zeile. limit_usd leer = keine Grenze, since = Beginn der Zählung
+CREATE TABLE IF NOT EXISTS ai_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  limit_usd REAL,
+  since TEXT NOT NULL
+);
+INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
+`);
+
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {
   const cols = columnsOf(table).filter((c) => c !== 'person_id').join(', ');

@@ -1,0 +1,7 @@
+.costs-total { margin: 12px 0 0; font-size: 32px; font-weight: 700; line-height: 1.2; }
+.costs-bar { height: 8px; margin: 10px 0 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.costs-bar span { display: block; height: 100%; background: var(--teal); }
+.costs-bar.full span { background: var(--warn); }
+.costs-form { margin: 16px 0; padding: 12px; background: var(--bg); border-radius: var(--r-s); }
+.costs-form .field .input { width: 100%; }
+.costs-form p { margin: 8px 0 0; }

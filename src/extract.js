@@ -1,3 +1,5 @@
+import { checkLimit, recordUsage } from './ai-costs.js';
+
 const API_KEY = process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-6';
 
@@ -52,8 +54,10 @@ const MAX_TOKENS = 16000;
 
 // schema: optionales JSON-Schema, an das sich die Antwort halten muss
 // complete: Eine abgeschnittene Antwort ist unbrauchbar. Ohne complete kommt der lesbare Teil mit einem Hinweis zurück.
-export async function callClaude({ system, content, schema, complete = !!schema }) {
+// purpose: befund, chat, erklaerung oder empfehlung, für die Übersicht der KI-Kosten
+export async function callClaude({ purpose, system, content, schema, complete = !!schema }) {
   if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in der .env');
+  checkLimit();
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -73,6 +77,7 @@ export async function callClaude({ system, content, schema, complete = !!schema 
 
   if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${await res.text()}`);
   const data = await res.json();
+  recordUsage(purpose, data.model || MODEL, data.usage);
   const text = data.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
   if (data.stop_reason === 'refusal') throw new Error('Die KI hat die Anfrage abgelehnt.');
   if (data.stop_reason === 'max_tokens') {
@@ -92,6 +97,7 @@ export async function extractDocument(buffer, mime) {
       : { type: 'image', source: { type: 'base64', media_type: mime, data: b64 } };
 
   const text = await callClaude({
+    purpose: 'befund',
     system: EXTRACTION_PROMPT,
     content: [block, { type: 'text', text: 'Extrahiere die Daten aus diesem Dokument.' }],
     complete: true,
