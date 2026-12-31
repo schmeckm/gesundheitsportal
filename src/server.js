@@ -13,7 +13,7 @@ import { extractDocument, callClaude } from './extract.js';
 import { buildSeries, buildEvents } from './trends.js';
 import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
-import { buildSummary } from './analysis.js';
+import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 
@@ -584,6 +584,7 @@ app.get('/api/audit', (req, res) => {
 
 // ---- Auswertung (vom Code berechnet) ----
 app.get('/api/analysis', (req, res) => res.json(buildSummary()));
+app.get('/api/correlations', (req, res) => res.json(buildCorrelations()));
 app.get('/api/body', (req, res) => res.json(bodyView()));
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----

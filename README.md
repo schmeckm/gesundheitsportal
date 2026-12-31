@@ -35,6 +35,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
+- Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV) und mit Laborwerten, mit Anzahl der Tage und Belastbarkeit.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
@@ -174,6 +175,20 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 | Schlaf | Geschlafene Stunden von 18 bis 18 Uhr, dem Tag des Aufwachens zugeordnet. Zeit im Bett und Wachphasen zählen nicht. Pro Nacht zählt eine Quelle, bevorzugt die mit Schlafphasen. |
 
 Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API.
+
+### Wie die Zusammenhänge berechnet werden
+
+Die Karte «Zusammenhänge» rechnet nur auf dem eigenen Server, dafür geht nichts an die Anthropic-API.
+
+- Zeitraum sind die letzten 12 Monate mit Daten. Der letzte Tag zählt nicht, weil er beim Export meist noch nicht zu Ende ist.
+- Verglichen wird, wie stark ein Tag vom Mittel der 29 Tage rundherum abweicht. So gelten zwei langsame Veränderungen, etwa über die Jahreszeit, nicht als Zusammenhang.
+- Geprüft werden der gleiche Tag und der Folgetag, ab 30 gemeinsamen Tagen (Rangkorrelation nach Spearman).
+- Weil viele Vergleiche leicht Zufallstreffer liefern, ist die Schwelle über alle Vergleiche zusammen verschärft (Holm, 5 %). Angezeigt wird nur, was diese Schwelle schafft.
+- Belastbarkeit «hoch» heisst: mindestens 90 Tage, Schwelle 1 % und gleiche Richtung in beiden Hälften des Zeitraums. Sonst steht «mittel».
+- Der genannte Unterschied vergleicht das Drittel der Tage mit den höchsten Werten mit dem Drittel mit den tiefsten.
+- Laborwerte werden mit dem Apple-Mittel der Woche davor verglichen, ab 5 Messungen.
+
+Ein Zusammenhang ist keine Ursache. Wochenende, Krankheit oder Stress können hinter beiden Werten stecken.
 
 ## Lokal ausprobieren
 
