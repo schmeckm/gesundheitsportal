@@ -93,7 +93,7 @@ export function DokumentListe({ docs, onOpen, onDelete, onReadAgain, reading, on
                   </span>
                 </button>
                 <span className="doc-side">
-                  <input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selected.has(d.id)} onChange={() => setSelected(toggled(selected, d.id))} />
+                  <label className="doc-pick"><input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selected.has(d.id)} onChange={() => setSelected(toggled(selected, d.id))} /></label>
                   <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => onDelete([d])}><Trash2 size={16} /></button>
                 </span>
                 {d.status === 'error' && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><RotateCw size={15} /> Nochmal einlesen</button>}

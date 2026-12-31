@@ -52,7 +52,7 @@ export function Checkin({ onSaved, refreshKey }) {
 
   const asc = [...rows].reverse();
   const chartData = {
-    labels: asc.map((r) => r.day),
+    labels: asc.map((r) => fmtDate(r.day).slice(0, 6)),
     datasets: [
       { label: 'Energie', data: asc.map((r) => r.energie), borderColor: '#14b8a6', spanGaps: true },
       { label: 'Stimmung', data: asc.map((r) => r.stimmung), borderColor: '#8b5cf6', spanGaps: true },
@@ -106,7 +106,7 @@ export function Checkin({ onSaved, refreshKey }) {
           </div>
           <div className="list small">
             {rows.slice(0, 5).map((r) => (
-              <div key={r.day}>{r.day} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen : ''}</div>
+              <div key={r.day}>{fmtDate(r.day)} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen.split(',').map((k) => REGION_LABEL[k] || k).join(', ') : ''}</div>
             ))}
           </div>
         </div>
@@ -123,13 +123,23 @@ const LANES = [
   ['symptom', 'Symptome', '#e11d48'],
 ];
 
+// Ein Punkt pro Tag und Zeile, sonst verdeckt ein Eintrag den anderen
+function daysOf(items, lane) {
+  const days = new Map();
+  for (const i of items) if (i.lane === lane) days.set(i.day, [...(days.get(i.day) || []), i.label]);
+  return [...days];
+}
+
 export function Zeitachse() {
   const [items, setItems] = useState([]);
+  const scroll = useRef(null);
   const [detail, setDetail] = useState('Auf einen Punkt tippen, um Details zu sehen');
 
   useEffect(() => {
     api('/api/timeline').then(setItems).catch(() => {});
   }, []);
+  // Beim Öffnen steht das Neueste im Bild, ältere Einträge liegen links davon
+  useEffect(() => { if (scroll.current) scroll.current.scrollLeft = scroll.current.scrollWidth; }, [items]);
 
   if (!items.length) {
     return (
@@ -140,7 +150,7 @@ export function Zeitachse() {
   }
 
   const DAY = 86400000;
-  const PX = 6;
+  const PX = 12;
   const times = items.map((i) => Date.parse(i.day));
   const min = Math.min(...times) - 7 * DAY;
   const max = Math.max(Date.now(), ...times) + 7 * DAY;
@@ -163,20 +173,21 @@ export function Zeitachse() {
           <div className="sp" />
           {LANES.map(([, name]) => <div key={name}>{name}</div>)}
         </div>
-        <div className="tl-scroll">
+        <div className="tl-scroll" ref={scroll}>
           <div style={{ width }}>
             <div className="tl-axis" style={{ width }}>
               {months.map((mo, i) => <div key={i} className="tl-month" style={{ left: mo.x }}>{mo.label}</div>)}
             </div>
             {LANES.map(([key, , color]) => (
               <div key={key} className="tl-lane" style={{ width }}>
-                {items.filter((i) => i.lane === key).map((i, idx) => (
+                {daysOf(items, key).map(([day, labels]) => (
                   <button
-                    key={idx}
+                    key={day}
                     className="tl-dot"
-                    title={i.label}
-                    style={{ left: xOf(Date.parse(i.day)), background: color }}
-                    onClick={() => setDetail(`${i.day} · ${i.label}`)}
+                    title={labels.join(', ')}
+                    aria-label={`${fmtDate(day)}, ${labels.join(', ')}`}
+                    style={{ left: xOf(Date.parse(day)), '--dot': color }}
+                    onClick={() => setDetail(`${fmtDate(day)} · ${labels.join(' | ')}`)}
                   />
                 ))}
               </div>

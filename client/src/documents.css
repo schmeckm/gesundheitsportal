@@ -17,7 +17,8 @@
 .doc-state.review { color: #92400e; }
 .doc-state.error { color: #b91c1c; }
 .doc-side { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px; }
-.doc-side input { width: 20px; height: 20px; margin: 8px; accent-color: #0f766e; }
+.doc-pick { display: grid; place-items: center; min-width: 36px; min-height: 36px; cursor: pointer; }
+.doc-pick input { width: 20px; height: 20px; margin: 0; accent-color: #0f766e; }
 .doc-again { grid-column: 1 / -1; justify-self: start; margin: 0 12px 12px; font-size: 14px; padding: 8px 12px; }
 .doc-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px -18px 0; padding: 10px 18px; background: #fff; border-top: 1px solid var(--line); }
 .doc-bar .btn { font-size: 14px; padding: 9px 12px; }
