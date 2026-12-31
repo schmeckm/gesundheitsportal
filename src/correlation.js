@@ -2,7 +2,9 @@
 //
 // Verglichen wird nicht der rohe Wert, sondern die Abweichung vom eigenen Mittel der 29 Tage rundherum.
 // Sonst würden zwei Werte, die sich beide langsam verändern (Jahreszeit, Fitness), immer zusammenhängen.
-// Viele Vergleiche liefern leicht Zufallstreffer, deshalb wird die Schwelle nach Holm über alle Vergleiche verschärft.
+// Viele Vergleiche liefern leicht Zufallstreffer, deshalb wird die Schwelle nach Holm über alle Vergleiche einer Gruppe verschärft.
+
+import { NUTRITION, NUTRITION_PARAMETERS } from './nutrition.js';
 
 export const WINDOW_DAYS = 365;
 export const MIN_DAYS = 30;
@@ -14,6 +16,8 @@ const DAY_MS = 86400000;
 // Reihenfolge: vorne eher Verhalten, hinten eher Reaktion des Körpers
 const PARAMS = {
   Schlaf: { unit: 'Std.', digits: 1, more: 'mehr Schlaf', y: 'war dein Schlaf', up: 'länger', down: 'kürzer' },
+  ...Object.fromEntries(NUTRITION.map(({ q, phrase }) => [q.parameter,
+    { unit: q.unit, digits: 0, more: `höherer ${phrase}aufnahme`, y: `lag deine ${phrase}aufnahme`, up: 'höher', down: 'tiefer' }])),
   Schritte: { unit: 'Schritte', digits: 0, more: 'mehr Schritten', y: 'waren es', up: 'mehr', down: 'weniger' },
   'Aktive Energie': { unit: 'kcal', digits: 0, more: 'mehr aktiver Energie', y: 'lag deine aktive Energie', up: 'höher', down: 'tiefer' },
   Gewicht: { unit: 'kg', digits: 1, more: 'höherem Gewicht', y: 'lag dein Gewicht', up: 'höher', down: 'tiefer' },
@@ -26,6 +30,7 @@ export const DAILY_PARAMETERS = NAMES;
 const FACTOR = { kJ: 1 / 4.184, lb: 0.45359237, min: 1 / 60 };
 // Aktive Energie entsteht zum grossen Teil aus den Schritten, der Vergleich sagt nichts aus
 const TRIVIAL = new Set(['Schritte|Aktive Energie']);
+const isFood = (name) => NUTRITION_PARAMETERS.has(name);
 
 const toDay = (s) => Date.parse(`${s}T00:00:00Z`) / DAY_MS;
 const toIso = (d) => new Date(d * DAY_MS).toISOString().slice(0, 10);
@@ -42,6 +47,12 @@ export function pearson(xs, ys) {
   }
   if (sxx === 0 || syy === 0) return null;
   return sxy / Math.sqrt(sxx * syy);
+}
+
+// 95-Prozent-Bereich einer Korrelation (Fisher-Transformation), se = Standardfehler auf dieser Skala
+export function interval(r, se) {
+  const z = Math.atanh(Math.max(-0.999999, Math.min(0.999999, r)));
+  return [z - 1.96 * se, z + 1.96 * se].map((v) => Math.round(Math.tanh(v) * 100) / 100);
 }
 
 // Ränge statt Werte (Spearman), damit einzelne Ausreisser das Ergebnis nicht bestimmen
@@ -102,7 +113,11 @@ function compare(x, y, lag, dev) {
 
   const c = Math.min(0.95, Math.max(0, autocorr(days, xs) * autocorr(days, ys)));
   const eff = (n * (1 - c)) / (1 + c);
-  if (eff > 4) t.p = pNormal(Math.atanh(Math.max(-0.999999, Math.min(0.999999, t.r))) * Math.sqrt((eff - 3) / 1.06));
+  if (eff > 4) {
+    const se = Math.sqrt(1.06 / (eff - 3));
+    t.p = pNormal(Math.atanh(Math.max(-0.999999, Math.min(0.999999, t.r))) / se);
+    t.range = interval(t.r, se);
+  }
 
   // Gleiche Richtung in der ersten und in der zweiten Hälfte des Zeitraums?
   const half = Math.floor(n / 2);
@@ -160,20 +175,24 @@ export function dailyCorrelations(rows) {
   for (let i = 0; i < NAMES.length; i++) {
     for (let j = i + 1; j < NAMES.length; j++) {
       const [a, b] = [NAMES[i], NAMES[j]];
-      if (TRIVIAL.has(`${a}|${b}`) || !raw.get(a).size || !raw.get(b).size) continue;
+      // Nährwerte untereinander hängen immer zusammen: Wer mehr isst, nimmt von allem mehr auf
+      if (TRIVIAL.has(`${a}|${b}`) || (isFood(a) && isFood(b)) || !raw.get(a).size || !raw.get(b).size) continue;
       const tests = [compare(a, b, 0, dev)];
       if (canLead(a)) tests.push(compare(a, b, 1, dev));
-      if (canLead(b)) tests.push(compare(b, a, 1, dev));
+      if (canLead(b) && !isFood(a)) tests.push(compare(b, a, 1, dev));
       pairs.push({ a, b, days: Math.max(...tests.map((t) => t.n)), tests: tests.filter((t) => t.r != null) });
     }
   }
 
   // Holm: der kleinste p-Wert mal Anzahl Vergleiche, der zweite mal Anzahl minus 1 und so weiter
-  const all = pairs.flatMap((p) => p.tests).sort((s, t) => s.p - t.p);
-  let running = 0;
-  all.forEach((t, i) => { t.adj = running = Math.max(running, Math.min(1, t.p * (all.length - i))); });
+  // Paare mit Ernährung bilden eine eigene Gruppe, sonst würden sie die Schwelle für die übrigen Werte verschärfen.
+  for (const food of [false, true]) {
+    const group = pairs.filter((p) => (isFood(p.a) || isFood(p.b)) === food).flatMap((p) => p.tests).sort((s, t) => s.p - t.p);
+    let running = 0;
+    group.forEach((t, i) => { t.adj = running = Math.max(running, Math.min(1, t.p * (group.length - i))); });
+  }
 
-  const out = { ...empty, from: toIso(first), to: toIso(to), tests: all.length };
+  const out = { ...empty, from: toIso(first), to: toIso(to), tests: pairs.reduce((n, p) => n + p.tests.length, 0) };
   for (const { a, b, days, tests } of pairs) {
     if (!tests.length) {
       (days < MIN_DAYS ? out.too_few : out.none).push({ a, b, days });
@@ -188,6 +207,7 @@ export function dailyCorrelations(rows) {
     out.found.push({
       a, b, days: best.n, lag: best.lag,
       r: Math.round(best.r * 100) / 100,
+      range: best.range,
       strength: strength(best.r),
       reliability: high ? 'hoch' : 'mittel',
       text: sentence(best),
