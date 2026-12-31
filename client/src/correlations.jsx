@@ -4,6 +4,7 @@ import { api, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 
 const pair = (p) => `${p.a} und ${p.b}`;
+const spanne = ([von, bis]) => `95-%-Bereich ${von.toFixed(2)} bis ${bis.toFixed(2)}`;
 const tage = (n) => (n === 1 ? '1 Tag' : `${n} Tage`);
 
 // ---- Zusammenhänge: Apple-Tageswerte untereinander, dazu Laborwerte gegen Apple ----
@@ -37,7 +38,7 @@ export function Zusammenhaenge() {
                   <h3>{pair(f)}</h3>
                   <p>{f.text}</p>
                   {f.note && <p>{f.note}</p>}
-                  <p className="muted small">{tage(f.days)} · Belastbarkeit {f.reliability} · Zusammenhang {f.strength} (r = {f.r.toFixed(2)})</p>
+                  <p className="muted small">{tage(f.days)} · Belastbarkeit {f.reliability} · Zusammenhang {f.strength} (r = {f.r.toFixed(2)}, {spanne(f.range)})</p>
                 </li>
               ))}
             </ul>
@@ -61,6 +62,7 @@ export function Zusammenhaenge() {
                 Geprüft wurden {d.tests} Vergleiche, am gleichen Tag und am Folgetag. Bei so vielen Vergleichen passt immer etwas zufällig zusammen,
                 deshalb erscheint oben nur, was eine entsprechend strenge Schwelle schafft. Der genannte Unterschied vergleicht das Drittel der Tage
                 mit den höchsten Werten mit dem Drittel mit den tiefsten. r reicht von −1 bis 1, bei 0 gibt es keinen Zusammenhang.
+                Der 95-%-Bereich zeigt, wie unsicher r ist: je breiter, desto unsicherer.
               </div>
             </details>
           )}
@@ -70,7 +72,7 @@ export function Zusammenhaenge() {
         <details className="corr-more">
           <summary>Laborwerte und Apple-Daten der Woche davor ({labor.length})</summary>
           <p className="muted">Wenige Messungen, deshalb schwach belastbar: Auch ein hohes r ist hier oft Zufall.</p>
-          {labor.map((c) => <div key={c.laborwert + c.apple}>{c.laborwert} und {c.apple} · {c.paare} Messungen · r = {c.korrelation.toFixed(2)}</div>)}
+          {labor.map((c) => <div key={c.laborwert + c.apple}>{c.laborwert} und {c.apple} · {c.paare} Messungen · r = {c.korrelation.toFixed(2)}, {spanne(c.bereich_95)}</div>)}
         </details>
       )}
       {offen.size > 0 && (

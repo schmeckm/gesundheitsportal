@@ -67,3 +67,26 @@ test('Schritte und aktive Energie werden nicht verglichen', () => {
   const r = dailyCorrelations([...rows('Schritte', s), ...rows('Aktive Energie', s.map((v) => v / 20), 'kJ')]);
   assert.equal(r.tests, 0);
 });
+
+test('Ernährung: Zusammenhang am Folgetag, Bereich um r, keine Vergleiche der Nährwerte untereinander', () => {
+  const g = random(6);
+  const kcal = series(200, () => 2200 + 300 * g());
+  const r = dailyCorrelations([
+    ...rows('Energie (Ernährung)', kcal, 'kcal'), ...rows('Fett (Ernährung)', kcal.map((v) => v / 30), 'g'),
+    ...rows('Ruhepuls', kcal.map((_, i) => 58 + (i ? (kcal[i - 1] - 2200) / 150 : 0) + g())),
+  ]);
+  const f = r.found.find((x) => x.a === 'Energie (Ernährung)');
+  assert.equal(f.lag, 1);
+  assert.match(f.text, /^Nach Tagen mit höherer Energieaufnahme lag dein Ruhepuls am Folgetag im Schnitt \d+\.\d Schläge\/min höher\.$/);
+  assert.ok(f.range[0] > 0 && f.range[0] < f.r && f.r < f.range[1] && f.range[1] < 1);
+  assert.ok(![...r.found, ...r.none].some((p) => p.a.includes('Ernährung') && p.b.includes('Ernährung')));
+});
+
+test('Ernährungswerte ändern nichts an den übrigen Ergebnissen', () => {
+  const g = random(7);
+  const sleep = series(120, () => 7 + g());
+  const base = [...rows('Schlaf', sleep), ...rows('HRV', sleep.map((s) => 45 + 2 * (s - 7) + 5 * g()))];
+  const food = ['Energie', 'Eiweiss', 'Kohlenhydrate', 'Zucker', 'Ballaststoffe', 'Fett'].flatMap((n) => rows(`${n} (Ernährung)`, series(120, () => 100 + 10 * g()), 'g'));
+  const pick = (d) => [...d.found, ...d.none].find((p) => p.a === 'Schlaf' && p.b === 'HRV');
+  assert.deepEqual(pick(dailyCorrelations([...base, ...food])), pick(dailyCorrelations(base)));
+});

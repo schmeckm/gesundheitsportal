@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 import yauzl from 'yauzl';
+import { NUTRITION } from './nutrition.js';
 
 // Export der Health-App ("Alle Gesundheitsdaten exportieren") zu Tageswerten zusammenfassen.
 // Die XML kann mehrere GB gross sein. Sie wird deshalb am Stück durchgelesen und nie ganz geladen.
@@ -18,12 +19,14 @@ const KCAL = { kcal: 1, Cal: 1, kJ: 1 / 4.184, cal: 0.001, J: 1 / 4184 };
 
 // mode "mean": Mittel aller Messungen des Tages.
 // mode "sum": Tagessumme. Pro Stunde zählt nur die Quelle mit dem höchsten Wert, weil iPhone und Watch dasselbe mehrfach melden.
-const QUANTITIES = {
-  HKQuantityTypeIdentifierRestingHeartRate: { parameter: 'Ruhepuls', unit: 'Schläge/min', mode: 'mean', digits: 0, factors: { 'count/min': 1 } },
+// mode "food": Tagessumme aller Einträge. Schreiben mehrere Apps, zählt pro Tag nur die mit der höchsten Summe.
+export const QUANTITIES = {
+  HKQuantityTypeIdentifierRestingHeartRate: { parameter: 'Ruhepuls', unit: 'Schläge/min', mode: 'mean', digits: 0, factors: { 'count/min': 1, bpm: 1 } },
   HKQuantityTypeIdentifierHeartRateVariabilitySDNN: { parameter: 'HRV', unit: 'ms', mode: 'mean', digits: 1, factors: { ms: 1, s: 1000 } },
   HKQuantityTypeIdentifierBodyMass: { parameter: 'Gewicht', unit: 'kg', mode: 'mean', digits: 1, factors: KG },
-  HKQuantityTypeIdentifierStepCount: { parameter: 'Schritte', unit: 'Schritte', mode: 'sum', digits: 0, factors: { count: 1 } },
+  HKQuantityTypeIdentifierStepCount: { parameter: 'Schritte', unit: 'Schritte', mode: 'sum', digits: 0, factors: { count: 1, steps: 1 } },
   HKQuantityTypeIdentifierActiveEnergyBurned: { parameter: 'Aktive Energie', unit: 'kcal', mode: 'sum', digits: 0, factors: KCAL },
+  ...Object.fromEntries(NUTRITION.map((n) => [n.id, n.q])),
 };
 const SLEEP = 'HKCategoryTypeIdentifierSleepAnalysis';
 const ASLEEP = 'HKCategoryValueSleepAnalysisAsleep'; // auch AsleepCore, AsleepDeep, AsleepREM, AsleepUnspecified
@@ -57,6 +60,7 @@ function unionMs(list) {
 export function createAggregator() {
   const means = new Map(); // Parameter -> Map(Tag -> [Summe, Anzahl])
   const sums = new Map(); // Parameter -> Map(Stunde -> Map(Quelle -> Summe))
+  const foods = new Map(); // Parameter -> Map(Tag -> Map(Quelle -> Summe))
   const nights = new Map(); // Tag -> Map(Quelle -> { stages, list })
   let ignored = 0;
 
@@ -95,6 +99,11 @@ export function createAggregator() {
       m[1]++;
       return;
     }
+    if (q.mode === 'food') {
+      const bySource = child(child(foods, q, () => new Map()), dayOf(start.local), () => new Map());
+      bySource.set(source, (bySource.get(source) || 0) + value);
+      return;
+    }
     const hours = child(sums, q, () => new Map());
     const put = (hour, v) => {
       const bySource = child(hours, hour, () => new Map());
@@ -125,6 +134,12 @@ export function createAggregator() {
       }
       for (const [day, v] of days) push(day, q, v);
     }
+    for (const [q, days] of foods) {
+      for (const [day, bySource] of days) {
+        const best = Math.max(...bySource.values());
+        if (best > 0) push(day, q, best); // 0 heisst: nichts eingetragen
+      }
+    }
     // Schlaf: eine Quelle pro Nacht. Quellen mit Schlafphasen (Watch) gehen vor, sonst die längste.
     for (const [day, bySource] of nights) {
       const best = [...bySource.values()]
@@ -140,8 +155,11 @@ export function createAggregator() {
 
 const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 const unescape = (s) => (s.includes('&') ? s.replace(/&(lt|gt|amp|quot|apos);/g, (_, e) => ENTITIES[e]) : s);
-const OPEN = '<Record ';
-const TAG = /<Record((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/y;
+// Apple führt die Einträge einer Mahlzeit doppelt auf: einmal innerhalb von <Correlation> und einmal ausserhalb.
+// Es zählen nur die ausserhalb.
+const NEXT = /<(?:Record |Correlation |\/Correlation>)/g;
+const NEXT_MAX = '</Correlation>'.length;
+const TAG = /<(?:Record|Correlation)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y;
 const ATTR = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const TYPE = /\stype\s*=\s*["']([^"']*)["']/;
 
@@ -155,6 +173,7 @@ async function readRecords(stream, onRecord) {
   let buf = '';
   let seen = 0;
   let isHealth = false;
+  let inMeal = false;
   let tail = '';
 
   for await (const chunk of stream) {
@@ -171,8 +190,11 @@ async function readRecords(stream, onRecord) {
 
     let pos = 0;
     for (;;) {
-      const at = buf.indexOf(OPEN, pos);
-      if (at < 0) { pos = Math.max(pos, buf.length - OPEN.length); break; }
+      NEXT.lastIndex = pos;
+      const next = NEXT.exec(buf);
+      if (!next) { pos = Math.max(pos, buf.length - NEXT_MAX + 1); break; }
+      const at = next.index;
+      if (next[0][1] === '/') { inMeal = false; pos = NEXT.lastIndex; continue; }
       TAG.lastIndex = at;
       const m = TAG.exec(buf);
       if (!m) {
@@ -181,6 +203,8 @@ async function readRecords(stream, onRecord) {
         break;
       }
       pos = TAG.lastIndex;
+      if (next[0][1] === 'C') { inMeal = !m[2]; continue; }
+      if (inMeal) continue;
       const type = TYPE.exec(m[1])?.[1];
       if (type !== SLEEP && !Object.hasOwn(QUANTITIES, type)) continue;
       const rec = {};
