@@ -226,7 +226,7 @@ Das Portal liest dein Postfach nur und kann nichts senden, ändern oder löschen
 
 **1. Zugang bei Google anlegen**
 
-1. Im Portal unter «Befunde hochladen» auf «Aus Gmail importieren» klicken. Das Fenster offen lassen, dort steht die Adresse für Schritt 4.
+1. Im Portal unter «Befunde hochladen» auf «Aus Gmail importieren» klicken, oder auf der Seite «Hinzufügen» auf «Aus Gmail». Das Fenster offen lassen, dort steht die Adresse für Schritt 4.
 2. Den [persönlichen Modus](https://console.cloud.google.com/auth/overview/personal?clientType=web) öffnen und mit dem Google-Konto anmelden, in dem die Befunde liegen. Nur dieses Konto kann sich später verbinden.
 3. Ein neues Projekt anlegen. Ein Projekt, das schon auf «Extern» oder «Intern» steht, lässt sich nicht umstellen.
 4. Anwendungstyp «Webanwendung» wählen, den Haken für KI-Agenten entfernen und als autorisierte Weiterleitungs-URI die Adresse aus dem Portal eintragen, zum Beispiel `http://localhost:3001/gmail`. Sie muss genau übereinstimmen.

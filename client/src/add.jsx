@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Files, PenLine, Pill, ClipboardCheck, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
+import { Camera, Files, Mail, PenLine, Pill, ClipboardCheck, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card, Einnahme, ManuellWert } from './cards-a.jsx';
 import { Checkin, LoeschDialog } from './cards-b.jsx';
@@ -12,7 +12,7 @@ const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // ---- Seite «Hinzufügen» ----
-export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onOrnament }) {
+export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onGmail, onOrnament }) {
   const [open, setOpen] = useState(null); // { form, … }
   const [more, setMore] = useState(false);
   const [saved, setSaved] = useState('');
@@ -61,6 +61,7 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onOrn
           <input className="sr-only" type="file" accept="image/jpeg,image/png" capture="environment" onChange={pick} /></label>
         <label className="tile"><Files size={22} /> Aus Dateien
           <input className="sr-only" type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={pick} /></label>
+        <Tile icon={Mail} onClick={onGmail}>Aus Gmail</Tile>
         <Tile icon={PenLine} onClick={() => show({ form: 'labor' })}>Manuell eingeben</Tile>
         <Tile icon={TestTubes} onClick={() => show({ form: 'schilddruese' })}>Schilddrüse</Tile>
       </Section>
