@@ -41,6 +41,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV) und mit Laborwerten, mit Anzahl der Tage und Belastbarkeit.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
+- Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Die Zuordnung steht in `src/organs.js`.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 

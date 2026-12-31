@@ -56,9 +56,9 @@ export default function App() {
         <Profil />
         <Auswertung />
         <ManuellWert onSaved={bump} />
+        <Erinnerungen key={'e' + refresh} />
         <Koerper key={'b' + refresh} />
         <Checkin onSaved={bump} />
-        <Erinnerungen key={'e' + refresh} />
         <Zeitachse key={'z' + refresh} />
         <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
       </main>
