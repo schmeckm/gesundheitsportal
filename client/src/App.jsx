@@ -87,7 +87,7 @@ export default function App() {
         <Profil />
         <Auswertung />
         <ManuellWert onSaved={bump} />
-        <Erinnerungen key={'e' + refresh} />
+        <Erinnerungen refreshKey={refresh} onChange={bump} />
         <Arzttermin />
         <Koerper key={'b' + refresh} />
         <Checkin onSaved={bump} refreshKey={refresh} />
