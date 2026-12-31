@@ -19,6 +19,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Backup](#backup)
+- [Termine und Kalender](#termine-und-kalender)
+- [Hinweise über Telegram](#hinweise-über-telegram)
 - [Apple-Health-Daten importieren](#apple-health-daten-importieren)
 - [Befunde aus Gmail importieren](#befunde-aus-gmail-importieren)
 - [Lokal ausprobieren](#lokal-ausprobieren)
@@ -49,11 +51,14 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV), mit der Ernährung und mit Laborwerten, jeweils mit Anzahl der Tage, Belastbarkeit und Unsicherheitsbereich.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht, Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
 - Verlauf der Vitalwerte. Von Hand erfasste Werte und Apple Health bleiben als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
-- Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der druckbaren Chronologie.
+- Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
 - Medikamente und Einnahmezeiten erfassen.
+- Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
+- Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Die Zuordnung steht in `src/organs.js`.
-- Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
+- Zeitachse aller Ereignisse.
+- Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 - Überblick mit Diagnosen, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 
@@ -75,7 +80,7 @@ Du brauchst:
 - einen Hetzner-Server mit Ubuntu (oder einem anderen Linux mit Docker)
 - ein Tailscale-Konto, Tailscale auf dem Server und auf deinen Geräten
 - einen Anthropic-API-Schlüssel für die Befund-Erkennung und den Dr. Assistant
-- optional: einen Telegram-Bot für Wochenhinweise, ein zweites Laufwerk oder einen Cloud-Speicher für Backups
+- optional: einen Telegram-Bot für Hinweise aufs Handy, ein zweites Laufwerk oder einen Cloud-Speicher für Backups
 
 ## Installation auf dem Server
 
@@ -190,6 +195,48 @@ Die bisherigen Daten bleiben im Datenverzeichnis unter `vor-wiederherstellung-�
 ```bash
 docker compose exec portal sh -c "rm -r /data/vor-wiederherstellung-*"
 ```
+
+## Termine und Kalender
+
+In der Karte «Erinnerungen und Termine» trägst du Termine ein. Eine Kontrolle aus einem Arztbericht legst du mit dem Stift auf einen festen Tag.
+
+«Kalender» lädt den Termin als Datei `Termin.ics` herunter. Das Portal braucht dafür keinen Zugang zu deinem Kalender:
+
+- **Outlook und Apple Kalender:** Datei öffnen und den Termin speichern.
+- **Google Kalender:** am Rechner [calendar.google.com](https://calendar.google.com) öffnen, dann Einstellungen, «Importieren & Exportieren», Datei auswählen.
+
+Die Datei enthält Bezeichnung und Notiz, sie stehen danach auch bei deinem Kalender-Anbieter. Die Erinnerung am Vortag ist in der Datei enthalten, nicht jeder Kalender übernimmt sie. Änderungen im Portal kommen nicht von selbst im Kalender an: alten Eintrag löschen, Datei neu laden.
+
+## Hinweise über Telegram
+
+Freiwillig. Ohne Telegram funktioniert alles andere genauso, die Erinnerungen stehen dann nur im Portal. Mit Telegram bekommst du eine Nachricht
+
+- bei neuen Werten ausserhalb des Referenzbereichs, eine pro Befund oder Eingabe,
+- am Tag vor einem Termin oder einer Kontrolle, ab 8 Uhr,
+- einmal pro Woche ab Montag, 8 Uhr,
+- wenn das Backup fehlschlägt.
+
+Bei Terminen stehen Tag und Uhrzeit darin, aber nie Werte, Bezeichnungen, Notizen oder Diagnosen. War der Rechner aus, holt das Portal Termin- und Wochenhinweise nach dem Start nach, solange sie noch aktuell sind.
+
+**Einrichten**
+
+1. In Telegram [@BotFather](https://t.me/BotFather) öffnen, `/newbot` schicken und einen Namen vergeben. Du bekommst einen Token wie `123456:ABC…`.
+2. Den neuen Bot öffnen, auf «Starten» tippen und ihm irgendeine Nachricht schicken. Vorher darf er dir nicht schreiben.
+3. Im Browser `https://api.telegram.org/bot<TOKEN>/getUpdates` öffnen, mit deinem Token statt `<TOKEN>`. Die Zahl hinter `"chat":{"id":` ist deine Chat-ID.
+4. Beides in die `.env` eintragen und neu starten:
+
+   ```
+   TELEGRAM_BOT_TOKEN=123456:ABC…
+   TELEGRAM_CHAT_ID=987654321
+   ```
+
+   ```powershell
+   docker compose up -d
+   ```
+
+5. Im Portal bei «Erinnerungen und Termine» auf «Hinweise über Telegram» klicken und eine Testnachricht senden. Klappt etwas nicht, steht dort der Grund.
+
+Der Token ist wie ein Passwort: Wer ihn hat, kann im Namen des Bots schreiben.
 
 ## Apple-Health-Daten importieren
 
@@ -349,6 +396,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.
+- Telegram ist freiwillig. Die Nachrichten liegen auf Servern von Telegram und nennen deshalb weder Werte noch Bezeichnungen, bei Terminen nur Tag und Uhrzeit.
 - Die `.env` gehört nie ins Git-Repository.
 - Der Knopf „Empfehlungen erstellen“ schickt die eingetragenen Diagnosen, den letzten Stand aller Laborwerte und die Apple-Health-Durchschnitte der letzten 30 Tage an die Anthropic-API. Die vollständige Liste steht vor dem Klick im Portal. Medikamente, Check-ins, Labor und Praxis gehen dabei nicht mit. Gespeichert wird nur die letzte Fassung.
 - Die Erklärtexte zu Laborwerten sind Entwürfe und müssen von einer Ärztin oder einem Arzt gegengelesen werden.

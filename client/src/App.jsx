@@ -13,6 +13,7 @@ import { Zusammenhaenge } from './correlations.jsx';
 import { Schilddruese } from './thyroid.jsx';
 import { Hinzufuegen } from './add.jsx';
 import { Vitalwerte } from './vitals.jsx';
+import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
 // Seite steht in der Adresse, damit die Zurück-Taste und ein Lesezeichen funktionieren
@@ -86,7 +87,8 @@ export default function App() {
         <Profil />
         <Auswertung />
         <ManuellWert onSaved={bump} />
-        <Erinnerungen key={'e' + refresh} />
+        <Erinnerungen refreshKey={refresh} onChange={bump} />
+        <Arzttermin />
         <Koerper key={'b' + refresh} />
         <Checkin onSaved={bump} refreshKey={refresh} />
         <Zeitachse key={'z' + refresh} />
