@@ -58,7 +58,7 @@ Du brauchst:
 - einen Hetzner-Server mit Ubuntu (oder einem anderen Linux mit Docker)
 - ein Tailscale-Konto, Tailscale auf dem Server und auf deinen Geräten
 - einen Anthropic-API-Schlüssel für die Befund-Erkennung und den Dr. Assistant
-- optional: einen Telegram-Bot für Wochenhinweise und ein restic-Repository für Backups
+- optional: einen Telegram-Bot für Wochenhinweise, ein zweites Laufwerk oder einen Cloud-Speicher für Backups
 
 ## Installation auf dem Server
 
@@ -104,6 +104,7 @@ Wichtige Werte:
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
+- `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
 - `COOKIE_SECURE`: auf `false` lassen, solange kein HTTPS davor liegt.
 
 **5. Starten**
@@ -128,36 +129,49 @@ Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten.
 
 ## Backup
 
-Das Backup läuft mit restic und ist ein eigener Dienst, den du von Hand startest.
+Das Backup läuft automatisch als eigener Dienst neben dem Portal. Er sichert Datenbank und Scans alle 24 Stunden, ohne das Portal anzuhalten. War der Rechner aus, holt er das Backup nach dem nächsten Start nach. Aufbewahrt werden 14 tägliche und 8 wöchentliche Stände.
 
-`RESTIC_REPOSITORY` und `RESTIC_PASSWORD` stehen in der `.env`. Bewahre das Passwort auch ausserhalb des Servers auf, sonst ist das Backup wertlos.
+Einmal pro Woche holt der Dienst das letzte Backup probeweise zurück und prüft, ob die Datenbank in Ordnung ist und sich jeder Scan entschlüsseln lässt. Schlägt etwas fehl oder ist das letzte Backup älter als drei Tage, steht das im Portal bei den Erinnerungen. Ist Telegram eingerichtet, kommt bei einem Fehler auch dort ein Hinweis.
 
-**Einmalig: Repository anlegen**
+**Einrichten**
 
-```bash
-docker compose run --rm backup "restic init"
-```
+1. In der `.env` ein `RESTIC_PASSWORD` eintragen, am besten ein langes, zufälliges. Damit wird das Backup verschlüsselt.
+2. `BACKUP_DIR` auf einen Ordner setzen, unter Windows mit Schrägstrichen: `BACKUP_DIR=D:/Gesundheitsportal-Backup`. Ohne Eintrag ist es der Ordner `backup` im Projekt.
+3. Starten: `docker compose up -d --build`. Das erste Backup folgt nach wenigen Sekunden.
 
-**Backup erstellen**
+Mit `docker compose logs backup` siehst du, ob es geklappt hat. Dort steht dann «Backup erstellt.» und «Geprüft: Datenbank in Ordnung».
 
-Das Portal kurz anhalten, damit die Datenbank vollständig gesichert wird:
+> **Zwei Schlüssel ausserhalb des Rechners aufbewahren,** zum Beispiel im Passwort-Manager. Ohne `RESTIC_PASSWORD` lässt sich das Backup gar nicht öffnen. Ohne `APP_ENCRYPTION_KEY` bekommst du zwar die Werte zurück, aber die Scans sind nicht lesbar. Die `.env` selbst ist nicht im Backup enthalten.
 
-```bash
-docker compose stop portal
-docker compose run --rm backup
-docker compose start portal
-```
+**Wohin mit dem Backup?** Ein Ordner auf derselben Festplatte hilft nicht, wenn die Festplatte kaputtgeht. Besser ist ein externes Laufwerk oder ein Ordner, den OneDrive oder ein ähnlicher Dienst abgleicht. Der Inhalt ist verschlüsselt. Für einen S3-Speicher trägst du statt `BACKUP_DIR` die Adresse als `RESTIC_REPOSITORY` ein, dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`. Nach einem Wechsel des Ziels beginnt dort ein neues Backup, das alte bleibt liegen.
 
-**Wiederherstellung testen**
+Auf einem Linux-Server muss der Zielordner dem Benutzer des Containers gehören, zum Beispiel: `mkdir -p backup && sudo chown 1000:1000 backup`.
 
-Vor dem ersten echten Befund einmal ausführen. Der Befehl schreibt in den Ordner `restore` und ändert die laufenden Daten nicht:
+**Von Hand auslösen**
 
 ```bash
-mkdir -p restore
-docker compose run --rm -v "$PWD/restore:/restore" backup "restic restore latest --target /restore && ls -la /restore/data"
+docker compose exec backup node src/backup.js jetzt     # sofort sichern und prüfen
+docker compose exec backup node src/backup.js pruefen   # letztes Backup nur prüfen
+docker compose exec backup node src/backup.js liste     # vorhandene Stände anzeigen
 ```
 
-Im Ordner `restore/data` liegen danach `health.db` (mit zwei Begleitdateien) und `scans`. Lösche ihn nach der Prüfung wieder, er enthält deine Daten.
+**Wiederherstellen**
+
+Auf einem neuen Rechner zuerst das Projekt holen, die `.env` mit denselben Schlüsseln anlegen und `BACKUP_DIR` auf den Ordner mit dem Backup setzen. Dann:
+
+```bash
+docker compose stop
+docker compose run --rm backup wiederherstellen
+docker compose up -d
+```
+
+Ohne weitere Angabe kommt der neueste Stand zurück, für einen älteren hängst du die Kennung aus der Liste an. Es gilt wieder das Portal-Passwort von damals. Der Befehl prüft das Backup, bevor er etwas ersetzt. Sind einzelne Scans nicht lesbar, bricht er ab. Mit `--trotzdem` holt er die übrigen Daten dennoch zurück.
+
+Die bisherigen Daten bleiben im Datenverzeichnis unter `vor-wiederherstellung-…` liegen. Ist alles in Ordnung, löschst du sie so:
+
+```bash
+docker compose exec portal sh -c "rm -r /data/vor-wiederherstellung-*"
+```
 
 ## Apple-Health-Daten importieren
 
@@ -189,7 +203,7 @@ docker run --rm node:22-alpine node -e "console.log(require('crypto').randomByte
 notepad .env
 ```
 
-Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER` und `APP_PASSWORD`. `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
+Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER` und `APP_PASSWORD`. Für das automatische Backup kommen `RESTIC_PASSWORD` und `BACKUP_DIR` dazu, siehe [Backup](#backup). `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
 
 ```powershell
 docker compose up -d --build
@@ -217,7 +231,7 @@ Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. 
 ## Entwicklung
 
 ```bash
-npm test                        # Tests des Servers
+npm test                        # Tests des Servers (der Backup-Test braucht restic auf dem Rechner)
 cd client && npm test           # Tests der Oberfläche
 cd client && npm run dev        # Oberfläche mit automatischem Neuladen
 ```
@@ -247,7 +261,8 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 ## Status
 
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
-- Mit Testdaten geprüft: Backup und Wiederherstellung.
+- Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
+- Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
 - Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import mit einem echten Export (bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
