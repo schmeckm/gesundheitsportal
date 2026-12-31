@@ -5,6 +5,7 @@ import Login from './Login.jsx';
 import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, Befund, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Verlaeufe } from './trends.jsx';
+import { Ueberblick } from './overview.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
 export default function App() {
@@ -41,6 +42,7 @@ export default function App() {
       </header>
 
       <main className="grid">
+        <Ueberblick refreshKey={refresh} onChange={bump} />
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />

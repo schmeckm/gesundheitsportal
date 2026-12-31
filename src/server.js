@@ -15,6 +15,7 @@ import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary } from './analysis.js';
 import { bodyView } from './body.js';
+import { overviewRouter } from './overview.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 
 const app = express();
@@ -585,6 +586,9 @@ app.get('/api/audit', (req, res) => {
 // ---- Auswertung (vom Code berechnet) ----
 app.get('/api/analysis', (req, res) => res.json(buildSummary()));
 app.get('/api/body', (req, res) => res.json(bodyView()));
+
+// ---- Überblick: Diagnosen und Empfehlungen ----
+app.use('/api', overviewRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
 const CHECK_REGIONS = ['kopf', 'hals', 'nacken', 'schulter', 'brust', 'bauch', 'rücken', 'kreuz', 'gesäß', 'arme', 'beine', 'knie'];

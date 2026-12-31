@@ -25,7 +25,8 @@ Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
 }
 Erfinde keine Werte. Was nicht im Dokument steht, wird null.`;
 
-export async function callClaude({ system, content, maxTokens = 2000 }) {
+// schema: optionales JSON-Schema, an das sich die Antwort halten muss
+export async function callClaude({ system, content, maxTokens = 2000, schema }) {
   if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in der .env');
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -40,11 +41,15 @@ export async function callClaude({ system, content, maxTokens = 2000 }) {
       max_tokens: maxTokens,
       system,
       messages: [{ role: 'user', content }],
+      ...(schema && { output_config: { format: { type: 'json_schema', schema } } }),
     }),
   });
 
   if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${await res.text()}`);
   const data = await res.json();
+  if (schema && data.stop_reason !== 'end_turn') {
+    throw new Error(data.stop_reason === 'refusal' ? 'Die KI hat die Anfrage abgelehnt.' : 'Die Antwort war unvollständig. Bitte noch einmal versuchen.');
+  }
   return data.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
 }
 
