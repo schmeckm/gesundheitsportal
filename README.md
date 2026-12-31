@@ -37,6 +37,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
+- Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Die Zuordnung steht in `src/organs.js`.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 

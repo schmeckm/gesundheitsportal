@@ -1,57 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { Heart, ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save, Trash2 } from 'lucide-react';
+import { ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save, Trash2 } from 'lucide-react';
 import { api, post, patch, esc, fmtDate } from './api.js';
 import Figure, { REGION_LABEL } from './Figure.jsx';
 import { Card, chartOpts } from './cards-a.jsx';
 
-const RING = {
-  'im Bereich': '#22c55e',
-  'auffällig': '#ef4444',
-  'ohne Referenz': '#6b7490',
-  'Trend': '#a78bfa',
-  'keine Daten': '#334155',
-};
-
-// ---- Körper-Übersicht ----
-export function Koerper() {
-  const [data, setData] = useState([]);
-  const [open, setOpen] = useState(null);
-
-  useEffect(() => {
-    api('/api/body').then(setData).catch(() => {});
-  }, []);
-
-  const s = data.find((x) => x.id === open);
-
-  return (
-    <Card title="Körper-Übersicht" icon={<Heart size={16} />}>
-      <div className="rings">
-        {data.map((s) => (
-          <button key={s.id} className="ring" onClick={() => setOpen(s.id)}>
-            <svg viewBox="0 0 100 100" width="84" height="84">
-              <circle cx="50" cy="50" r="40" fill="none" stroke={RING[s.status] || '#6b7490'} strokeWidth="9" />
-            </svg>
-            <div className="ring-name">{s.name}</div>
-            <div className="muted small">{s.status}</div>
-          </button>
-        ))}
-      </div>
-      {s && (
-        <div className="detail">
-          <b>{s.name}</b>
-          {s.details.length ? s.details.map((d, i) => (
-            <div key={i}>
-              {d.typ === 'labor'
-                ? `${d.parameter}: ${d.wert} ${d.einheit || ''} · ${d.referenz} · ${d.messungen} Messungen, letzter Stand ${d.datum}`
-                : `${d.parameter}: Ø letzte 30 Tage ${d.mittel_30_tage ?? '–'}, Veränderung ${d.veraenderung_prozent ?? '–'} %`}
-            </div>
-          )) : <div>Keine Daten für dieses System</div>}
-        </div>
-      )}
-    </Card>
-  );
-}
+export { Koerper } from './body-map.jsx';
 
 // ---- Tages-Check-in ----
 export function Checkin({ onSaved }) {
