@@ -237,3 +237,16 @@ td .input { padding: 6px 8px; }
 
 /* Apple Health */
 .hint { margin: 0 0 10px; line-height: 1.5; }
+
+/* Erklärung zum ausgewählten Wert */
+.explanation { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+.explanation h3 { margin: 0 0 6px; font-size: 15px; color: var(--text); }
+.explanation p { margin: 0 0 8px; }
+.explanation .row + p { margin-top: 8px; }
+.explanation dl { margin: 0 0 8px; }
+.explanation dt { font-weight: 600; }
+.explanation dd { margin: 0 0 8px; }
+.explanation a { color: #0f766e; }
+.explanation .answer { margin-top: 12px; padding: 12px 14px; background: #f1f5ff; border: 1px solid #dbe4ff; border-radius: 14px; }
+.explanation .answer .md > * + * { margin-top: 10px; }
+.draft { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; }
