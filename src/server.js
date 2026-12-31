@@ -10,9 +10,9 @@ import { db } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
-import { buildSeries, buildEvents } from './trends.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
 import { cleanEntry, entryText } from './entries.js';
+import { buildSeries, buildEvents, splitDaily, bmiSeries } from './trends.js';
 import { notify } from './notify.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -413,13 +413,32 @@ app.get('/api/values', (req, res) => {
   );
 });
 
-// Alle Laborwerte auf einmal, dazu Dosisänderungen und neue Präparate
+// Alle Werte auf einmal, dazu Dosisänderungen, neue Präparate und Favoriten
 app.get('/api/trends', (req, res) => {
   const rows = db
-    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab FROM measurements WHERE source != 'apple'")
+    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, source FROM measurements')
     .all();
   const intakes = db.prepare('SELECT medication, dose, taken_at, slot FROM intakes').all();
-  res.json({ ...buildSeries(rows), events: buildEvents(intakes) });
+  const height = db.prepare("SELECT value FROM profile WHERE key = 'height_cm'").get()?.value;
+  const { daily, rest } = splitDaily(rows);
+  const single = buildSeries(rest);
+  const series = [...daily, ...single.series];
+  const bmi = bmiSeries(series, height);
+  res.json({
+    ...single,
+    series: bmi ? [bmi, ...series] : series,
+    events: buildEvents(intakes),
+    favorites: db.prepare('SELECT parameter FROM favorites').all().map((r) => r.parameter),
+  });
+});
+
+app.put('/api/favorites', express.json({ limit: '2kb' }), (req, res) => {
+  const { parameter, on } = req.body || {};
+  if (typeof parameter !== 'string' || !parameter || parameter.length > 200 || typeof on !== 'boolean') {
+    return res.status(400).json({ error: 'Ungültiger Favorit' });
+  }
+  db.prepare(on ? 'INSERT OR IGNORE INTO favorites (parameter) VALUES (?)' : 'DELETE FROM favorites WHERE parameter = ?').run(parameter);
+  res.json({ ok: true });
 });
 
 // ---- Dr. Assistant ----

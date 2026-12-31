@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSeries, buildEvents } from '../src/trends.js';
+import { buildSeries, buildEvents, splitDaily, bmiSeries } from '../src/trends.js';
 
 // Alle Werte sind erfunden.
 const row = (o) => ({ parameter: 'TSH', unit: 'mU/l', value: 2, value_text: null, ref_low: 0.4, ref_high: 4, lab: 'A', measured_on: '2024-01-10', ...o });
@@ -42,4 +42,20 @@ test('Ereignisse: neu, Dosisänderung, neue Einnahmezeit, aber keine Wiederholun
     { day: '2024-03-01', text: 'Testpräparat: 50 µg auf 75 µg' },
     { day: '2024-04-01', text: 'Testpräparat neu abends, 25 µg' },
   ]);
+});
+
+test('Apple-Tageswerte und Handeingaben werden je Tag gemittelt, Laborwerte bleiben einzeln', () => {
+  const kg = (o) => row({ parameter: 'Gewicht', unit: 'kg', ref_low: null, ref_high: null, ...o });
+  const { daily, rest } = splitDaily([
+    row({ source: 'lab' }), kg({ value: 70, source: 'apple' }), kg({ value: 72, source: 'manuell' }), kg({ value: 80, measured_on: 'unbekannt', source: 'manuell' }),
+  ]);
+  assert.deepEqual(daily, [{ parameter: 'Gewicht', unit: 'kg', daily: true, points: [{ day: '2024-01-10', value: 71 }] }]);
+  assert.deepEqual(rest.map((r) => r.measured_on), ['2024-01-10', 'unbekannt']);
+});
+
+test('BMI nur mit Grösse und Gewicht in kg', () => {
+  const w = { parameter: 'Gewicht', unit: 'kg', daily: true, points: [{ day: '2024-01-10', value: 80 }] };
+  assert.deepEqual(bmiSeries([w], '200'), { parameter: 'BMI', unit: 'kg/m²', derived: true, daily: true, points: [{ day: '2024-01-10', value: 20 }] });
+  assert.equal(bmiSeries([w], undefined), null);
+  assert.equal(bmiSeries([{ ...w, unit: 'lb' }], '200'), null);
 });
