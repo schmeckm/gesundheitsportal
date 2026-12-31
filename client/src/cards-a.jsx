@@ -3,6 +3,7 @@ import { Line } from 'react-chartjs-2';
 import { MessageCircle, Upload, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
+import { Explanation } from './explanation.jsx';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -41,6 +42,7 @@ export function Verlauf() {
   const [params, setParams] = useState([]);
   const [param, setParam] = useState('');
   const [raw, setRaw] = useState([]);
+  const [answers, setAnswers] = useState({}); // je Wert, damit ein Wechsel nichts verwirft und kein zweiter Aufruf nötig ist
   const { rows, note } = condense(raw);
 
   useEffect(() => {
@@ -52,8 +54,22 @@ export function Verlauf() {
 
   useEffect(() => {
     if (!param) return;
-    api('/api/values?parameter=' + encodeURIComponent(param)).then(setRaw).catch(() => setRaw([]));
+    let current = true; // späte Antwort zum vorher gewählten Wert verwerfen
+    setRaw([]);
+    api('/api/values?parameter=' + encodeURIComponent(param)).then((r) => { if (current) setRaw(r); }).catch(() => {});
+    return () => { current = false; };
   }, [param]);
+
+  async function explain() {
+    const p = param;
+    setAnswers((a) => ({ ...a, [p]: { busy: true } }));
+    try {
+      const r = await post('/api/explain', { parameter: p });
+      setAnswers((a) => ({ ...a, [p]: { text: r.reply } }));
+    } catch (e) {
+      setAnswers((a) => ({ ...a, [p]: { error: e.message } }));
+    }
+  }
 
   const labels = rows.map((r) => r.measured_on);
   // Referenzbereich aus dem jeweiligen Befund, nicht aus dem ersten
@@ -81,6 +97,7 @@ export function Verlauf() {
         {rows.length ? <Line data={{ labels, datasets }} options={chartOpts} /> : <p className="muted">Noch keine Werte</p>}
       </div>
       {note && <p className="muted small">{note}</p>}
+      {param && <Explanation key={param} param={param} rows={raw} answer={answers[param]} onAsk={explain} />}
     </Card>
   );
 }

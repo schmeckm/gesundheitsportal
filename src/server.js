@@ -15,6 +15,8 @@ import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary } from './analysis.js';
 import { bodyView } from './body.js';
+import { findKnowledge } from './knowledge/index.js';
+import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 
 const app = express();
@@ -330,6 +332,37 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
           text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}\n\nFrage: ${message}`,
         },
       ],
+      maxTokens: 1500,
+    });
+    res.json({ reply });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---- Erklärung zu einem ausgewählten Wert ----
+// Fester Text ohne API-Aufruf. null, wenn es für den Wert noch keinen gibt.
+app.get('/api/knowledge', (req, res) => {
+  const k = findKnowledge(req.query.parameter);
+  if (!k) return res.json(null);
+  const { names, ...entry } = k;
+  res.json(entry);
+});
+
+// Persönliche Erklärung, nur auf Klick, weil sie Messungen an die Anthropic-API schickt und Guthaben kostet
+app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
+  const parameter = String(req.body?.parameter || '');
+  const rows = db
+    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, source FROM measurements WHERE parameter = ?')
+    .all(parameter);
+  if (!rows.length) return res.status(404).json({ error: 'Zu diesem Wert gibt es keine Messungen.' });
+
+  const k = findKnowledge(parameter);
+  const basis = k ? `\n\nGrundlage (${k.source.name}):\n${[k.what, `Erhöht: ${k.high}`, `Erniedrigt: ${k.low}`, k.note].join('\n')}` : '';
+  try {
+    const reply = await callClaude({
+      system: COACH_PROMPT,
+      content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
       maxTokens: 1500,
     });
     res.json({ reply });
