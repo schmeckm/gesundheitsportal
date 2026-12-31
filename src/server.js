@@ -13,7 +13,7 @@ import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from 
 import { extractDocument, callClaude } from './extract.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
 import { cleanEntry, entryText } from './entries.js';
-import { buildSeries, buildEvents, splitDaily, bmiSeries } from './trends.js';
+import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries } from './trends.js';
 import { notify } from './notify.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -421,9 +421,14 @@ app.get('/api/trends', (req, res) => {
     .all();
   const intakes = db.prepare('SELECT medication, dose, taken_at, slot FROM intakes').all();
   const height = db.prepare("SELECT value FROM profile WHERE key = 'height_cm'").get()?.value;
-  const { daily, rest } = splitDaily(rows);
+  const vitals = db.prepare("SELECT name, at, value, value2, unit, context FROM entries WHERE kind = 'vital' ORDER BY at, id").all();
+  // Gewicht zählt pro Tag, damit es ins Apple-Tagesmittel und in den BMI einfliesst
+  const isWeight = (v) => v.name === 'Gewicht';
+  const weights = vitals.filter(isWeight).map((v) => ({ measured_on: v.at.slice(0, 10), parameter: v.name, value: v.value, unit: v.unit, lab: 'Von Hand', source: 'manuell' }));
+  const { daily, rest } = splitDaily([...rows, ...weights]);
   const single = buildSeries(rest);
-  const series = [...daily, ...single.series];
+  const series = addVitals([...daily, ...single.series], vitals.filter((v) => !isWeight(v)))
+    .sort((a, b) => a.parameter.localeCompare(b.parameter, 'de'));
   const bmi = bmiSeries(series, height);
   res.json({
     ...single,

@@ -33,6 +33,14 @@ test('Übersicht: Tageswerte, BMI aus dem Profil und Favoriten', async (t) => {
   assert.deepEqual(series.map((s) => [s.parameter, s.points[0].value]), [['BMI', 20], ['Gewicht', 80], ['Testwert', 5]]);
   assert.equal(series[2].points[0].out, true);
 
+  // Von Hand erfasst: Gewicht fliesst ins Tagesmittel und den BMI, Blutdruck bleibt ein Wertepaar
+  const entry = (o) => call('POST', '/api/entries', { kind: 'vital', ...o }, cookie);
+  assert.equal((await entry({ name: 'Gewicht', at: '2020-01-01T08:00', value: '84', unit: 'kg' })).status, 200);
+  assert.equal((await entry({ name: 'Blutdruck', at: '2020-01-02T08:30', value: '111', value2: '71', unit: 'mmHg' })).status, 200);
+  const after = Object.fromEntries((await trends()).series.map((s) => [s.parameter, s.points]));
+  assert.deepEqual([after.Gewicht[0].value, after.BMI[0].value], [82, 20.5]);
+  assert.deepEqual([after.Blutdruck[0].day, after.Blutdruck[0].value, after.Blutdruck[0].value2], ['2020-01-02T08:30', 111, 71]);
+
   assert.equal(await fav({ parameter: 'Testwert', on: true }, null), 401);
   for (const bad of [{}, { parameter: '', on: true }, { parameter: 'Testwert' }, { parameter: 5, on: true }]) assert.equal(await fav(bad), 400);
   for (const p of ['Testwert', 'Testwert', 'BMI']) assert.equal(await fav({ parameter: p, on: true }), 200);

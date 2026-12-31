@@ -9,7 +9,10 @@ const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 
 // Mittelwerte gerundet: grosse Zahlen ohne, kleine mit einer Nachkommastelle
 const meanNum = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 1 });
 const monthName = (day) => new Date(toMs(day)).toLocaleDateString('de-CH', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-const stepLabel = { day: fmtDate, week: (d) => `Woche ab ${fmtDate(d)}`, month: monthName };
+const whenText = (at) => (at.length > 10 ? `${fmtDate(at)}, ${at.slice(11)} Uhr` : fmtDate(at));
+// Blutdruck hat zwei Werte: oben/unten
+const valueText = (p, fmt = num) => (p.value2 == null ? fmt(p.value) : `${fmt(p.value)}/${fmt(p.value2)}`);
+const stepLabel = { day: whenText, week: (d) => `Woche ab ${fmtDate(d)}`, month: monthName };
 const C = { line: '#0f766e', band: '#14b8a62e', bandEdge: '#14b8a680', out: '#b45309', plain: '#64748b', event: '#8b5cf6', text: '#6b7490', grid: '#eef0f6' };
 
 // Grün heisst im Bereich. Ohne bekannten Referenzbereich bleiben Punkt und Linie deshalb neutral grau.
@@ -114,11 +117,12 @@ function TrendChart({ s, points, step, events, min, max }) {
   const { data, options } = useMemo(() => {
     const short = (max - min) / DAY_MS < 105;
     const dense = points.length > 45;
+    const lines = points.some((p) => p.value2 != null) ? ['value', 'value2'] : ['value'];
     return {
       data: {
-        datasets: [{
+        datasets: lines.map((field) => ({
           label: s.parameter,
-          data: points.map((p) => ({ x: toMs(p.day), y: p.value })),
+          data: points.map((p) => ({ x: toMs(p.day), y: p[field] })),
           borderColor: lineColor(points),
           borderWidth: 2,
           pointRadius: points.map((p) => (p.out ? 6 : dense ? 0 : 4)),
@@ -128,7 +132,7 @@ function TrendChart({ s, points, step, events, min, max }) {
           pointBackgroundColor: points.map(pointColor),
           pointBorderColor: '#fff',
           pointBorderWidth: 1.5,
-        }],
+        })),
       },
       options: {
         responsive: true,
@@ -155,11 +159,12 @@ function TrendChart({ s, points, step, events, min, max }) {
           events: { items: events },
           tooltip: {
             displayColors: false,
+            filter: (_item, i) => i === 0,
             callbacks: {
               title: (items) => stepLabel[step](points[items[0].dataIndex].day),
               label: (i) => {
                 const p = points[i.dataIndex];
-                const value = `${step === 'day' ? '' : 'Ø '}${fmt(p.value)} ${s.unit}`;
+                const value = `${step === 'day' ? '' : 'Ø '}${valueText(p, fmt)} ${s.unit}`;
                 if (s.daily || s.derived) return value;
                 return [`${value}${p.out ? ' (ausserhalb)' : ''}`, `Referenz: ${refText(p)}`, ...(p.lab ? [p.lab] : [])];
               },
@@ -185,9 +190,9 @@ function TrendChart({ s, points, step, events, min, max }) {
       <details className="small">
         <summary>Werte als Tabelle ({points.length})</summary>
         <div className="table-wrap"><table>
-          <thead><tr><th>Datum</th><th>Wert</th>{withRef && <><th>Referenz</th><th>Labor</th></>}</tr></thead>
+          <thead><tr><th>Datum</th><th>Wert</th>{withRef && <><th>Referenz</th><th>Quelle</th></>}</tr></thead>
           <tbody>{[...points].reverse().map((p, i) => (
-            <tr key={i}><td>{stepLabel[step](p.day)}</td><td>{fmt(p.value)}{p.out ? ' ◆' : ''}</td>{withRef && <><td>{refText(p)}</td><td>{p.lab || '–'}</td></>}</tr>
+            <tr key={i}><td>{stepLabel[step](p.day)}</td><td>{valueText(p, fmt)}{p.out ? ' ◆' : ''}</td>{withRef && <><td>{refText(p)}</td><td>{p.lab || '–'}</td></>}</tr>
           ))}</tbody>
         </table></div>
       </details>
@@ -208,7 +213,10 @@ function Mini({ points, min, max }) {
   return (
     <svg className="mini" viewBox={`0 0 ${MINI.right} ${MINI.bottom}`} aria-hidden="true">
       {bands(points, x, y, MINI).map((b, i) => <rect key={i} x={b.left} y={b.top} width={b.right - b.left} height={b.bottom - b.top} fill={C.band} />)}
-      <polyline points={points.map((p) => `${x(toMs(p.day)).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')} fill="none" stroke={lineColor(points)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {(last.value2 == null ? ['value'] : ['value', 'value2']).map((f) => (
+        <polyline key={f} points={points.map((p) => `${x(toMs(p.day)).toFixed(1)},${y(p[f]).toFixed(1)}`).join(' ')} fill="none" stroke={lineColor(points)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+      {last.value2 != null && <circle cx={lx} cy={y(last.value2)} r="4.5" fill={pointColor(last)} stroke="#fff" />}
       {last.out
         ? <rect x={lx - 4} y={ly - 4} width="8" height="8" fill={C.out} stroke="#fff" transform={`rotate(45 ${lx} ${ly})`} />
         : <circle cx={lx} cy={ly} r="4.5" fill={pointColor(last)} stroke="#fff" />}
@@ -230,7 +238,7 @@ function Row({ s, range, events, open, onToggle, favorite, onFavorite }) {
           <Mini points={points} min={range.min} max={range.max} />
           <span className="value-name">{s.parameter}</span>
           <span className="value-last">
-            <span><b>{s.daily ? meanNum(last.value) : num(last.value)}</b>{s.unit !== s.parameter && ` ${s.unit.replace('Schläge/', '/')}`}</span>
+            <span><b>{valueText(last, s.daily ? meanNum : num)}</b>{s.unit !== s.parameter && ` ${s.unit.replace('Schläge/', '/')}`}</span>
             <span className="muted small">{last.mean ? `Ø ${monthName(last.day)}` : fmtDate(last.day)}</span>
           </span>
           <span className="value-state">{state && <><i className={state === 'out' ? 'key-out' : 'key-dot'} /><span className="sr-only">{STATUS[state]}</span></>}</span>
@@ -242,7 +250,7 @@ function Row({ s, range, events, open, onToggle, favorite, onFavorite }) {
       {open && (
         <div className="value-detail">
           {s.derived && <p className="small muted trend-note">Berechnet aus Gewicht und Grösse im Profil</p>}
-          {!s.daily && !s.derived && <p className="small muted trend-note">Referenz der letzten Messung: {refText(last)}</p>}
+          {!s.daily && !s.derived && <p className="small muted trend-note">{status(last) ? `Referenz der letzten Messung: ${refText(last)}` : 'Kein Referenzbereich bekannt'}</p>}
           {points.length
             ? <TrendChart s={s} points={points} step={step} events={shown} min={range.min} max={range.max} />
             : <p className="muted">Keine Messung in diesem Zeitraum. Wähle oben einen längeren.</p>}
