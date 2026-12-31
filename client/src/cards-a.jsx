@@ -334,19 +334,15 @@ export function Profil() {
   );
 }
 
-// ---- Auswertung mit Zusammenhängen ----
+// ---- Auswertung: zeigt nur den Bericht, die Werte dafür holt der Server selbst ----
 export function Auswertung() {
-  const [analysis, setAnalysis] = useState(null);
   const [explain, setExplain] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function run() {
     setBusy(true);
-    setExplain('');
+    setExplain('Dr. Assistant schreibt den Bericht …');
     try {
-      const s = await api('/api/analysis');
-      setAnalysis(s);
-      setExplain('Dr. Assistant erklärt …');
       const r = await post('/api/chat', { message: 'Erkläre die Auswertung kurz: was fällt auf, wie belastbar ist es, und welche 2 bis 3 Fragen nehme ich zur Ärztin oder zum Arzt mit?' });
       setExplain(r.reply);
     } catch (e) {
@@ -359,20 +355,6 @@ export function Auswertung() {
   return (
     <Card title="Auswertung" icon={<Sparkles size={16} />}>
       <button className="btn primary" onClick={run} disabled={busy}>Auswertung erstellen</button>
-      {analysis && (
-        <div className="list small">
-          <h3>Laborwerte</h3>
-          {analysis.laborwerte.map((l, i) => (
-            <div key={i}>{l.parameter}: {l.letzter_wert} {l.unit || ''} ({l.referenz}, {l.messungen} Messungen)</div>
-          ))}
-          <h3>Zusammenhänge</h3>
-          {analysis.korrelationen.length ? analysis.korrelationen.map((c, i) => (
-            <div key={i}>{c.korrelation != null
-              ? `${c.laborwert} ↔ ${c.apple}: r = ${c.korrelation} (${c.paare} Paare)`
-              : `${c.laborwert} ↔ ${c.apple}: ${c.hinweis}`}</div>
-          )) : <div>Noch keine Paare</div>}
-        </div>
-      )}
       {explain && <div className="explain"><Markdown text={explain} /></div>}
     </Card>
   );
