@@ -1,0 +1,6 @@
+.questions { margin: 10px 0; }
+.question { display: flex; align-items: flex-start; gap: 6px; border-bottom: 1px solid var(--line, #e6e9f2); }
+.question label { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.question input { margin-top: 3px; flex: none; }
+.question .done span { text-decoration: line-through; color: var(--muted); }
+.summary-link { text-decoration: none; }

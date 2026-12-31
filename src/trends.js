@@ -48,6 +48,8 @@ export function buildSeries(rows) {
           ref_high: r.ref_high ?? null,
           lab: r.lab || null,
           out: r.out,
+          // «< 0,01» ist keine genaue Messung, das Zeichen gehört zum Wert
+          ...(/^\s*[<>≤≥]/.test(r.value_text || '') && { sign: r.value_text.trim()[0] }),
           ...(r.ref_source && { ref_source: r.ref_source }),
           ...(r.original && { original: r.original }),
         })),
