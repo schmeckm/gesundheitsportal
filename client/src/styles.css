@@ -100,10 +100,42 @@ input[type=file] { padding: 8px; max-width: 100%; }
 }
 
 /* Chat */
-.chat { height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
-.msg { padding: 10px 14px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; line-height: 1.45; }
-.msg.me { align-self: flex-end; background: #eef1f8; }
-.msg.bot { align-self: flex-start; background: #f1f5ff; border: 1px solid #dbe4ff; }
+.chat { height: clamp(320px, 60vh, 560px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.msg { padding: 10px 14px; border-radius: 14px; max-width: 85%; line-height: 1.45; overflow-wrap: anywhere; }
+.msg.me { align-self: flex-end; background: #eef1f8; white-space: pre-wrap; }
+.msg.bot { align-self: flex-start; background: #f1f5ff; border: 1px solid #dbe4ff; max-width: 100%; }
+
+/* Formatierte Antworten (Markdown) */
+.md { overflow-wrap: anywhere; }
+.msg.bot:has(.md > :is(ul, ol, pre, .md-table, h3, h4, p + p)) { width: 100%; }
+.md > *, .md blockquote > *, .md li > * { margin: 0; }
+.md > * + *, .md li > p + * { margin-top: 10px; }
+.md h3, .md h4 { color: var(--text); font-size: 15px; }
+.md h4 { font-size: 14px; }
+.md ul, .md ol { padding-left: 20px; }
+.md li + li { margin-top: 5px; }
+.md li > :is(ul, ol) { margin-top: 5px; }
+.md li::marker { color: var(--teal); }
+.md a { color: #0f766e; }
+.md hr { border: 0; border-top: 1px solid #dbe4ff; }
+.md blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--teal); }
+.md code { font-size: .92em; background: #e6ecfb; border-radius: 4px; padding: 1px 4px; }
+.md pre { overflow-x: auto; background: #e6ecfb; border-radius: 10px; padding: 10px; }
+.md pre code { background: none; padding: 0; }
+.md-table { container-type: inline-size; overflow-x: auto; background: #fff; border: 1px solid #dbe4ff; border-radius: 10px; }
+.md-table :is(th, td) { padding: 8px 10px; vertical-align: top; overflow-wrap: break-word; }
+.md-table td { border-top: 1px solid var(--line); }
+/* Wenig Platz: jede Tabellenzeile als eigener Block, Spaltenname vor dem Wert */
+@container (max-width: 420px) {
+  .md-table thead { display: none; }
+  .md-table :is(table, tbody, tr) { display: block; }
+  .md-table tr { padding: 8px 10px; }
+  .md-table tr + tr { border-top: 1px solid var(--line); }
+  .md-table td { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; border: 0; padding: 2px 0; text-align: left !important; }
+  .md-table td::before { content: attr(data-label); color: var(--muted); }
+  .md-table td:first-child { font-weight: 600; }
+  .md-table td:first-child::before { font-weight: 400; }
+}
 
 /* Diagramme */
 .chart-box { position: relative; height: 260px; margin-top: 12px; }
@@ -113,7 +145,7 @@ input[type=file] { padding: 8px; max-width: 100%; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 .list.small { font-size: 13px; }
 .detail { margin-top: 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
-.explain { margin-top: 12px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
+.explain { margin-top: 12px; line-height: 1.5; font-size: 14px; }
 .doc-line { padding: 2px 0; font-size: 14px; }
 .table-wrap { overflow-x: auto; margin-top: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
