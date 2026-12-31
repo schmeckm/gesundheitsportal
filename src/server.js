@@ -9,7 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { db } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
-import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
+import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
 import { readOrnament, OrnamentError } from './ornament.js';
 import { compare, markDuplicates, adoptNames } from './duplicates.js';
@@ -20,6 +20,7 @@ import { cleanEntry, entryText } from './entries.js';
 import { mergeOriginals } from './export-pdf.js';
 import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
 import { notify } from './notify.js';
+import { remindersRouter, tick } from './reminders.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
@@ -28,6 +29,7 @@ import { findKnowledge } from './knowledge/index.js';
 import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from './thyroid.js';
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
+import { parseLive, validToken } from './apple-auto.js';
 import { gmailRoutes } from './gmail.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
@@ -128,6 +130,34 @@ app.post('/api/logout', (req, res) => {
   if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token));
   res.clearCookie(COOKIE, { path: '/', sameSite: 'strict', secure: COOKIE_SECURE });
   res.json({ ok: true });
+});
+
+// ---- Automatischer Apple-Import (App Health Auto Export) ----
+// Die App kann sich nicht anmelden. Dieser eine Weg prüft deshalb statt der Sitzung den Schlüssel IMPORT_TOKEN,
+// und zwar bevor der Inhalt gelesen wird. Er kann nur Tageswerte schreiben, nichts lesen.
+app.post('/api/import/apple', (req, res, next) => {
+  if (!IMPORT_TOKEN) return res.status(403).json({ error: 'Der automatische Import ist nicht eingerichtet (IMPORT_TOKEN fehlt).' });
+  if (!validToken(req.headers.authorization, IMPORT_TOKEN)) return res.status(401).json({ error: 'Falscher Import-Schlüssel' });
+  // Eigene Fehlerantwort, denn die übliche Meldung enthielte Teile des Inhalts und landete im Log
+  express.json({ limit: '5mb' })(req, res, (err) => {
+    if (!err) return next();
+    res.status(err.status || 400).json({ error: err.status === 413 ? 'Die Sendung ist zu gross (höchstens 5 MB).' : 'Kein gültiges JSON' });
+  });
+}, (req, res) => {
+  let result;
+  try {
+    result = parseLive(req.body, req.get('automation-period'));
+  } catch (err) {
+    if (!(err instanceof AppleHealthError)) throw err;
+    return res.status(400).json({ error: err.message });
+  }
+  db.transaction(() => {
+    for (const r of result.rows) upsertApple.run(r.day, r.parameter, r.value, r.unit);
+    if (result.rows.length) {
+      db.prepare("INSERT INTO profile (key, value) VALUES ('apple_auto_last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
+    }
+  })();
+  res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
 });
 
 // Alle übrigen API-Wege verlangen eine gültige Sitzung
@@ -659,6 +689,7 @@ const REPORTS_PROMPT = `
 - Gib Diagnosen nur so wieder, wie sie im Bericht stehen, auch einen Verdacht als Verdacht. Alte Berichte sagen wenig über heute.`;
 
 app.use('/api', reportsRouter);
+app.use('/api', remindersRouter);
 
 app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   const message = String(req.body?.message || '').slice(0, 2000);
@@ -720,17 +751,7 @@ app.get('/api/catalog', (req, res) => {
   res.json([...extra.map((m) => ({ name: m.name, category: 'Aus Arztbericht' })), ...CATALOG]);
 });
 
-// ---- Apple-Health-Import (Health Auto Export, JSON per HTTPS über Tailscale) ----
-// Erwartet das Format { "data": { "metrics": [ { "name", "units", "data": [ { "date", "qty" } ] } ] } }
-const APPLE_METRICS = {
-  resting_heart_rate: 'Ruhepuls',
-  heart_rate_variability: 'HRV',
-  step_count: 'Schritte',
-  body_mass: 'Gewicht',
-  sleep_analysis: 'Schlaf',
-  active_energy: 'Aktive Energie',
-};
-
+// ---- Apple Health ----
 const upsertApple = db.prepare(`
   INSERT INTO measurements (measured_on, parameter, value, unit, source)
   VALUES (?, ?, ?, ?, 'apple')
@@ -738,30 +759,10 @@ const upsertApple = db.prepare(`
   DO UPDATE SET value = excluded.value, unit = excluded.unit
 `);
 
-app.post('/api/import/apple', express.json({ limit: '5mb' }), (req, res) => {
-  const metrics = req.body?.data?.metrics;
-  if (!Array.isArray(metrics)) return res.status(400).json({ error: 'Kein gültiges Health-Auto-Export-Format' });
-
-  let imported = 0;
-  const skipped = [];
-  db.transaction(() => {
-    for (const m of metrics) {
-      const label = APPLE_METRICS[m.name];
-      if (!label) {
-        skipped.push(m.name);
-        continue;
-      }
-      for (const p of m.data || []) {
-        const value = Number(p.qty ?? p.totalSleep ?? p.avg);
-        const day = String(p.date || '').slice(0, 10);
-        if (!Number.isFinite(value) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-        upsertApple.run(day, label, value, m.units || null);
-        imported++;
-      }
-    }
-  })();
-
-  res.json({ imported, skipped: [...new Set(skipped)] });
+// Stand des automatischen Wegs, für die Karte «Apple Health importieren»
+app.get('/api/import/apple', (req, res) => {
+  const last = db.prepare("SELECT value FROM profile WHERE key = 'apple_auto_last'").get()?.value;
+  res.json({ active: !!IMPORT_TOKEN, last: last || null });
 });
 
 // ---- Apple-Health-Import als Datei (Zip oder XML aus "Alle Gesundheitsdaten exportieren") ----
@@ -789,7 +790,7 @@ async function importAppleFile(req) {
   if (!size) throw new AppleHealthError('Keine Datei');
 
   const { rows, ignored } = await readExport(file);
-  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie).');
+  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, Ernährung).');
 
   const summary = new Map();
   db.transaction(() => {
@@ -954,6 +955,8 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
 
   if (!Object.keys(changes).length) return res.json({ changed: 0 });
 
+  // Eine Korrektur meldet sich nur, wenn der Wert erst dadurch aus dem Bereich fällt
+  const newlyOut = !outOfRange(current) && outOfRange({ ...current, ...changes });
   db.transaction(() => {
     for (const [field, v] of Object.entries(changes)) {
       // field stammt aus der festen Liste EDITABLE oder ist value_text, daher sicher interpoliert
@@ -973,6 +976,7 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
     }
   })();
 
+  notifyAlerts(newlyOut);
   res.json({ changed: Object.keys(changes).length });
 });
 
@@ -1047,6 +1051,7 @@ app.post('/api/values', express.json({ limit: '5kb' }), (req, res) => {
   db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell')")
     .run(info.lastInsertRowid, parameter, String(value));
 
+  notifyAlerts(outOfRange({ value, ref_low: lo, ref_high: hi }));
   res.json({ id: info.lastInsertRowid });
 });
 
@@ -1065,6 +1070,7 @@ app.post('/api/thyroid', express.json({ limit: '5kb' }), (req, res) => {
   const insert = db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_low, ref_high, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
   const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell')");
   const out = { saved: [], existing: [] };
+  let alerts = 0;
   db.transaction(() => {
     for (const r of rows) {
       const same = known.filter((k) => thyroidKind(k.parameter) === r.kind);
@@ -1075,8 +1081,10 @@ app.post('/api/thyroid', express.json({ limit: '5kb' }), (req, res) => {
       const id = insert.run(r.measured_on, name, r.value, sameUnit[0]?.unit || r.unit, r.ref_low, r.ref_high).lastInsertRowid;
       log.run(id, name, String(r.value));
       out.saved.push(r.parameter);
+      if (outOfRange(r)) alerts++;
     }
   })();
+  notifyAlerts(alerts);
   res.json(out);
 });
 
@@ -1166,7 +1174,8 @@ function daysSince(day) {
   return db.prepare("SELECT CAST(julianday('now') - julianday(?) AS INTEGER) AS n").get(day).n;
 }
 
-function reminders() {
+// Termine und Kontrollen zeigt die Karte als eigene Liste, deshalb lassen sie sich weglassen
+function reminders({ checkups = true } = {}) {
   const out = [];
   const lastLab = db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE source != 'apple' AND measured_on GLOB '[0-9][0-9][0-9][0-9]-*'").get().d;
   const lastDays = daysSince(lastLab);
@@ -1178,7 +1187,7 @@ function reminders() {
   if (hasThyroxin && !lastTsh) out.push('L-Thyroxin erfasst, aber noch kein TSH-Wert.');
   else if (hasThyroxin && daysSince(lastTsh) > TSH_REMINDER_DAYS) out.push(`TSH-Kontrolle seit ${daysSince(lastTsh)} Tagen fällig.`);
 
-  out.push(...checkupReminders());
+  if (checkups) out.push(...checkupReminders());
 
   const backup = backupReminder();
   if (backup) out.push(backup);
@@ -1186,7 +1195,7 @@ function reminders() {
   return out;
 }
 
-app.get('/api/reminders', (req, res) => res.json(reminders()));
+app.get('/api/reminders', (req, res) => res.json(reminders({ checkups: req.query.ohne !== 'termine' })));
 
 // ---- Zeitachse: Befunde, Einnahmen, Check-ins und Symptome nach Datum ----
 app.get('/api/timeline', (req, res) => {
@@ -1312,21 +1321,10 @@ app.get('/api/chronology', (req, res) => {
   });
 });
 
-// ---- Wochenlauf: Montag ab 8 Uhr einmal Telegram-Hinweis, ohne Werte ----
-function weeklyTick() {
-  const now = new Date();
-  if (now.getDay() !== 1 || now.getHours() < 8) return;
-  const key = now.toISOString().slice(0, 10);
-  const last = db.prepare("SELECT value FROM profile WHERE key = 'last_weekly'").get()?.value;
-  if (last === key) return;
-  db.prepare("INSERT INTO profile (key, value) VALUES ('last_weekly', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key);
-  const open = reminders().length;
-  const text = open
-    ? 'Gesundheitsportal: Wochenauswertung ist bereit und es gibt offene Erinnerungen. Bitte Portal öffnen.'
-    : 'Gesundheitsportal: Wochenauswertung ist bereit. Bitte Portal öffnen.';
-  notify(text).catch(() => {});
-}
-setInterval(weeklyTick, 60 * 60 * 1000);
+// ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Montag 8 Uhr ----
+const runTick = () => tick(() => reminders().length);
+setTimeout(runTick, 20 * 1000);
+setInterval(runTick, 15 * 60 * 1000);
 
 // ---- Statische Oberfläche: gebaute React-App (dist) und Druckseite (public) ----
 // Rücksprung von der Google-Anmeldung, die Oberfläche übernimmt den Code aus der Adresse

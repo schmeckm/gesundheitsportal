@@ -40,6 +40,7 @@ export function BerichtEintraege({ refreshKey, onChange }) {
 
   if (error && !data) return <div className="alert" role="alert">Fehler: {error}</div>;
   if (!data) return null;
+  const checkups = data.checkups.filter((c) => c.source_label); // eigene Termine stehen bei den Erinnerungen
   const today = new Date().toLocaleDateString('sv-SE');
 
   const remove = (path, name) => (ask === path ? (
@@ -70,15 +71,15 @@ export function BerichtEintraege({ refreshKey, onChange }) {
           </ul>
         </section>
       )}
-      {data.checkups.length > 0 && (
+      {checkups.length > 0 && (
         <section>
           <h3>Empfohlene Kontrollen</h3>
           <ul className="ri">
-            {data.checkups.map((c) => (
+            {checkups.map((c) => (
               <li key={c.id} className={c.done_on ? 'muted' : ''}>
                 <div className="ri-text"><span className="ri-name">{c.name}</span>
                   {c.done_on ? ` · erledigt am ${fmtDate(c.done_on)}`
-                    : c.due_on ? <span className={c.due_on < today ? 'due' : ''}> · {c.due_on < today ? 'war fällig' : 'fällig'} am {fmtDate(c.due_on)}</span> : ' · ohne Termin'}
+                    : c.due_on ? <span className={c.due_on < today ? 'due' : ''}> · {c.due_on < today ? 'war fällig' : 'fällig'} am {fmtDate(c.due_on)}{c.due_time ? `, ${c.due_time} Uhr` : ''}</span> : ' · ohne Termin'}
                   <Quelle item={c} />
                 </div>
                 <button className="btn" onClick={() => run(put(`/api/checkups/${c.id}`, { done: !c.done_on }))} aria-label={`${c.name} als ${c.done_on ? 'offen' : 'erledigt'} markieren`}>

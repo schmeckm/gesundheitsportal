@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { unify } from './units.js';
-import { pearson, dailyCorrelations, DAILY_PARAMETERS, WINDOW_DAYS } from './correlation.js';
+import { NUTRITION_PARAMETERS } from './nutrition.js';
+import { pearson, interval, dailyCorrelations, DAILY_PARAMETERS, WINDOW_DAYS } from './correlation.js';
 
 // Der Code rechnet, Claude erklärt. Diese Datei liefert nur Zahlen.
 const MIN_PAIRS = 5; // darunter keine Korrelation, nur Anzahl
@@ -44,7 +45,8 @@ function appleParameters() {
   return db.prepare(`SELECT DISTINCT parameter FROM measurements WHERE source = 'apple' ORDER BY parameter`).all().map((r) => r.parameter);
 }
 
-export function buildSummary() {
+// Diese Auswertung geht an die Anthropic-API. Ernährungswerte bleiben deshalb draussen, ausser für Anzeigen im Portal.
+export function buildSummary({ nutrition = false } = {}) {
   const labs = labParameters().map((p) => {
     const pts = db
       .prepare(`SELECT measured_on AS d, value AS v, unit, ref_low, ref_high FROM measurements
@@ -70,7 +72,7 @@ export function buildSummary() {
   }).filter(Boolean);
 
   // Apple: Mittel der letzten 30 Tage gegen die 30 Tage davor
-  const apple = appleParameters().map((p) => {
+  const apple = appleParameters().filter((p) => nutrition || !NUTRITION_PARAMETERS.has(p)).map((p) => {
     const rows = db.prepare(`
       SELECT measured_on AS d, value AS v FROM measurements
       WHERE parameter = ? AND source = 'apple' AND value IS NOT NULL
@@ -108,6 +110,7 @@ export function buildSummary() {
       if (xs.length >= MIN_PAIRS) {
         const r = pearson(xs, ys);
         entry.korrelation = round(r);
+        entry.bereich_95 = r == null ? null : interval(r, 1 / Math.sqrt(xs.length - 3));
         entry.hinweis = 'Zusammenhang, keine Ursache. Bei so wenigen Messpunkten schwach belastbar.';
       } else {
         entry.hinweis = `Zu wenige Messpunkte (mind. ${MIN_PAIRS} nötig), keine Aussage möglich.`;
@@ -133,5 +136,5 @@ export function buildCorrelations() {
     WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${marks})
       AND measured_on >= date((SELECT MAX(measured_on) FROM measurements WHERE source = 'apple'), ?)
   `).all(...DAILY_PARAMETERS, `-${WINDOW_DAYS + 30} day`);
-  return { taeglich: dailyCorrelations(rows), labor: buildSummary().korrelationen, labor_min: MIN_PAIRS };
+  return { taeglich: dailyCorrelations(rows), labor: buildSummary({ nutrition: true }).korrelationen, labor_min: MIN_PAIRS };
 }

@@ -177,7 +177,10 @@ export function AppleHealth({ onDone }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(null);
   const input = useRef(null);
+
+  useEffect(() => { api('/api/import/apple').then(setAuto).catch(() => {}); }, []);
 
   async function upload() {
     setBusy(true);
@@ -199,6 +202,9 @@ export function AppleHealth({ onDone }) {
   return (
     <Card title="Apple Health importieren" icon={<Watch size={16} />}>
       <p className="small muted hint">Auf dem iPhone: Health-App, Profilbild oben rechts, «Alle Gesundheitsdaten exportieren». Die Zip-Datei hier auswählen.</p>
+      {auto?.active && (
+        <p className="small muted hint">Automatisch vom iPhone: {auto.last ? `zuletzt am ${new Date(auto.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'eingerichtet, noch nichts empfangen'}</p>
+      )}
       <div className="row">
         <input ref={input} type="file" aria-label="Export-Datei der Health-App" accept=".zip,.xml" disabled={busy} onChange={(e) => { setFile(e.target.files[0] || null); setError(''); }} />
         <button className="btn primary" onClick={upload} disabled={!file || busy}>Importieren</button>

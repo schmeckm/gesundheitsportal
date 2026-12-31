@@ -87,6 +87,22 @@ test('Mittelwerte, Umrechnung der Einheiten, verschachtelte und unbrauchbare Ein
   assert.equal(r.ignored, 2);
 });
 
+test('Ernährung: Summe pro Tag, Mahlzeiten nicht doppelt, eine App pro Tag', async () => {
+  const at = '2026-03-01 08:00:00';
+  const eat = (type, source, time, n, unit) => rec(`${Q}Dietary${type}`, source, `2026-03-01 ${time}`, `2026-03-01 ${time}`, n, unit);
+  const a = eat('EnergyConsumed', 'Yazio', '08:00:00', 400, 'kcal') + eat('Protein', 'Yazio', '08:00:00', 20, 'g');
+  const meal = (inner) => `<Correlation type="HKCorrelationTypeIdentifierFood" sourceName="Yazio" startDate="${at} +0100" endDate="${at} +0100">\n<MetadataEntry key="k" value="v"/>\n${inner}</Correlation>\n`;
+  const r = await read(wrap(
+    meal(a) + a + '<Correlation type="leer" sourceName="Yazio"/>\n' // leere Mahlzeit darf den Rest nicht verschlucken
+    + eat('EnergyConsumed', 'Yazio', '08:00:00', 400, 'kcal') // zweimal dasselbe gegessen
+    + eat('EnergyConsumed', 'Yazio', '19:00:00', 2510.4, 'kJ') + eat('EnergyConsumed', 'Andere App', '12:00:00', 900, 'kcal')
+    + eat('Fiber', 'Yazio', '12:00:00', 0, 'g'),
+  ));
+  assert.equal(r.get('Energie (Ernährung)', '2026-03-01'), 1400);
+  assert.equal(r.get('Eiweiss (Ernährung)', '2026-03-01'), 20);
+  assert.equal(r.rows.length, 2);
+});
+
 test('Einträge über die Grenze eines Leseblocks gehen nicht verloren', async () => {
   let body = '';
   for (let i = 0; i < 12000; i++) body += steps('Zoës iPhone', '2026-03-01 10:00:00', '2026-03-01 10:01:00', 1); // über 3 MB

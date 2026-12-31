@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save, Trash2 } from 'lucide-react';
+import { ClipboardCheck, CalendarClock, FolderOpen, History, Save, Trash2 } from 'lucide-react';
 import { api, post, esc, fmtDate } from './api.js';
 import Figure, { REGION_LABEL } from './Figure.jsx';
 import { Card, chartOpts } from './cards-a.jsx';
 import { DokumentListe, BefundDetail } from './documents.jsx';
 
 export { Koerper } from './body-map.jsx';
+export { Erinnerungen } from './reminders.jsx';
 
 // ---- Tages-Check-in ----
 export function Checkin({ onSaved, refreshKey }) {
@@ -197,21 +198,6 @@ export function Zeitachse() {
       </div>
       <p className="muted small">{detail}</p>
       <a className="link" href="/chronologie.html">Zusammenfassung für den Arzttermin öffnen</a>
-    </Card>
-  );
-}
-
-// ---- Erinnerungen ----
-export function Erinnerungen() {
-  const [rs, setRs] = useState(null);
-  useEffect(() => {
-    api('/api/reminders').then(setRs).catch(() => setRs([]));
-  }, []);
-  return (
-    <Card title="Erinnerungen" icon={<Bell size={16} />}>
-      {rs == null ? null : rs.length ? (
-        <div className="list">{rs.map((r, i) => <div key={i}>• {r}</div>)}</div>
-      ) : <p className="muted">Alles im Plan</p>}
     </Card>
   );
 }
