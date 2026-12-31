@@ -35,6 +35,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Erkannte Werte neben dem Original prüfen, korrigieren, streichen oder ergänzen. Erst nach der Bestätigung zählen sie im Verlauf, in Auswertungen und beim Dr. Assistant.
 - Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, markiert die Prüfansicht die schon vorhandenen Werte.
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
+- Dokumentenliste mit Vorschaubild, Filter und Sortierung. Ein Befund zeigt Angaben, Ergebnisse und Original, alles lässt sich nachträglich korrigieren.
+- Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
 - Medikamente und Einnahmezeiten erfassen.

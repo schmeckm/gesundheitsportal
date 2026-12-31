@@ -175,7 +175,6 @@ td .input { padding: 6px 8px; }
 /* Dokumente löschen */
 .doc-line { display: flex; align-items: center; gap: 10px; }
 .doc-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.doc-actions { justify-content: space-between; margin-bottom: 8px; }
 .icon-btn { background: none; border: 0; padding: 8px; border-radius: 8px; color: var(--muted); cursor: pointer; display: inline-flex; }
 .icon-btn:hover, .icon-btn:focus-visible { color: #b91c1c; background: #fef2f2; }
 .btn.danger { color: #b91c1c; border-color: #fecaca; }

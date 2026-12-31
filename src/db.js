@@ -100,3 +100,10 @@ if (!docCols.includes('findings')) db.exec('ALTER TABLE documents ADD COLUMN fin
 for (const col of ['extraction', 'draft', 'fingerprint']) {
   if (!docCols.includes(col)) db.exec(`ALTER TABLE documents ADD COLUMN ${col} TEXT`);
 }
+
+// Nachrüsten: verschlüsseltes Vorschaubild und Labor pro Dokument. Das Labor stand bisher nur bei den Werten.
+if (!docCols.includes('thumb')) db.exec('ALTER TABLE documents ADD COLUMN thumb BLOB');
+if (!docCols.includes('lab')) {
+  db.exec('ALTER TABLE documents ADD COLUMN lab TEXT');
+  db.exec('UPDATE documents SET lab = (SELECT lab FROM measurements m WHERE m.document_id = documents.id AND lab IS NOT NULL LIMIT 1)');
+}
