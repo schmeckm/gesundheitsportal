@@ -1,5 +1,5 @@
 import express from 'express';
-import { overviewRouter } from './overview.js';
+import { overviewRouter } from './diagnoses.js';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';

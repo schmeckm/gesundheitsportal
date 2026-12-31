@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Stethoscope } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
-import { Ueberblick } from './overview.jsx';
+import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, Befund, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Verlaeufe } from './trends.jsx';

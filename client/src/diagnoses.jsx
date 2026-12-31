@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Carrot, ChevronRight, Dumbbell, Flower2, HeartPulse, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
-import './overview.css';
+import './diagnoses.css';
 
 const STATUS = { bestaetigt: 'Ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'Früher' };
 const TABS = [

@@ -37,9 +37,9 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
-- Überblick mit selbst eingetragenen Diagnosen (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
+- Überblick mit selbst eingetragenen Diagnosen (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 
 ## Technik
 
