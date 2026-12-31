@@ -281,7 +281,7 @@ export function Dokumente({ refreshKey, onChange, onReview }) {
         <LoeschDialog
           title={ask.length === 1 ? 'Diesen Befund löschen?' : `${ask.length} Befunde löschen?`}
           items={ask.map((d) => ({ id: d.id, text: `${docName(d)} (${werte(d.value_count)})` }))}
-          note="Gelöscht werden der Befund, der Scan und alle daraus erkannten Werte. Das lässt sich nicht rückgängig machen. Frühere Korrekturen bleiben im Audit Trail stehen."
+          note="Gelöscht werden der Befund, der Scan und alle daraus erkannten Werte. Übernommene Diagnosen, Medikamente und Kontrollen bleiben im Überblick. Das lässt sich nicht rückgängig machen. Frühere Korrekturen bleiben im Audit Trail stehen."
           onConfirm={() => deleteDocs(ask)}
           onClose={() => setAsk(null)}
         />

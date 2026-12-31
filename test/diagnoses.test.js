@@ -45,7 +45,7 @@ test('Überblick: Diagnosen und Empfehlungen', async (t) => {
   const dx = (await call('POST', '/api/diagnoses', { name: 'Testdiagnose B', status: 'bestaetigt' })).data.diagnoses;
   assert.deepEqual(dx.map((d) => d.name), ['Testdiagnose B', 'Testdiagnose A']);
   const changed = await call('PUT', `/api/diagnoses/${dx[1].id}`, { name: 'Testdiagnose A', status: 'frueher', since_year: '' });
-  assert.deepEqual(changed.data.diagnoses[1], { id: dx[1].id, name: 'Testdiagnose A', status: 'frueher', since_year: null });
+  assert.partialDeepStrictEqual(changed.data.diagnoses[1], { id: dx[1].id, name: 'Testdiagnose A', status: 'frueher', since_year: null, document_id: null });
 
   db = new Database(env.DB_PATH);
   db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, lab, source) VALUES ('2020-01-01', 'Testwert', 9, 'mmol/l', 5, 'Geheimlabor', 'lab')").run();

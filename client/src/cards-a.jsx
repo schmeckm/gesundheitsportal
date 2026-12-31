@@ -116,7 +116,9 @@ export const chartOpts = {
 };
 
 // ---- Dr. Assistant ----
-export function Chat() {
+export function Chat({ refreshKey }) {
+  const [sent, setSent] = useState(null); // Arztberichte, die bei jeder Frage mitgehen
+  useEffect(() => { api('/api/chat/reports').then(setSent).catch(() => setSent(null)); }, [refreshKey]);
   const [msgs, setMsgs] = useState([{ who: 'bot', text: 'Hallo. Ich schaue mir deine Werte an und gebe dir Hinweise. Ich ersetze keine ärztliche Beratung. Womit fangen wir an?' }]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -154,6 +156,16 @@ export function Chat() {
         <input className="input grow" placeholder="Frag mich etwas …" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn primary" type="submit" disabled={busy}><Send size={15} /> Senden</button>
       </form>
+      <div className="chat-send">
+        Bei jeder Frage gehen Laborwerte und Apple-Durchschnitte an die Anthropic-API{sent?.reports.length ? `, dazu ${sent.reports.length === 1 ? 'Zusammenfassung und Auffälligkeiten eines Arztberichts' : `Zusammenfassungen und Auffälligkeiten von ${sent.reports.length} Arztberichten`}` : ''}.
+        {sent?.reports.length > 0 && (
+          <details>
+            <summary>Berichte ansehen, die mitgehen</summary>
+            <ul>{sent.reports.map((r, i) => <li key={i}><b>{r.art}{r.datum ? `, ${fmtDate(r.datum)}` : ''}:</b> {[r.zusammenfassung, ...r.auffaelligkeiten].filter(Boolean).join(' · ')}</li>)}</ul>
+            {sent.omitted > 0 && <p>{sent.omitted === 1 ? '1 älterer Bericht geht' : `${sent.omitted} ältere Berichte gehen`} nicht mit.</p>}
+          </details>
+        )}
+      </div>
     </Card>
   );
 }
@@ -227,7 +239,7 @@ export function Einnahme({ onSaved, refreshKey }) {
 
   useEffect(() => {
     api('/api/catalog').then(setCatalog).catch(() => {});
-  }, []);
+  }, [refreshKey]);
   useEffect(reload, [refreshKey]);
 
   async function save() {

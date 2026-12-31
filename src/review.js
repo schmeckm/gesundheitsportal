@@ -14,6 +14,34 @@ export function parseNumber(x) {
   return /^[+-]?\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : null;
 }
 
+// Vorschläge aus Arztberichten. take: null = noch nicht entschieden, true = übernehmen, false = weglassen.
+// due: null = aus der Frist berechnen (macht die Prüfansicht), '' = ohne Termin
+const MAX_SUGGESTIONS = 100;
+const KINDS = ['diagnose', 'medikament', 'kontrolle'];
+const STATUS_OF = { diagnose: ['bestaetigt', 'verdacht', 'frueher'], medikament: ['aktuell', 'abgesetzt'], kontrolle: [] };
+const UNITS = ['tage', 'wochen', 'monate', 'jahre'];
+
+function cleanSuggestion(kind, s) {
+  const n = Number(s.after?.n);
+  return {
+    kind,
+    name: text(s.name, 120).replace(/\s+/g, ' '),
+    quote: text(s.quote, 400),
+    status: STATUS_OF[kind].includes(s.status) ? s.status : '',
+    since_year: kind === 'diagnose' ? text(s.since_year, 4) : '',
+    dose: kind === 'medikament' ? text(s.dose, 200) : '',
+    after: kind === 'kontrolle' && Number.isInteger(n) && n > 0 && n <= 1000 && UNITS.includes(s.after.unit) ? { n, unit: s.after.unit } : null,
+    due: kind === 'kontrolle' && s.due != null ? text(s.due, 10) : null,
+    take: typeof s.take === 'boolean' ? s.take : null,
+  };
+}
+
+function suggestionsFromExtraction(ex) {
+  const of = (kind, xs) => list(xs).filter((x) => x && typeof x === 'object' && text(x.name, 120))
+    .map((x) => cleanSuggestion(kind, { ...x, take: null, due: day(x.due) || null }));
+  return [...of('diagnose', ex?.diagnoses), ...of('medikament', ex?.medications), ...of('kontrolle', ex?.checkups)].slice(0, MAX_SUGGESTIONS);
+}
+
 // Antwort der Erkennung in den Entwurf übersetzen, den die Prüfansicht zeigt
 export function draftFromExtraction(ex) {
   const docDate = day(ex?.doc_date);
@@ -25,6 +53,7 @@ export function draftFromExtraction(ex) {
     doc_type: DOC_TYPES.includes(ex?.doc_type) ? ex.doc_type : 'Sonstiges',
     notes: text(ex?.notes, 2000),
     findings: list(ex?.findings).map((f) => text(f, 1000)).filter(Boolean).slice(0, 50).map((f) => ({ text: f, removed: false })),
+    suggestions: suggestionsFromExtraction(ex),
     values: list(ex?.values).filter((v) => v && typeof v === 'object').slice(0, MAX_VALUES).map((v, i) => ({
       orig: i,
       parameter: text(v.parameter, 100),
@@ -50,6 +79,7 @@ export function cleanDraft(body) {
     warning: text(body?.warning, 300),
     notes: text(body?.notes, 2000),
     findings: list(body?.findings).slice(0, 50).map((f) => ({ text: text(f?.text, 1000), removed: !!f?.removed })),
+    suggestions: list(body?.suggestions).filter((s) => KINDS.includes(s?.kind)).slice(0, MAX_SUGGESTIONS).map((s) => cleanSuggestion(s.kind, s)),
     values: list(body?.values).slice(0, MAX_VALUES).map((v) => ({
       orig: Number.isInteger(v?.orig) ? v.orig : null,
       parameter: text(v?.parameter, 100),
@@ -67,7 +97,8 @@ export function cleanDraft(body) {
   };
 }
 
-// Was vor dem Übernehmen noch fehlt: [{ row, field, text }], row = null für Angaben zum Befund
+// Was vor dem Übernehmen noch fehlt: [{ row, field, text }], row = null für Angaben zum Befund.
+// Bei Vorschlägen steht statt der Zeile die Nummer in item.
 export function findProblems(draft, today) {
   const out = [];
   const checkDay = (row, field, d) => {
@@ -85,6 +116,19 @@ export function findProblems(draft, today) {
     if (v.ref_low && lo == null) out.push({ row, field: 'ref_low', text: 'Referenz «von» ist keine Zahl' });
     if (v.ref_high && hi == null) out.push({ row, field: 'ref_high', text: 'Referenz «bis» ist keine Zahl' });
     if (lo != null && hi != null && lo > hi) out.push({ row, field: 'ref_low', text: 'Referenz «von» ist grösser als «bis»' });
+  });
+  const taken = new Set();
+  (draft.suggestions || []).forEach((s, item) => {
+    const bad = (field, message) => out.push({ row: null, item, field, text: message });
+    if (s.take == null) bad('take', 'Bitte entscheiden');
+    if (!s.take) return;
+    if (!s.name) bad('name', 'Name fehlt');
+    if (STATUS_OF[s.kind].length && !s.status) bad('status', 'Bitte einen Status wählen');
+    if (s.since_year && !(/^\d{4}$/.test(s.since_year) && s.since_year >= '1900' && s.since_year <= today.slice(0, 4))) bad('since_year', 'Jahr ist ungültig');
+    if (s.due && !isDay(s.due)) bad('due', 'Datum ist ungültig');
+    const key = `${s.kind} ${s.name.toLowerCase()} ${s.due || ''}`;
+    if (s.name && taken.has(key)) bad('name', 'Ist oben schon zum Übernehmen gewählt');
+    taken.add(key);
   });
   return out;
 }

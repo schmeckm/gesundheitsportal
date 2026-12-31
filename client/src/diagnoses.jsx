@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Carrot, ChevronRight, Dumbbell, Flower2, HeartPulse, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
+import { BerichtEintraege, Quelle } from './report-items.jsx';
 import './diagnoses.css';
 
-const STATUS = { bestaetigt: 'Ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'Früher' };
+export const DIAGNOSIS_LABEL = { bestaetigt: 'Ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'Früher' };
 const TABS = [
   ['lebensstil', 'Lebensstil', Flower2],
   ['ernaehrung', 'Ernährung', Carrot],
@@ -47,7 +48,7 @@ function DiagnoseForm({ start, onSave, onDelete, onCancel }) {
         <label className="field"><span>Status</span>
           <select className="input" value={f.status} onChange={set('status')} required>
             <option value="" disabled>Bitte wählen</option>
-            {Object.entries(STATUS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            {Object.entries(DIAGNOSIS_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </label>
         <label className="field year"><span>Seit Jahr, optional</span>
@@ -158,22 +159,25 @@ export function Ueberblick({ refreshKey, onChange }) {
                       onCancel={() => setEdit(null)}
                     />
                   ) : (
-                    <button className="dx-row" onClick={() => setEdit(d.id)} aria-label={`${d.name}, ${STATUS[d.status]}, bearbeiten`}>
+                    <button className="dx-row" onClick={() => setEdit(d.id)} aria-label={`${d.name}, ${DIAGNOSIS_LABEL[d.status]}, bearbeiten`}>
                       <span className="dx-text">{d.name}
-                        <span className={`dx-status ${d.status}`}>{STATUS[d.status]}{d.since_year ? ` · seit ${d.since_year}` : ''}</span>
+                        <span className={`dx-status ${d.status}`}>{DIAGNOSIS_LABEL[d.status]}{d.since_year ? ` · seit ${d.since_year}` : ''}</span>
                       </span>
                       <ChevronRight size={18} color="#6b7490" />
                     </button>
                   )}
+                  {edit !== d.id && <Quelle item={d} />}
                 </li>
               ))}
             </ul>
           )}
-          {!diagnoses.length && edit !== 'neu' && <p className="muted small">Noch keine Diagnose eingetragen. Das Portal leitet keine aus deinen Werten ab, du trägst sie selbst ein.</p>}
+          {!diagnoses.length && edit !== 'neu' && <p className="muted small">Noch keine Diagnose eingetragen. Das Portal leitet keine aus deinen Werten ab, du trägst sie selbst ein oder übernimmst sie aus einem Arztbericht.</p>}
           {edit === 'neu'
             ? <DiagnoseForm onSave={(f) => change(post('/api/diagnoses', f))} onCancel={() => setEdit(null)} />
             : <button className="btn" onClick={() => setEdit('neu')}><Plus size={15} /> Diagnose eintragen</button>}
         </section>
+
+        <BerichtEintraege refreshKey={refreshKey} onChange={onChange} />
 
         <section>
           <h3>Empfehlungen</h3>
