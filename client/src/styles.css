@@ -186,19 +186,20 @@ td .input { padding: 6px 8px; }
 .dialog-actions { justify-content: flex-end; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Körper-Übersicht */
-.rings { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px; }
-.ring {
-  background: none; border: 0; padding: 4px; cursor: pointer; text-align: center; color: var(--text);
-  display: flex; flex-direction: column; align-items: center; font: inherit;
-}
-.ring-name { font-size: 13px; font-weight: 600; margin-top: 4px; }
-
 /* Figur */
 .figure { display: block; margin: 0 auto; width: 230px; max-width: 100%; height: auto; }
 .figure .region { fill: transparent; cursor: pointer; pointer-events: all; }
 .figure .region:hover { fill: rgba(20, 184, 166, .15); }
 .figure .region.sel { fill: rgba(239, 68, 68, .4); }
+
+/* Zusammenhänge */
+.corr { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.corr li { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+.corr h3 { margin: 0 0 4px; font-size: 15px; color: var(--text); }
+.corr p { margin: 0 0 6px; }
+.corr p:last-child { margin: 0; }
+.corr-more { margin-top: 10px; font-size: 13px; line-height: 1.6; }
+.corr-more summary { cursor: pointer; padding: 6px 0; color: var(--muted); }
 
 /* Zeitachse */
 .tl-wrap { display: flex; gap: 8px; }
@@ -265,3 +266,16 @@ h3.value-group { margin: 22px 0 4px; }
 
 /* Apple Health */
 .hint { margin: 0 0 10px; line-height: 1.5; }
+
+/* Erklärung zum ausgewählten Wert */
+.explanation { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+.explanation h3 { margin: 0 0 6px; font-size: 15px; color: var(--text); }
+.explanation p { margin: 0 0 8px; }
+.explanation .row + p { margin-top: 8px; }
+.explanation dl { margin: 0 0 8px; }
+.explanation dt { font-weight: 600; }
+.explanation dd { margin: 0 0 8px; }
+.explanation a { color: #0f766e; }
+.explanation .answer { margin-top: 12px; padding: 12px 14px; background: #f1f5ff; border: 1px solid #dbe4ff; border-radius: 14px; }
+.explanation .answer .md > * + * { margin-top: 10px; }
+.draft { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; }

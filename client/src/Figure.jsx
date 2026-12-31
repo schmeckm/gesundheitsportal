@@ -45,6 +45,11 @@ function silhouette(S, extra = () => ({})) {
   ];
 }
 
+// Nur der Umriss, als Hintergrund für die Organ-Ringe
+export function Silhouette({ sex }) {
+  return <svg viewBox="20 0 160 410" className="silhouette" aria-hidden="true">{silhouette(SHAPES[sex] || SHAPES.m)}</svg>;
+}
+
 function region(key, selected) {
   return { className: `region${selected.has(key) ? ' sel' : ''}`, 'data-r': key };
 }

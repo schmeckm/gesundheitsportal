@@ -27,3 +27,9 @@ export function decrypt(data) {
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]);
 }
+
+// Gleiche Datei, gleicher Fingerabdruck. Mit Schlüssel, damit er ausserhalb des Portals nichts über die Datei verrät.
+export function fingerprint(buf) {
+  assertKey();
+  return crypto.createHmac('sha256', key).update(buf).digest('hex');
+}

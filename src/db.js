@@ -92,9 +92,30 @@ CREATE TABLE IF NOT EXISTS intakes (
   tolerance INTEGER,
   note TEXT
 );
+
+-- Schnelles Erfassen: kind = mahlzeit, vital oder symptom. value2 = unterer Blutdruckwert.
+CREATE TABLE IF NOT EXISTS entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  at TEXT NOT NULL,
+  value REAL,
+  value2 REAL,
+  unit TEXT,
+  context TEXT,
+  note TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_entries_at ON entries(at);
 `);
 
 // Nachrüsten: Notiz und Auffälligkeiten pro Dokument (für Chronologie und Export)
 const docCols = db.prepare('PRAGMA table_info(documents)').all().map((c) => c.name);
 if (!docCols.includes('notes')) db.exec('ALTER TABLE documents ADD COLUMN notes TEXT');
 if (!docCols.includes('findings')) db.exec('ALTER TABLE documents ADD COLUMN findings TEXT');
+
+// Nachrüsten: Prüfansicht. extraction = Antwort der Erkennung, draft = Stand mit Korrekturen, beides nur bis zur Bestätigung.
+// fingerprint erkennt dieselbe Datei wieder, bevor ein zweiter Aufruf Guthaben kostet.
+for (const col of ['extraction', 'draft', 'fingerprint']) {
+  if (!docCols.includes(col)) db.exec(`ALTER TABLE documents ADD COLUMN ${col} TEXT`);
+}

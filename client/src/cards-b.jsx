@@ -1,60 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { Heart, ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save, Trash2 } from 'lucide-react';
+import { ClipboardCheck, CalendarClock, Bell, FolderOpen, History, Save, Trash2 } from 'lucide-react';
 import { api, post, patch, esc, fmtDate } from './api.js';
 import Figure, { REGION_LABEL } from './Figure.jsx';
 import { Card, chartOpts } from './cards-a.jsx';
 
-const RING = {
-  'im Bereich': '#22c55e',
-  'auffällig': '#ef4444',
-  'ohne Referenz': '#6b7490',
-  'Trend': '#a78bfa',
-  'keine Daten': '#334155',
-};
-
-// ---- Körper-Übersicht ----
-export function Koerper() {
-  const [data, setData] = useState([]);
-  const [open, setOpen] = useState(null);
-
-  useEffect(() => {
-    api('/api/body').then(setData).catch(() => {});
-  }, []);
-
-  const s = data.find((x) => x.id === open);
-
-  return (
-    <Card title="Körper-Übersicht" icon={<Heart size={16} />}>
-      <div className="rings">
-        {data.map((s) => (
-          <button key={s.id} className="ring" onClick={() => setOpen(s.id)}>
-            <svg viewBox="0 0 100 100" width="84" height="84">
-              <circle cx="50" cy="50" r="40" fill="none" stroke={RING[s.status] || '#6b7490'} strokeWidth="9" />
-            </svg>
-            <div className="ring-name">{s.name}</div>
-            <div className="muted small">{s.status}</div>
-          </button>
-        ))}
-      </div>
-      {s && (
-        <div className="detail">
-          <b>{s.name}</b>
-          {s.details.length ? s.details.map((d, i) => (
-            <div key={i}>
-              {d.typ === 'labor'
-                ? `${d.parameter}: ${d.wert} ${d.einheit || ''} · ${d.referenz} · ${d.messungen} Messungen, letzter Stand ${d.datum}`
-                : `${d.parameter}: Ø letzte 30 Tage ${d.mittel_30_tage ?? '–'}, Veränderung ${d.veraenderung_prozent ?? '–'} %`}
-            </div>
-          )) : <div>Keine Daten für dieses System</div>}
-        </div>
-      )}
-    </Card>
-  );
-}
+export { Koerper } from './body-map.jsx';
 
 // ---- Tages-Check-in ----
-export function Checkin({ onSaved }) {
+export function Checkin({ onSaved, refreshKey }) {
   const [sex, setSex] = useState(localStorage.getItem('figSex') || 'm');
   const [view, setView] = useState(localStorage.getItem('figView') || 'front');
   const [sel, setSel] = useState(new Set());
@@ -63,7 +17,7 @@ export function Checkin({ onSaved }) {
   const [status, setStatus] = useState('');
 
   const load = () => api('/api/checkins').then(setRows).catch(() => {});
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [refreshKey]);
 
   const pick = (sx) => { setSex(sx); try { localStorage.setItem('figSex', sx); } catch {} };
   const pickView = (v) => { setView(v); try { localStorage.setItem('figView', v); } catch {} };
@@ -165,6 +119,7 @@ const LANES = [
   ['befund', 'Befunde', '#6366f1'],
   ['einnahme', 'Medikamente', '#14b8a6'],
   ['checkin', 'Check-ins', '#f59e0b'],
+  ['symptom', 'Symptome', '#e11d48'],
 ];
 
 export function Zeitachse() {
@@ -178,7 +133,7 @@ export function Zeitachse() {
   if (!items.length) {
     return (
       <Card title="Zeitachse: wann was angefallen ist" icon={<CalendarClock size={16} />} wide>
-        <p className="muted">Noch keine Einträge. Befunde, Einnahmen und Check-ins erscheinen hier.</p>
+        <p className="muted">Noch keine Einträge. Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
       </Card>
     );
   }
@@ -250,7 +205,7 @@ export function Erinnerungen() {
 }
 
 // ---- Nachfrage vor dem Löschen, zeigt was gelöscht wird ----
-function LoeschDialog({ title, items, note, onConfirm, onClose }) {
+export function LoeschDialog({ title, items, note, onConfirm, onClose }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -282,8 +237,9 @@ function LoeschDialog({ title, items, note, onConfirm, onClose }) {
   );
 }
 
-const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
-const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
+export const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
+export const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
+const STATUS = { pending: 'wird gelesen', review: 'noch zu prüfen', done: 'übernommen', error: 'nicht gelesen' };
 const toggled = (set, id) => {
   const next = new Set(set);
   next.has(id) ? next.delete(id) : next.add(id);
@@ -291,7 +247,7 @@ const toggled = (set, id) => {
 };
 
 // ---- Dokumente mit Bearbeitung, Löschen und Audit Trail ----
-export function Dokumente({ refreshKey, onChange }) {
+export function Dokumente({ refreshKey, onChange, onReview }) {
   const [docs, setDocs] = useState([]);
   const [openId, setOpenId] = useState(null);
   const [vals, setVals] = useState([]);
@@ -301,6 +257,7 @@ export function Dokumente({ refreshKey, onChange }) {
   const [selDocs, setSelDocs] = useState(new Set());
   const [selVals, setSelVals] = useState(new Set());
   const [docStatus, setDocStatus] = useState('');
+  const [reading, setReading] = useState(null);
   const [ask, setAsk] = useState(null); // { kind: 'docs' | 'vals', rows }
 
   const loadDocs = () => api('/api/documents').then(setDocs).catch(() => {});
@@ -337,6 +294,20 @@ export function Dokumente({ refreshKey, onChange }) {
     } catch (e) {
       setStatus('Fehler: ' + e.message);
     }
+  }
+
+  // Kostet einen neuen Aufruf der Erkennung, deshalb nur auf Klick
+  async function readAgain(d) {
+    setReading(d.id);
+    setDocStatus('Lese Befund … das kann etwas dauern.');
+    try {
+      const r = await post(`/api/documents/${d.id}/read`, {});
+      setDocStatus(`${werte(r.values)} erkannt, bitte prüfen.`);
+    } catch (e) {
+      setDocStatus('Fehler: ' + e.message);
+    }
+    setReading(null);
+    onChange?.();
   }
 
   async function deleteDocs(rows) {
@@ -402,15 +373,17 @@ export function Dokumente({ refreshKey, onChange }) {
           <div key={d.id} className="doc-line">
             <input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selDocs.has(d.id)} onChange={() => setSelDocs(toggled(selDocs, d.id))} />
             <span className="doc-name">
-              <button className="link-btn" onClick={() => open(d.id)}>{docName(d)}</button>
-              <span className="muted small"> [{d.status}] {werte(d.value_count)}</span>
+              <button className="link-btn" onClick={() => (d.status === 'review' ? onReview(d.id) : open(d.id))}>{docName(d)}</button>
+              <span className="muted small"> [{STATUS[d.status] || d.status}] {werte(d.value_count)}</span>
             </span>
+            {d.status === 'error' && <button className="btn" onClick={() => readAgain(d)} disabled={reading != null}>Nochmal einlesen</button>}
             <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => setAsk({ kind: 'docs', rows: [d] })}><Trash2 size={16} /></button>
           </div>
         )) : <p className="muted">Noch keine Dokumente</p>}
 
         <div className="status" role="status">{docStatus}</div>
 
+        {openId && <a className="link small" href={`/api/documents/${openId}/file`} target="_blank" rel="noreferrer">Original ansehen</a>}
         {openId && (vals.length ? (
           <>
             <div className="table-wrap"><table>
