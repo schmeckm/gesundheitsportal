@@ -94,3 +94,9 @@ CREATE TABLE IF NOT EXISTS intakes (
 const docCols = db.prepare('PRAGMA table_info(documents)').all().map((c) => c.name);
 if (!docCols.includes('notes')) db.exec('ALTER TABLE documents ADD COLUMN notes TEXT');
 if (!docCols.includes('findings')) db.exec('ALTER TABLE documents ADD COLUMN findings TEXT');
+
+// Nachrüsten: Prüfansicht. extraction = Antwort der Erkennung, draft = Stand mit Korrekturen, beides nur bis zur Bestätigung.
+// fingerprint erkennt dieselbe Datei wieder, bevor ein zweiter Aufruf Guthaben kostet.
+for (const col of ['extraction', 'draft', 'fingerprint']) {
+  if (!docCols.includes(col)) db.exec(`ALTER TABLE documents ADD COLUMN ${col} TEXT`);
+}

@@ -7,10 +7,11 @@ import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { db } from './db.js';
-import { encrypt } from './crypto.js';
+import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
 import { buildSeries, buildEvents } from './trends.js';
+import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
 import { notify } from './notify.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -156,72 +157,182 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 });
 
 // ---- Dokumente hochladen und auslesen ----
-app.post('/api/documents', upload.single('file'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Keine Datei' });
+// Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.
+// Werte stehen erst ab done in measurements. Verlauf, Auswertung und Dr. Assistant sehen vorher nichts davon.
 
-  const docId = db
-    .prepare('INSERT INTO documents (filename, mime) VALUES (?, ?)')
-    .run(req.file.originalname, req.file.mimetype).lastInsertRowid;
+// Beim Neustart unterbrochene Einlesungen lassen sich so nochmal starten
+db.prepare("UPDATE documents SET status = 'error' WHERE status = 'pending'").run();
 
+// Befunde aus der Zeit vor dem Fingerabdruck nachtragen, damit auch sie als doppelt auffallen
+for (const d of db.prepare("SELECT id, stored_path FROM documents WHERE fingerprint IS NULL AND stored_path != ''").all()) {
   try {
-    // Original verschlüsselt ablegen
-    const storedPath = path.join(SCAN_DIR, `${docId}.enc`);
-    fs.writeFileSync(storedPath, encrypt(req.file.buffer));
-    db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(storedPath, docId);
-
-    const ex = await extractDocument(req.file.buffer, req.file.mimetype);
-    if (!db.prepare('SELECT 1 FROM documents WHERE id = ?').get(docId)) {
-      return res.status(410).json({ error: 'Der Befund wurde während des Auslesens gelöscht.' });
-    }
-    const values = Array.isArray(ex.values) ? ex.values : [];
-
-    const insert = db.prepare(`
-      INSERT INTO measurements
-        (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    db.transaction(() => {
-      for (const v of values) {
-        insert.run(
-          docId,
-          v.measured_on || ex.doc_date || 'unbekannt',
-          v.parameter,
-          v.value ?? null,
-          v.value_text ?? null,
-          v.unit ?? null,
-          v.ref_low ?? null,
-          v.ref_high ?? null,
-          ex.lab ?? null,
-        );
-      }
-    })();
-
-    const findings = Array.isArray(ex.findings) ? ex.findings.map(String).filter(Boolean).slice(0, 50) : [];
-    db.prepare('UPDATE documents SET status = ?, doc_date = ?, provider = ?, doc_type = ?, notes = ?, findings = ? WHERE id = ?')
-      .run('done', ex.doc_date ?? null, ex.provider ?? null, ex.doc_type ?? null, String(ex.notes ?? '').slice(0, 2000), JSON.stringify(findings), docId);
-
-    // Auffällige Werte: Benachrichtigung ohne Details
-    const outOfRange = values.filter(
-      (v) =>
-        v.value != null &&
-        ((v.ref_low != null && v.value < v.ref_low) || (v.ref_high != null && v.value > v.ref_high)),
-    );
-    if (outOfRange.length) {
-      await notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.');
-    }
-
-    res.json({ id: docId, values: values.length, alerts: outOfRange.length });
+    db.prepare('UPDATE documents SET fingerprint = ? WHERE id = ?').run(fingerprint(decrypt(fs.readFileSync(d.stored_path))), d.id);
   } catch (err) {
-    db.prepare('UPDATE documents SET status = ? WHERE id = ?').run('error', docId);
+    console.error(`Befund ${d.id}: Scan nicht lesbar (${err.code || err.message})`);
+  }
+}
+
+function receiveFile(req, res, next) {
+  upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Die Datei ist grösser als 25 MB.' : err.message });
+    if (!req.file) return res.status(400).json({ error: 'Keine Datei' });
+    // multer liest Dateinamen als Latin-1, der Browser schickt UTF-8
+    req.file.originalname = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+    next();
+  });
+}
+
+// Kostet Guthaben: genau ein Aufruf der Anthropic-API. Das Ergebnis wartet danach auf die Prüfung.
+async function readDocument(docId, buffer, mime, res) {
+  try {
+    const draft = draftFromExtraction(await extractDocument(buffer, mime));
+    const json = JSON.stringify(draft);
+    const saved = db
+      .prepare("UPDATE documents SET status = 'review', doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE id = ?")
+      .run(draft.doc_date || null, draft.provider || null, draft.doc_type, json, json, docId).changes;
+    if (!saved) return res.status(410).json({ error: 'Der Befund wurde während des Auslesens gelöscht.' });
+    res.json({ id: Number(docId), status: 'review', values: draft.values.length });
+  } catch (err) {
+    db.prepare("UPDATE documents SET status = 'error' WHERE id = ?").run(docId);
     res.status(500).json({ error: err.message });
   }
+}
+
+app.post('/api/documents', receiveFile, async (req, res) => {
+  const { buffer, mimetype, originalname } = req.file;
+  let docId;
+  try {
+    const print = fingerprint(buffer);
+    const same = db.prepare("SELECT id, filename, doc_date, status FROM documents WHERE fingerprint = ? ORDER BY status = 'error', id").get(print);
+    if (same && same.status !== 'error') {
+      return res.status(409).json({ error: 'Diese Datei ist schon im Portal.', duplicate: same });
+    }
+    if (same) {
+      // Früherer Versuch ist gescheitert: denselben Eintrag weiterverwenden
+      docId = same.id;
+      db.prepare("UPDATE documents SET status = 'pending' WHERE id = ?").run(docId);
+    } else {
+      docId = db.prepare('INSERT INTO documents (filename, mime, fingerprint) VALUES (?, ?, ?)').run(originalname, mimetype, print).lastInsertRowid;
+    }
+    // Original verschlüsselt ablegen
+    const storedPath = path.join(SCAN_DIR, `${docId}.enc`);
+    fs.writeFileSync(storedPath, encrypt(buffer));
+    db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(storedPath, docId);
+  } catch (err) {
+    if (docId) db.prepare("UPDATE documents SET status = 'error' WHERE id = ?").run(docId);
+    console.error('Befund nicht gespeichert:', err.code || err.message);
+    return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
+  }
+  await readDocument(docId, buffer, mimetype, res);
+});
+
+const readScan = (doc) => decrypt(fs.readFileSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`)));
+
+// Gescheitertes Einlesen wiederholen, ohne die Datei nochmal hochzuladen
+app.post('/api/documents/:id/read', async (req, res) => {
+  const doc = db.prepare('SELECT id, mime, stored_path, status FROM documents WHERE id = ?').get(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  if (doc.status !== 'error') return res.status(409).json({ error: 'Der Befund ist schon eingelesen.' });
+  let buffer;
+  try {
+    buffer = readScan(doc);
+  } catch {
+    return res.status(500).json({ error: 'Der Scan ist nicht lesbar. Bitte die Datei nochmal hochladen.' });
+  }
+  db.prepare("UPDATE documents SET status = 'pending' WHERE id = ?").run(doc.id);
+  await readDocument(doc.id, buffer, doc.mime, res);
+});
+
+// Original anzeigen
+app.get('/api/documents/:id/file', (req, res) => {
+  const doc = db.prepare('SELECT id, mime, stored_path FROM documents WHERE id = ?').get(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  try {
+    const file = readScan(doc);
+    res.set({ 'content-type': doc.mime, 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+    res.send(file);
+  } catch {
+    res.status(500).json({ error: 'Der Scan ist nicht lesbar.' });
+  }
+});
+
+// ---- Prüfansicht: Entwurf laden, zwischenspeichern, übernehmen ----
+function reviewDoc(req, res) {
+  const doc = db.prepare('SELECT id, filename, mime, status, extraction, draft FROM documents WHERE id = ?').get(req.params.id);
+  if (!doc) res.status(404).json({ error: 'Befund nicht gefunden' });
+  else if (doc.status !== 'review') res.status(409).json({ error: 'Dieser Befund wartet nicht auf eine Prüfung.' });
+  else return doc;
+  return null;
+}
+
+app.get('/api/documents/:id/review', (req, res) => {
+  const doc = reviewDoc(req, res);
+  if (!doc) return;
+  const draft = JSON.parse(doc.draft);
+  // Derselbe Befund als anderes Foto hat einen anderen Fingerabdruck, aber dieselben Werte am selben Tag
+  const known = db.prepare("SELECT parameter, value, value_text FROM measurements WHERE measured_on = ? AND source != 'apple'");
+  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
+  for (const v of draft.values) {
+    const row = toMeasurements({ values: [{ ...v, removed: false }] }, { values: [] }).rows[0];
+    v.known = known.all(v.measured_on).some((k) => norm(k.parameter) === norm(row.parameter)
+      && (row.value == null ? k.value == null && norm(k.value_text) === norm(row.value_text) : k.value === row.value));
+  }
+  res.json({ id: doc.id, filename: doc.filename, mime: doc.mime, draft });
+});
+
+app.put('/api/documents/:id/review', express.json({ limit: '1mb' }), (req, res) => {
+  const doc = reviewDoc(req, res);
+  if (!doc) return;
+  db.prepare('UPDATE documents SET draft = ? WHERE id = ?').run(JSON.stringify(cleanDraft(req.body)), doc.id);
+  res.json({ ok: true });
+});
+
+const REVIEW_LABEL = { parameter: 'Name', value: 'Wert', unit: 'Einheit', ref_low: 'Referenz von', ref_high: 'Referenz bis', measured_on: 'Datum' };
+
+app.post('/api/documents/:id/confirm', express.json({ limit: '1mb' }), (req, res) => {
+  const doc = reviewDoc(req, res);
+  if (!doc) return;
+  const draft = cleanDraft(req.body);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+  const problems = findProblems(draft, today);
+  if (problems.length) {
+    return res.status(400).json({ error: problems.length === 1 ? 'Eine Angabe fehlt noch oder stimmt nicht.' : `${problems.length} Angaben fehlen noch oder stimmen nicht.`, problems });
+  }
+
+  const { rows, removed } = toMeasurements(draft, JSON.parse(doc.extraction));
+  const insert = db.prepare(`
+    INSERT INTO measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'prüfung')");
+  db.transaction(() => {
+    for (const r of rows) {
+      const id = insert.run(doc.id, r.measured_on, r.parameter, r.value, r.value_text, r.unit, r.ref_low, r.ref_high, draft.lab || null).lastInsertRowid;
+      if (r.added) log.run('measurement', id, r.parameter, 'neu', null, r.value == null ? r.value_text : String(r.value));
+      for (const c of r.changes) log.run('measurement', id, r.parameter, REVIEW_LABEL[c.field], c.from, c.to);
+    }
+    for (const r of removed) log.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
+    const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
+    db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
+      .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.notes, JSON.stringify(findings), doc.id);
+    log.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null, rows.length === 1 ? '1 Wert' : `${rows.length} Werte`);
+  })();
+
+  // Auffällige Werte: Benachrichtigung ohne Details. Scheitert sie, bleibt der Befund trotzdem übernommen.
+  const alerts = rows.filter(outOfRange).length;
+  if (alerts) {
+    notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.')
+      .catch((err) => console.error('Benachrichtigung fehlgeschlagen:', err.message));
+  }
+  res.json({ id: doc.id, values: rows.length, alerts });
 });
 
 app.get('/api/documents', (req, res) => {
   res.json(
     db.prepare(`
       SELECT id, filename, doc_date, provider, doc_type, status,
-             (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) AS value_count
+             CASE WHEN status = 'review' THEN json_array_length(draft, '$.values')
+                  ELSE (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) END AS value_count
       FROM documents ORDER BY doc_date DESC, id DESC
     `).all(),
   );

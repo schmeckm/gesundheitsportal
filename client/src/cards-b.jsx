@@ -250,7 +250,7 @@ export function Erinnerungen() {
 }
 
 // ---- Nachfrage vor dem Löschen, zeigt was gelöscht wird ----
-function LoeschDialog({ title, items, note, onConfirm, onClose }) {
+export function LoeschDialog({ title, items, note, onConfirm, onClose }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -282,8 +282,9 @@ function LoeschDialog({ title, items, note, onConfirm, onClose }) {
   );
 }
 
-const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
-const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
+export const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
+export const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
+const STATUS = { pending: 'wird gelesen', review: 'noch zu prüfen', done: 'übernommen', error: 'nicht gelesen' };
 const toggled = (set, id) => {
   const next = new Set(set);
   next.has(id) ? next.delete(id) : next.add(id);
@@ -291,7 +292,7 @@ const toggled = (set, id) => {
 };
 
 // ---- Dokumente mit Bearbeitung, Löschen und Audit Trail ----
-export function Dokumente({ refreshKey, onChange }) {
+export function Dokumente({ refreshKey, onChange, onReview }) {
   const [docs, setDocs] = useState([]);
   const [openId, setOpenId] = useState(null);
   const [vals, setVals] = useState([]);
@@ -301,6 +302,7 @@ export function Dokumente({ refreshKey, onChange }) {
   const [selDocs, setSelDocs] = useState(new Set());
   const [selVals, setSelVals] = useState(new Set());
   const [docStatus, setDocStatus] = useState('');
+  const [reading, setReading] = useState(null);
   const [ask, setAsk] = useState(null); // { kind: 'docs' | 'vals', rows }
 
   const loadDocs = () => api('/api/documents').then(setDocs).catch(() => {});
@@ -337,6 +339,20 @@ export function Dokumente({ refreshKey, onChange }) {
     } catch (e) {
       setStatus('Fehler: ' + e.message);
     }
+  }
+
+  // Kostet einen neuen Aufruf der Erkennung, deshalb nur auf Klick
+  async function readAgain(d) {
+    setReading(d.id);
+    setDocStatus('Lese Befund … das kann etwas dauern.');
+    try {
+      const r = await post(`/api/documents/${d.id}/read`, {});
+      setDocStatus(`${werte(r.values)} erkannt, bitte prüfen.`);
+    } catch (e) {
+      setDocStatus('Fehler: ' + e.message);
+    }
+    setReading(null);
+    onChange?.();
   }
 
   async function deleteDocs(rows) {
@@ -402,15 +418,17 @@ export function Dokumente({ refreshKey, onChange }) {
           <div key={d.id} className="doc-line">
             <input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selDocs.has(d.id)} onChange={() => setSelDocs(toggled(selDocs, d.id))} />
             <span className="doc-name">
-              <button className="link-btn" onClick={() => open(d.id)}>{docName(d)}</button>
-              <span className="muted small"> [{d.status}] {werte(d.value_count)}</span>
+              <button className="link-btn" onClick={() => (d.status === 'review' ? onReview(d.id) : open(d.id))}>{docName(d)}</button>
+              <span className="muted small"> [{STATUS[d.status] || d.status}] {werte(d.value_count)}</span>
             </span>
+            {d.status === 'error' && <button className="btn" onClick={() => readAgain(d)} disabled={reading != null}>Nochmal einlesen</button>}
             <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => setAsk({ kind: 'docs', rows: [d] })}><Trash2 size={16} /></button>
           </div>
         )) : <p className="muted">Noch keine Dokumente</p>}
 
         <div className="status" role="status">{docStatus}</div>
 
+        {openId && <a className="link small" href={`/api/documents/${openId}/file`} target="_blank" rel="noreferrer">Original ansehen</a>}
         {openId && (vals.length ? (
           <>
             <div className="table-wrap"><table>
