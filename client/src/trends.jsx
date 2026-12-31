@@ -11,6 +11,10 @@ const msToDate = (ms) => fmtDate(new Date(ms).toISOString().slice(0, 10));
 const C = { line: '#0f766e', band: '#14b8a62e', bandEdge: '#14b8a680', out: '#b45309', event: '#8b5cf6', text: '#6b7490', grid: '#eef0f6' };
 
 function refText(p) {
+  return bounds(p) + (p.ref_source ? ` (${p.ref_source})` : '');
+}
+
+function bounds(p) {
   if (p.ref_low != null && p.ref_high != null) return `${num(p.ref_low)} bis ${num(p.ref_high)}`;
   if (p.ref_low != null) return `ab ${num(p.ref_low)}`;
   if (p.ref_high != null) return `bis ${num(p.ref_high)}`;
@@ -157,7 +161,7 @@ function TrendChart({ s, events, min, max }) {
               title: (items) => msToDate(items[0].parsed.x),
               label: (i) => {
                 const p = s.points[i.dataIndex];
-                return [`${num(p.value)} ${s.unit}${p.out ? ' (ausserhalb)' : ''}`, `Referenz: ${refText(p)}`, ...(p.lab ? [p.lab] : [])];
+                return [`${num(p.value)} ${s.unit}${p.out ? ' (ausserhalb)' : ''}`, `Referenz: ${refText(p)}`, ...(p.original ? [`Im Befund: ${p.original}`] : []), ...(p.lab ? [p.lab] : [])];
               },
             },
           },
@@ -181,7 +185,7 @@ function TrendChart({ s, events, min, max }) {
         <div className="table-wrap"><table>
           <thead><tr><th>Datum</th><th>Wert</th><th>Referenz</th><th>Labor</th></tr></thead>
           <tbody>{[...s.points].reverse().map((p, i) => (
-            <tr key={i}><td>{fmtDate(p.day)}</td><td>{num(p.value)}{p.out ? ' ◆' : ''}</td><td>{refText(p)}</td><td>{p.lab || '–'}</td></tr>
+            <tr key={i}><td>{fmtDate(p.day)}</td><td>{num(p.value)}{p.out ? ' ◆' : ''}{p.original && <span className="muted"> (Befund: {p.original})</span>}</td><td>{refText(p)}</td><td>{p.lab || '–'}</td></tr>
           ))}</tbody>
         </table></div>
       </details>

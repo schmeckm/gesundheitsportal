@@ -9,7 +9,7 @@ const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
 const MAX_BYTES = 25 * 1024 * 1024;
 
 // ---- Befunde hochladen und Liste der noch nicht geprüften ----
-export function Befund({ refreshKey, onDone, onReview }) {
+export function Befund({ refreshKey, onDone, onReview, onOrnament }) {
   const [files, setFiles] = useState([]);
   const [items, setItems] = useState([]); // { name, state, text }
   const [busy, setBusy] = useState(false);
@@ -32,6 +32,7 @@ export function Befund({ refreshKey, onDone, onReview }) {
     setBusy(true);
     const set = (i, state, text) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, state, text } : x)));
     setItems(files.map((f) => ({ name: f.name, state: 'wait', text: 'wartet' })));
+    let fromOrnament = false;
     // Nacheinander, damit ein Fehler nur diese eine Datei trifft
     for (const [i, file] of files.entries()) {
       if (file.size > MAX_BYTES) { set(i, 'error', 'Die Datei ist grösser als 25 MB.'); continue; }
@@ -40,7 +41,12 @@ export function Befund({ refreshKey, onDone, onReview }) {
       fd.append('file', file);
       try {
         const r = await api('/api/documents', { method: 'POST', body: fd });
-        set(i, 'done', `${werte(r.values)} erkannt, bitte prüfen`);
+        if (!r.ornament) set(i, 'done', `${werte(r.values)} erkannt, bitte prüfen`);
+        else if (!r.documents) set(i, 'dup', 'Alle Befunde aus diesem Ornament-Export sind schon vorhanden');
+        else {
+          set(i, 'done', `Ornament-Export: ${befunde(r.documents)}, ${werte(r.values)}${r.skipped ? `, ${befunde(r.skipped)} schon vorhanden` : ''}`);
+          fromOrnament = true;
+        }
       } catch (e) {
         const d = e.data?.duplicate;
         if (d) set(i, 'dup', `Schon vorhanden (${d.doc_date ? `Befund vom ${fmtDate(d.doc_date)}` : d.filename}), nicht nochmal gelesen`);
@@ -52,11 +58,15 @@ export function Befund({ refreshKey, onDone, onReview }) {
     setFiles([]);
     if (input.current) input.current.value = '';
     setBusy(false);
+    if (fromOrnament) onOrnament();
   }
+
+  const exported = open.filter((d) => d.origin === 'ornament');
+  const single = open.filter((d) => d.origin !== 'ornament');
 
   return (
     <Card title="Befunde hochladen" icon={<Upload size={16} />}>
-      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
+      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Den PDF-Export aus Ornament liest das Portal ohne KI ein. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
       <div className="row">
         <input ref={input} type="file" multiple aria-label="Befunde auswählen" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => { setFiles([...e.target.files]); setItems([]); }} />
         <button className="btn primary" onClick={upload} disabled={!files.length || busy}>{files.length > 1 ? `${files.length} Befunde einlesen` : 'Einlesen'}</button>
@@ -72,13 +82,19 @@ export function Befund({ refreshKey, onDone, onReview }) {
       {open.length > 0 && (
         <div className="review-open">
           <h3>Noch zu prüfen</h3>
-          {open.map((d) => (
+          {exported.length > 0 && (
+            <div className="doc-line">
+              <span className="doc-name">Aus Ornament <span className="muted small">{befunde(exported.length)}</span></span>
+              <button className="btn" onClick={onOrnament}>Vorschau öffnen</button>
+            </div>
+          )}
+          {single.map((d) => (
             <div key={d.id} className="doc-line">
               <span className="doc-name">{docName(d)} <span className="muted small">{d.filename}, {werte(d.value_count)}</span></span>
               <button className="btn" onClick={() => onReview(d.id)} aria-label={`${docName(d)} prüfen`}>Prüfen</button>
             </div>
           ))}
-          {open.length > 1 && <button className="btn primary" onClick={() => onReview(open[0].id)}><ClipboardCheck size={15} /> Alle {open.length} nacheinander prüfen</button>}
+          {single.length > 1 && <button className="btn primary" onClick={() => onReview(single[0].id)}><ClipboardCheck size={15} /> Alle {single.length} nacheinander prüfen</button>}
         </div>
       )}
     </Card>
@@ -93,14 +109,15 @@ function outside(v) {
 }
 
 // ---- Prüfansicht über alle offenen Befunde, beginnend mit startId ----
-export function Pruefen({ startId, onChange, onClose }) {
+// single: nur diesen einen, danach zurück zur Ornament-Vorschau
+export function Pruefen({ startId, single, onChange, onClose }) {
   const [queue, setQueue] = useState(null);
   const [pos, setPos] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api('/api/documents').then((ds) => {
-      const ids = ds.filter((d) => d.status === 'review' && d.id !== startId).map((d) => d.id);
+      const ids = ds.filter((d) => !single && d.status === 'review' && d.origin !== 'ornament' && d.id !== startId).map((d) => d.id);
       setQueue([startId, ...ids]);
     }).catch((e) => setError(e.message));
   }, []);
@@ -153,7 +170,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
   // Werte mit dem bisherigen Befunddatum oder ohne Datum ziehen mit
   const setDocDate = (e) => {
     const day = e.target.value;
-    change({ ...draft, doc_date: day, values: draft.values.map((v) => (!v.measured_on || v.measured_on === draft.doc_date ? { ...v, measured_on: day, known: false } : v)) });
+    change({ ...draft, doc_date: day, values: draft.values.map((v) => (!v.measured_on || v.measured_on === draft.doc_date ? { ...v, measured_on: day, known: false, others: [], removed: v.removed && !v.known } : v)) });
     setProblems([]);
   };
   const setFinding = (i, patch) => change({ ...draft, findings: draft.findings.map((f, n) => (n === i ? { ...f, ...patch } : f)) });
@@ -188,8 +205,9 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
 
   const problemOf = (row, field) => problems.find((p) => p.row === row && p.field === field);
   const kept = draft ? draft.values.filter((v) => !v.removed).length : 0;
-  const known = draft ? draft.values.filter((v) => v.known && !v.removed).length : 0;
-  const src = `/api/documents/${id}/file`;
+  const known = draft ? draft.values.filter((v) => v.known && v.removed).length : 0;
+  const differing = draft ? draft.values.filter((v) => v.others?.length && !v.removed).length : 0;
+  const src = `/api/documents/${id}/file${doc?.page ? `#page=${doc.page}` : ''}`;
 
   return (
     <dialog ref={ref} className="dialog review" aria-labelledby="pruef-titel" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); later(); } }}>
@@ -240,10 +258,16 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
 
               {known > 0 && (
                 <div className="review-note">
-                  <span>{known === 1 ? '1 Wert steht' : `${known} Werte stehen`} mit gleichem Datum schon im Verlauf. Vielleicht ist das derselbe Befund.</span>
-                  <button className="btn" onClick={() => change({ ...draft, values: draft.values.map((v) => (v.known ? { ...v, removed: true } : v)) })}>Doppelte streichen</button>
+                  <span>{known === 1 ? '1 Wert steht' : `${known} Werte stehen`} mit gleichem Datum schon im Verlauf und {known === 1 ? 'zählt' : 'zählen'} nur einmal.</span>
                 </div>
               )}
+
+              {differing > 0 && (
+                <div className="review-note">
+                  <span>{differing === 1 ? 'Bei 1 Wert steht' : `Bei ${differing} Werten steht`} am selben Tag schon ein anderes Ergebnis. War es eine zweite Messung, lass beide stehen. Sonst streiche den falschen Wert hier oder unter «Dokumente».</span>
+                </div>
+              )}
+              {draft.warning && <div className="review-note"><span>{draft.warning}</span></div>}
 
               {draft.values.length > 0 ? (
                 <div className="review-rows">
@@ -255,7 +279,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
                       <input
                         className={`input f-${field}`} aria-label={`${name}, ${label}`} placeholder={name} value={v[field]} disabled={v.removed}
                         aria-invalid={!!problemOf(i, field)}
-                        onChange={(e) => setValue(i, { [field]: e.target.value, ...(['parameter', 'value', 'measured_on'].includes(field) && { known: false }) })} {...extra}
+                        onChange={(e) => setValue(i, { [field]: e.target.value, ...(['parameter', 'value', 'measured_on'].includes(field) && { known: false, others: [] }) })} {...extra}
                       />
                     );
                     return (
@@ -266,15 +290,17 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
                         {cell('ref_low', 'Ref. von', { inputMode: 'decimal' })}
                         {cell('ref_high', 'Ref. bis', { inputMode: 'decimal' })}
                         {cell('measured_on', 'Datum', { type: 'date' })}
-                        <button className={`icon-btn${v.removed ? ' plain' : ''}`} onClick={() => setValue(i, { removed: !v.removed })} aria-label={`${label} ${v.removed ? 'wieder aufnehmen' : 'streichen'}`} title={v.removed ? 'Wieder aufnehmen' : 'Streichen'}>
+                        <button className={`icon-btn${v.removed ? ' plain' : ''}`} onClick={() => setValue(i, { removed: !v.removed, keep: v.removed })} aria-label={`${label} ${v.removed ? 'wieder aufnehmen' : 'streichen'}`} title={v.removed ? 'Wieder aufnehmen' : 'Streichen'}>
                           {v.removed ? <Undo2 size={16} /> : <Trash2 size={16} />}
                         </button>
                         <div className="review-hints small">
-                          {v.removed ? <span className="muted">Gestrichen, wird nicht übernommen</span> : (
+                          {v.removed ? <span className="muted">{v.known ? 'Doppelt, steht schon im Verlauf' : 'Gestrichen, wird nicht übernommen'}</span> : (
                             <>
                               {mine.map((p, n) => <span key={n} className="bad">{p.text}</span>)}
                               {outside(v) && <span className="out">Ausserhalb der Referenz</span>}
                               {v.known && <span className="dup">Schon im Verlauf</span>}
+                              {v.others?.length > 0 && <span className="dup">Am selben Tag schon: {v.others.join(', ')}</span>}
+                              {v.hint && <span className="muted">{v.hint}</span>}
                               {v.value.trim() && !isNumber(v.value) && <span className="muted">Keine reine Zahl, erscheint nicht in der Grafik</span>}
                               {v.value_text && v.value_text !== v.value && <span className="muted">Im Original: {v.value_text}</span>}
                             </>

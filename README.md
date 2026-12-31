@@ -33,7 +33,10 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 
 - Einen oder mehrere Befunde (PDF, JPG, PNG) auf einmal hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt.
 - Erkannte Werte neben dem Original prüfen, korrigieren, streichen oder ergänzen. Erst nach der Bestätigung zählen sie im Verlauf, in Auswertungen und beim Dr. Assistant.
-- Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, markiert die Prüfansicht die schon vorhandenen Werte.
+- Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, streicht die Prüfansicht die schon vorhandenen Werte.
+- PDF-Export «Übersicht der Biomarker» aus der App Ornament hochladen: Das Portal liest alle Befunde darin ohne KI ein und zeigt eine Vorschau. Die Referenzbereiche sind als «Ornament» gekennzeichnet, weil sie nicht vom Labor stammen.
+- Mehrere Befunde vom selben Tag: Gleiche Werte zählen nur einmal, auch bei anderer Einheit. Neue kommen dazu, abweichende Ergebnisse zeigt die Prüfansicht zur Entscheidung.
+- Wechselt ein Labor die Einheit (etwa mg/dl und mmol/l), rechnet der Verlauf auf die Einheit der neuesten Messung um. Gespeichert bleibt der Originalwert.
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.

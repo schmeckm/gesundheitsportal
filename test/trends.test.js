@@ -15,8 +15,8 @@ test('Referenzbereich bleibt pro Befund erhalten und Punkte sind nach Datum sort
 });
 
 test('Einheiten werden nicht gemischt', () => {
-  const { series } = buildSeries([row({ parameter: 'fT4', unit: 'pmol/l' }), row({ parameter: 'fT4', unit: 'ng/dl' })]);
-  assert.deepEqual(series.map((s) => s.unit), ['ng/dl', 'pmol/l']);
+  const { series } = buildSeries([row({ parameter: 'fT4', unit: 'pmol/l' }), row({ parameter: 'fT4', unit: 'ng/ml' }), row({ parameter: 'Lymphozyten', unit: '%' }), row({ parameter: 'Lymphozyten', unit: 'G/l' })]);
+  assert.deepEqual(series.map((s) => [s.parameter, s.unit]), [['fT4', 'ng/ml'], ['Lymphozyten', '%'], ['Lymphozyten', 'G/l']]);
 });
 
 test('Werte ohne gültiges Datum und ohne Zahl werden getrennt gemeldet', () => {

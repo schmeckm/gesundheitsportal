@@ -100,3 +100,11 @@ if (!docCols.includes('findings')) db.exec('ALTER TABLE documents ADD COLUMN fin
 for (const col of ['extraction', 'draft', 'fingerprint']) {
   if (!docCols.includes(col)) db.exec(`ALTER TABLE documents ADD COLUMN ${col} TEXT`);
 }
+
+// Nachrüsten: Sammel-Export. origin = 'ornament', page = Seite des Befunds in der gemeinsamen Datei.
+if (!docCols.includes('origin')) db.exec('ALTER TABLE documents ADD COLUMN origin TEXT');
+if (!docCols.includes('page')) db.exec('ALTER TABLE documents ADD COLUMN page INTEGER');
+// Woher der Referenzbereich stammt, wenn er nicht vom Labor kommt
+if (!db.prepare('PRAGMA table_info(measurements)').all().some((c) => c.name === 'ref_source')) {
+  db.exec('ALTER TABLE measurements ADD COLUMN ref_source TEXT');
+}

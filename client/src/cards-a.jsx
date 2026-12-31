@@ -41,7 +41,11 @@ export function Verlauf() {
   const [params, setParams] = useState([]);
   const [param, setParam] = useState('');
   const [raw, setRaw] = useState([]);
-  const { rows, note } = condense(raw);
+  // Werte in einer nicht umrechenbaren Einheit gehören nicht auf dieselbe Achse
+  const unit = raw.at(-1)?.unit || '';
+  const fits = raw.filter((r) => (r.unit || '') === unit);
+  const { rows, note } = condense(fits);
+  const other = raw.length - fits.length;
 
   useEffect(() => {
     api('/api/parameters').then((ps) => {
@@ -60,7 +64,7 @@ export function Verlauf() {
   const hasLo = rows.some((r) => r.ref_low != null);
   const hasHi = rows.some((r) => r.ref_high != null);
   const datasets = [{
-    label: param,
+    label: unit ? `${param} (${unit})` : param,
     data: rows.map((r) => r.value),
     borderColor: '#14b8a6',
     backgroundColor: '#14b8a622',
@@ -81,6 +85,7 @@ export function Verlauf() {
         {rows.length ? <Line data={{ labels, datasets }} options={chartOpts} /> : <p className="muted">Noch keine Werte</p>}
       </div>
       {note && <p className="muted small">{note}</p>}
+      {other > 0 && <p className="muted small">{other === 1 ? '1 Messung' : `${other} Messungen`} in anderer Einheit {other === 1 ? 'steht' : 'stehen'} nur unter «Verläufe aller Werte».</p>}
     </Card>
   );
 }

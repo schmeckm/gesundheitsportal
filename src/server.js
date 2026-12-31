@@ -11,6 +11,9 @@ import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
 import { buildSeries, buildEvents } from './trends.js';
+import { readOrnament, OrnamentError } from './ornament.js';
+import { markDuplicates, adoptNames } from './duplicates.js';
+import { unify } from './units.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
 import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -182,7 +185,7 @@ function receiveFile(req, res, next) {
 // Kostet Guthaben: genau ein Aufruf der Anthropic-API. Das Ergebnis wartet danach auf die Prüfung.
 async function readDocument(docId, buffer, mime, res) {
   try {
-    const draft = draftFromExtraction(await extractDocument(buffer, mime));
+    const draft = adoptNames(draftFromExtraction(await extractDocument(buffer, mime)), labRows());
     const json = JSON.stringify(draft);
     const saved = db
       .prepare("UPDATE documents SET status = 'review', doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE id = ?")
@@ -195,8 +198,52 @@ async function readDocument(docId, buffer, mime, res) {
   }
 }
 
+const labRows = () => db.prepare("SELECT measured_on, parameter, value, value_text, unit FROM measurements WHERE source != 'apple' ORDER BY measured_on DESC, id DESC").all();
+
+// Export aus Ornament: ein Eintrag je Befund, alle ohne API-Aufruf. Schon vorhandene Befunde werden übersprungen.
+function storeOrnament(reports, { buffer, mimetype, originalname }) {
+  const existing = labRows();
+  const files = [];
+  const out = { ornament: true, status: 'review', documents: 0, values: 0, skipped: 0 };
+  try {
+    db.transaction(() => {
+      for (const r of reports) {
+        const print = fingerprint(Buffer.from(r.content));
+        if (db.prepare('SELECT 1 FROM documents WHERE fingerprint = ?').get(print)) { out.skipped++; continue; }
+        const draft = adoptNames(r.draft, existing);
+        const json = JSON.stringify(draft);
+        const id = db.prepare(`
+          INSERT INTO documents (filename, mime, fingerprint, origin, page, status, doc_date, provider, doc_type, extraction, draft)
+          VALUES (?, ?, ?, 'ornament', ?, 'review', ?, ?, ?, ?, ?)
+        `).run(originalname, mimetype, print, r.page, draft.doc_date, draft.provider || null, draft.doc_type, json, json).lastInsertRowid;
+        // Eigene Kopie je Befund, damit jeder für sich gelöscht werden kann
+        const file = path.join(SCAN_DIR, `${id}.enc`);
+        files.push(file);
+        fs.writeFileSync(file, encrypt(buffer));
+        db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(file, id);
+        out.documents++;
+        out.values += draft.values.length;
+      }
+    })();
+  } catch (err) {
+    for (const f of files) fs.rmSync(f, { force: true });
+    throw err;
+  }
+  return out;
+}
+
 app.post('/api/documents', receiveFile, async (req, res) => {
   const { buffer, mimetype, originalname } = req.file;
+  if (mimetype === 'application/pdf') {
+    try {
+      const reports = await readOrnament(buffer);
+      if (reports) return res.json(storeOrnament(reports, req.file));
+    } catch (err) {
+      if (err instanceof OrnamentError) return res.status(422).json({ error: err.message });
+      console.error('Ornament-Export nicht gespeichert:', err.code || err.message);
+      return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
+    }
+  }
   let docId;
   try {
     const print = fingerprint(buffer);
@@ -255,7 +302,7 @@ app.get('/api/documents/:id/file', (req, res) => {
 
 // ---- Prüfansicht: Entwurf laden, zwischenspeichern, übernehmen ----
 function reviewDoc(req, res) {
-  const doc = db.prepare('SELECT id, filename, mime, status, extraction, draft FROM documents WHERE id = ?').get(req.params.id);
+  const doc = db.prepare('SELECT id, filename, mime, status, origin, page, extraction, draft FROM documents WHERE id = ?').get(req.params.id);
   if (!doc) res.status(404).json({ error: 'Befund nicht gefunden' });
   else if (doc.status !== 'review') res.status(409).json({ error: 'Dieser Befund wartet nicht auf eine Prüfung.' });
   else return doc;
@@ -265,16 +312,9 @@ function reviewDoc(req, res) {
 app.get('/api/documents/:id/review', (req, res) => {
   const doc = reviewDoc(req, res);
   if (!doc) return;
-  const draft = JSON.parse(doc.draft);
   // Derselbe Befund als anderes Foto hat einen anderen Fingerabdruck, aber dieselben Werte am selben Tag
-  const known = db.prepare("SELECT parameter, value, value_text FROM measurements WHERE measured_on = ? AND source != 'apple'");
-  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
-  for (const v of draft.values) {
-    const row = toMeasurements({ values: [{ ...v, removed: false }] }, { values: [] }).rows[0];
-    v.known = known.all(v.measured_on).some((k) => norm(k.parameter) === norm(row.parameter)
-      && (row.value == null ? k.value == null && norm(k.value_text) === norm(row.value_text) : k.value === row.value));
-  }
-  res.json({ id: doc.id, filename: doc.filename, mime: doc.mime, draft });
+  const draft = markDuplicates(JSON.parse(doc.draft), labRows());
+  res.json({ id: doc.id, filename: doc.filename, mime: doc.mime, page: doc.page, draft });
 });
 
 app.put('/api/documents/:id/review', express.json({ limit: '1mb' }), (req, res) => {
@@ -286,48 +326,100 @@ app.put('/api/documents/:id/review', express.json({ limit: '1mb' }), (req, res) 
 
 const REVIEW_LABEL = { parameter: 'Name', value: 'Wert', unit: 'Einheit', ref_low: 'Referenz von', ref_high: 'Referenz bis', measured_on: 'Datum' };
 
+const todayHere = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+const insertValue = db.prepare(`
+  INSERT INTO measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+const logReview = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'prüfung')");
+
+// Schreibt einen geprüften Entwurf in die Messwerte. Muss in einer Transaktion laufen.
+function saveReview(doc, checked) {
+  const draft = markDuplicates(checked, labRows());
+  const { rows, removed } = toMeasurements(draft, JSON.parse(doc.extraction));
+  for (const r of rows) {
+    const refSource = doc.origin === 'ornament' && r.refUnchanged && (r.ref_low != null || r.ref_high != null) ? 'Ornament' : null;
+    const id = insertValue.run(doc.id, r.measured_on, r.parameter, r.value, r.value_text, r.unit, r.ref_low, r.ref_high, draft.lab || null, refSource).lastInsertRowid;
+    if (r.added) logReview.run('measurement', id, r.parameter, 'neu', null, r.value == null ? r.value_text : String(r.value));
+    for (const c of r.changes) logReview.run('measurement', id, r.parameter, REVIEW_LABEL[c.field], c.from, c.to);
+  }
+  // Doppelte stehen gesammelt im Protokoll, einzeln wären es bei Sammel-Exporten hunderte Zeilen
+  const doubles = draft.values.filter((v) => v.removed && v.known).length;
+  const known = new Set(draft.values.filter((v) => v.known).map((v) => v.orig));
+  for (const r of removed) if (!known.has(r.orig)) logReview.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
+  const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
+  db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
+    .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.notes, JSON.stringify(findings), doc.id);
+  logReview.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null,
+    `${rows.length === 1 ? '1 Wert' : `${rows.length} Werte`}${doubles ? `, ${doubles} doppelt` : ''}`);
+  return { values: rows.length, duplicates: doubles, alerts: rows.filter(outOfRange).length };
+}
+
+// Auffällige Werte: Benachrichtigung ohne Details. Scheitert sie, bleibt der Befund trotzdem übernommen.
+function notifyAlerts(alerts) {
+  if (!alerts) return;
+  notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.')
+    .catch((err) => console.error('Benachrichtigung fehlgeschlagen:', err.message));
+}
+
 app.post('/api/documents/:id/confirm', express.json({ limit: '1mb' }), (req, res) => {
   const doc = reviewDoc(req, res);
   if (!doc) return;
   const draft = cleanDraft(req.body);
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
-  const problems = findProblems(draft, today);
+  const problems = findProblems(draft, todayHere());
   if (problems.length) {
     return res.status(400).json({ error: problems.length === 1 ? 'Eine Angabe fehlt noch oder stimmt nicht.' : `${problems.length} Angaben fehlen noch oder stimmen nicht.`, problems });
   }
+  const saved = db.transaction(() => saveReview(doc, draft))();
+  notifyAlerts(saved.alerts);
+  res.json({ id: doc.id, ...saved });
+});
 
-  const { rows, removed } = toMeasurements(draft, JSON.parse(doc.extraction));
-  const insert = db.prepare(`
-    INSERT INTO measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'prüfung')");
-  db.transaction(() => {
-    for (const r of rows) {
-      const id = insert.run(doc.id, r.measured_on, r.parameter, r.value, r.value_text, r.unit, r.ref_low, r.ref_high, draft.lab || null).lastInsertRowid;
-      if (r.added) log.run('measurement', id, r.parameter, 'neu', null, r.value == null ? r.value_text : String(r.value));
-      for (const c of r.changes) log.run('measurement', id, r.parameter, REVIEW_LABEL[c.field], c.from, c.to);
-    }
-    for (const r of removed) log.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
-    const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
-    db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
-      .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.notes, JSON.stringify(findings), doc.id);
-    log.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null, rows.length === 1 ? '1 Wert' : `${rows.length} Werte`);
-  })();
+// ---- Ornament-Befunde gesammelt übernehmen ----
+// Älteste zuerst. Was Doppelte sind, hängt von den Befunden davor ab, deshalb nutzen Vorschau und Übernahme denselben Durchlauf.
+function runOrnament(ids) {
+  const docs = db.prepare("SELECT id, origin, page, extraction, draft FROM documents WHERE status = 'review' AND origin = 'ornament' ORDER BY doc_date, id")
+    .all().filter((d) => !ids || ids.includes(d.id));
+  return docs.map((doc) => {
+    const draft = markDuplicates(cleanDraft(JSON.parse(doc.draft)), labRows());
+    const kept = draft.values.filter((v) => !v.removed);
+    const open = kept.filter((v) => v.others.length).length;
+    const incomplete = !!draft.warning || findProblems(draft, todayHere()).length > 0;
+    const item = {
+      id: doc.id, doc_date: draft.doc_date, lab: draft.lab, values: kept.length, duplicates: draft.values.filter((v) => v.removed && v.known).length,
+      differing: open, warning: draft.warning, ready: !open && !incomplete,
+      rows: draft.values.map(({ parameter, value, unit, ref_low, ref_high, known, others, removed }) => ({ parameter, value, unit, ref_low, ref_high, known, others, removed })),
+    };
+    return item.ready ? { ...item, alerts: saveReview(doc, draft).alerts } : item;
+  });
+}
 
-  // Auffällige Werte: Benachrichtigung ohne Details. Scheitert sie, bleibt der Befund trotzdem übernommen.
-  const alerts = rows.filter(outOfRange).length;
-  if (alerts) {
-    notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.')
-      .catch((err) => console.error('Benachrichtigung fehlgeschlagen:', err.message));
+const ROLLBACK = new Error('nur Vorschau');
+app.get('/api/ornament', (req, res) => {
+  let items;
+  try {
+    db.transaction(() => { items = runOrnament(); throw ROLLBACK; })();
+  } catch (err) {
+    if (err !== ROLLBACK) throw err;
   }
-  res.json({ id: doc.id, values: rows.length, alerts });
+  res.json(items.map(({ alerts, ...i }) => i));
+});
+
+// Befunde mit abweichenden Ergebnissen oder offenen Angaben bleiben zur Einzelprüfung liegen
+app.post('/api/ornament/confirm', express.json({ limit: '20kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  const items = db.transaction(() => runOrnament(ids))();
+  const done = items.filter((i) => i.ready);
+  const sum = (k) => done.reduce((a, i) => a + i[k], 0);
+  notifyAlerts(sum('alerts'));
+  res.json({ confirmed: done.length, values: sum('values'), duplicates: sum('duplicates'), left: items.length - done.length });
 });
 
 app.get('/api/documents', (req, res) => {
   res.json(
     db.prepare(`
-      SELECT id, filename, doc_date, provider, doc_type, status,
+      SELECT id, filename, doc_date, provider, doc_type, status, origin, page,
              CASE WHEN status = 'review' THEN json_array_length(draft, '$.values')
                   ELSE (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) END AS value_count
       FROM documents ORDER BY doc_date DESC, id DESC
@@ -397,22 +489,23 @@ app.get('/api/parameters', (req, res) => {
 });
 
 app.get('/api/values', (req, res) => {
+  // Auf eine Einheit gebracht. Nicht umrechenbare Zeilen behalten ihre eigene, die Oberfläche blendet sie aus.
   res.json(
-    db
+    unify(db
       .prepare(`
         SELECT measured_on, value, value_text, unit, ref_low, ref_high
         FROM measurements
         WHERE parameter = ? AND value IS NOT NULL
         ORDER BY measured_on
       `)
-      .all(req.query.parameter || ''),
+      .all(req.query.parameter || ''), req.query.parameter),
   );
 });
 
 // Alle Laborwerte auf einmal, dazu Dosisänderungen und neue Präparate
 app.get('/api/trends', (req, res) => {
   const rows = db
-    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab FROM measurements WHERE source != 'apple'")
+    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source FROM measurements WHERE source != 'apple'")
     .all();
   const intakes = db.prepare('SELECT medication, dose, taken_at, slot FROM intakes').all();
   res.json({ ...buildSeries(rows), events: buildEvents(intakes) });
@@ -671,6 +764,8 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
     for (const [field, v] of Object.entries(changes)) {
       // field stammt aus der festen Liste EDITABLE, daher sicher interpoliert
       db.prepare(`UPDATE measurements SET ${field} = ? WHERE id = ?`).run(v, current.id);
+      // Von Hand korrigierter Bereich stammt nicht mehr von Ornament
+      if (field.startsWith('ref_')) db.prepare('UPDATE measurements SET ref_source = NULL WHERE id = ?').run(current.id);
       db.prepare(`
         INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source)
         VALUES ('measurement', ?, ?, ?, ?, ?, 'manuell')

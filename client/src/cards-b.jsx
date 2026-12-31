@@ -283,6 +283,7 @@ export function LoeschDialog({ title, items, note, onConfirm, onClose }) {
 }
 
 export const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
+const pageOf = (d) => (d?.page ? `#page=${d.page}` : '');
 export const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
 const STATUS = { pending: 'wird gelesen', review: 'noch zu prüfen', done: 'übernommen', error: 'nicht gelesen' };
 const toggled = (set, id) => {
@@ -428,7 +429,7 @@ export function Dokumente({ refreshKey, onChange, onReview }) {
 
         <div className="status" role="status">{docStatus}</div>
 
-        {openId && <a className="link small" href={`/api/documents/${openId}/file`} target="_blank" rel="noreferrer">Original ansehen</a>}
+        {openId && <a className="link small" href={`/api/documents/${openId}/file${pageOf(docs.find((d) => d.id === openId))}`} target="_blank" rel="noreferrer">Original ansehen</a>}
         {openId && (vals.length ? (
           <>
             <div className="table-wrap"><table>

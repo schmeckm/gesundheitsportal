@@ -47,6 +47,7 @@ export function cleanDraft(body) {
     provider: text(body?.provider, 200),
     lab: text(body?.lab, 200),
     doc_type: DOC_TYPES.includes(body?.doc_type) ? body.doc_type : 'Sonstiges',
+    warning: text(body?.warning, 300),
     notes: text(body?.notes, 2000),
     findings: list(body?.findings).slice(0, 50).map((f) => ({ text: text(f?.text, 1000), removed: !!f?.removed })),
     values: list(body?.values).slice(0, MAX_VALUES).map((v) => ({
@@ -59,6 +60,9 @@ export function cleanDraft(body) {
       ref_high: text(v?.ref_high, 40),
       measured_on: text(v?.measured_on, 10),
       removed: !!v?.removed,
+      known: !!v?.known,
+      keep: !!v?.keep, // doppelten Wert trotzdem übernehmen
+      hint: text(v?.hint, 300),
     })),
   };
 }
@@ -93,10 +97,11 @@ export function toMeasurements(draft, original) {
   for (const v of draft.values) {
     const before = original.values.find((o) => o.orig === v.orig) || null;
     if (v.removed) {
-      if (before) removed.push({ parameter: before.parameter || v.parameter, value: before.value });
+      if (before) removed.push({ orig: v.orig, parameter: before.parameter || v.parameter, value: before.value });
       continue;
     }
     const value = parseNumber(v.value);
+    const changes = before ? FIELDS.filter((f) => before[f] !== v[f]) : [];
     rows.push({
       parameter: v.parameter,
       measured_on: v.measured_on,
@@ -106,7 +111,8 @@ export function toMeasurements(draft, original) {
       ref_low: parseNumber(v.ref_low),
       ref_high: parseNumber(v.ref_high),
       added: !before,
-      changes: before ? FIELDS.filter((f) => before[f] !== v[f]).map((f) => ({ field: f, from: before[f] || null, to: v[f] || null })) : [],
+      refUnchanged: !!before && !changes.some((f) => f.startsWith('ref_')),
+      changes: changes.map((f) => ({ field: f, from: before[f] || null, to: v[f] || null })),
     });
   }
   return { rows, removed };
