@@ -35,9 +35,9 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
-- Überblick mit selbst eingetragenen Diagnosen (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
+- Überblick mit selbst eingetragenen Diagnosen (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 
@@ -241,8 +241,8 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
 - Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
-- Der Knopf „Empfehlungen erstellen“ schickt die eingetragenen Diagnosen, den letzten Stand aller Laborwerte und die Apple-Health-Durchschnitte der letzten 30 Tage an die Anthropic-API. Die vollständige Liste steht vor dem Klick im Portal. Medikamente, Check-ins, Labor und Praxis gehen dabei nicht mit. Gespeichert wird nur die letzte Fassung.
 - Die `.env` gehört nie ins Git-Repository.
+- Der Knopf „Empfehlungen erstellen“ schickt die eingetragenen Diagnosen, den letzten Stand aller Laborwerte und die Apple-Health-Durchschnitte der letzten 30 Tage an die Anthropic-API. Die vollständige Liste steht vor dem Klick im Portal. Medikamente, Check-ins, Labor und Praxis gehen dabei nicht mit. Gespeichert wird nur die letzte Fassung.
 - Die Erklärtexte zu Laborwerten sind Entwürfe und müssen von einer Ärztin oder einem Arzt gegengelesen werden.
 - Die Hinweise im Portal sind Forschungskennzahlen und Anhaltspunkte, keine Diagnose.
 

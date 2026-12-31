@@ -1,4 +1,5 @@
 import express from 'express';
+import { overviewRouter } from './overview.js';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
@@ -15,7 +16,6 @@ import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary } from './analysis.js';
 import { bodyView } from './body.js';
-import { overviewRouter } from './overview.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 
 const app = express();
