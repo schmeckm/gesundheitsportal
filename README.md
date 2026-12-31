@@ -93,7 +93,7 @@ nano .env
 
 Wichtige Werte:
 
-- `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal unter Profil.
+- `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal oben rechts im Benutzermenü.
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: die Tailscale-Adresse des Servers, damit das Portal nur im VPN erreichbar ist. Ohne Eintrag gilt `127.0.0.1`, dann ist es nur auf dem Server selbst erreichbar.
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.

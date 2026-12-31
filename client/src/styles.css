@@ -31,7 +31,8 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
 
 /* Kopfzeile */
 .topbar {
-  max-width: 1100px; margin: auto; padding: 18px 16px 6px;
+  position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding: 10px max(16px, calc((100% - 1100px) / 2 + 16px));
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -40,6 +41,24 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
   background: linear-gradient(135deg, var(--teal), var(--violet)); color: #fff;
   box-shadow: 0 6px 18px #14b8a655;
 }
+
+/* Benutzermenü */
+.usermenu { position: relative; flex: none; }
+.usermenu-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usermenu > .btn { min-height: 44px; }
+.usermenu-list {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; padding: 6px;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px #0f172a26;
+}
+.usermenu-list button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px;
+  font: inherit; color: var(--text); text-align: left; background: none; border: 0; border-radius: 10px; cursor: pointer;
+}
+.usermenu-list button:hover { background: var(--bg); }
+@media (max-width: 520px) { .usermenu-name { display: none; } }
+.pw-dialog { width: min(400px, calc(100% - 32px)); color: var(--text); }
+.pw-dialog::backdrop { background: #0f172a66; }
+.pw-dialog h1 { margin-bottom: 16px; }
 
 /* Raster */
 .grid {
@@ -169,7 +188,3 @@ td .input { padding: 6px 8px; }
 .key-dot { width: 9px; height: 9px; border-radius: 50%; background: #0f766e; }
 .key-out { width: 9px; height: 9px; background: #b45309; transform: rotate(45deg); }
 .key-event { height: 14px; border-left: 2px dashed #8b5cf6; }
-
-/* Passwort ändern */
-.pw summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
-.pw form { margin: 8px 0; }
