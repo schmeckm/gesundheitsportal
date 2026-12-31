@@ -69,7 +69,7 @@ export function Konten({ onClose }) {
                 danger={ask.what === 'delete'}
                 text={ask.what === 'delete'
                   ? `Konto «${u.username}» mit allen Befunden, Werten und Einträgen endgültig löschen? In älteren Backups bleiben die Daten, bis diese ablaufen.`
-                  : `«${u.username}» bekommt ein neues Startpasswort und wird überall abgemeldet. Die Daten bleiben.`}
+                  : `«${u.username}» bekommt ein neues Startpasswort und wird überall abgemeldet, Passkeys werden entfernt. Die Daten bleiben.`}
                 label={ask.what === 'delete' ? 'Endgültig löschen' : 'Zurücksetzen'}
                 busy={busy}
                 onOk={(password) => run(post(`/api/accounts/${u.id}/${ask.what}`, { password }), (r) => {

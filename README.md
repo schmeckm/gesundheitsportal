@@ -19,6 +19,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
+- [Mit Passkey anmelden](#mit-passkey-anmelden)
 - [Zusammenfassung freigeben](#zusammenfassung-freigeben)
 - [Backup](#backup)
 - [Termine und Kalender](#termine-und-kalender)
@@ -168,6 +169,15 @@ Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt �
 Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise, der automatische Apple-Import und der Hinweis auf fehlende Backups. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
 
 Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt.
+
+## Mit Passkey anmelden
+
+Oben rechts im Benutzermenü unter „Passkeys“ lässt sich die Anmeldung per Fingerabdruck, Gesicht oder Geräte-PIN einrichten. Danach zeigt die Anmeldeseite den Knopf „Mit Passkey anmelden“.
+
+- Das Passwort gilt immer weiter, der Passkey ist der bequemere zweite Weg. Fehlt ein Gerät, meldest du dich mit dem Passwort an und entfernst den Passkey.
+- Einrichten verlangt das Passwort. In der Datenbank liegt nur der öffentliche Schlüssel.
+- Ein Passkey gilt für eine Adresse. Unter `localhost` eingerichtet, gilt er nicht auf einem Server. Dort braucht es https und einen neuen Passkey. Mit einer IP-Adresse gehen Passkeys nicht.
+- Ein geändertes Passwort lässt Passkeys bestehen. Setzt die einrichtende Person das Passwort eines Kontos zurück, werden dessen Passkeys entfernt.
 
 ## Zusammenfassung freigeben
 
