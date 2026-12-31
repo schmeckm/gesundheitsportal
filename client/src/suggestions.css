@@ -1,0 +1,36 @@
+/* Vorschläge aus dem Arztbericht, in der Prüfansicht */
+.sug > .small { margin: 0 0 6px; }
+.sug h4 { margin: 14px 0 6px; font-size: 14px; }
+.sug-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.sug-item.on { border-color: #0f766e; background: #f0fdfa; }
+.sug-item.off { background: var(--bg); }
+.sug-item.off blockquote { color: var(--muted); }
+.sug-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+.sug-fields .field { flex: 1 1 130px; margin: 0; gap: 3px; }
+.sug-fields .field.name { flex: 3 1 220px; }
+.sug-fields .field.year { flex: 0 1 90px; }
+.sug-fields .input { width: 100%; padding: 7px 8px; border-radius: 9px; }
+.sug-item blockquote { margin: 8px 0 0; padding-left: 10px; border-left: 3px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.sug-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.sug-foot .review-hints { flex: 1 1 180px; }
+.sug-choice { display: flex; gap: 6px; }
+.sug-choice .btn { padding: 8px 12px; font-size: 14px; min-height: 40px; }
+.sug-choice .btn[aria-pressed=true] { background: #475069; border-color: #475069; color: #fff; }
+.sug-choice .btn.yes[aria-pressed=true] { background: #0f766e; border-color: #0f766e; }
+.sug-choice .btn[aria-invalid=true] { border-color: #dc2626; }
+
+/* Überblick: übernommene Medikamente und Kontrollen */
+.ri { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
+.ri li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; }
+.ri li + li { border-top: 1px solid var(--line); }
+.ri-text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ri .muted .ri-name { text-decoration: line-through; }
+.ri .btn { padding: 7px 10px; font-size: 13px; min-height: 36px; }
+.ri .due { color: #b45309; font-weight: 600; }
+.source { display: block; font-size: 13px; color: var(--muted); }
+.source summary { cursor: pointer; padding: 3px 0; }
+.source q { overflow-wrap: anywhere; }
+.dx-list .source { padding: 0 14px 10px; }
+.chat-send { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.chat-send summary { cursor: pointer; color: #0f766e; padding: 4px 0; }
+.chat-send ul { margin: 4px 0 0; padding-left: 18px; max-height: 200px; overflow: auto; overflow-wrap: anywhere; }

@@ -30,7 +30,7 @@ test('Index nur aus TSH und fT4 vom selben Tag', () => {
 
 test('Andere Einheit, ungenaue und widersprüchliche Werte ergeben einen Grund statt einer Zahl', () => {
   const ft4 = row('fT4', 15, 'pmol/l');
-  assert.match(one(row('TSH', 2, 'mU/l'), row('fT4', 1.2, 'ng/dl')).grund, /ng\/dl/);
+  assert.match(one(row('TSH', 2, 'mU/l'), row('fT4', 1.2, 'U/l')).grund, /U\/l/);
   assert.match(one(row('TSH', 2, null), ft4).grund, /ohne Einheit/);
   assert.match(one(row('TSH', 0.01, 'mU/l', { value_text: '< 0,01' }), ft4).grund, /genauer/);
   assert.match(one(row('TSH', 0, 'mU/l'), ft4).grund, /genauer/);
@@ -39,6 +39,20 @@ test('Andere Einheit, ungenaue und widersprüchliche Werte ergeben einen Grund s
   const d = one(row('TSH', 2, 'mU/l'), row('TSH basal', 2, 'mIU/l', { id: 7, ref_low: 1, ref_high: 5, source: 'manuell' }), ft4, row('fT4', 1.2, 'ng/dl'));
   assert.equal(d.index, 2.71);
   assert.deepEqual(d.tsh.map((v) => [v.lage, v.ref_high, v.manuell]), [[null, 5, [7]]]);
+});
+
+test('fT4 in ng/dl und ng/l wird für den Index umgerechnet', () => {
+  const tsh = row('TSH', 2, 'mU/l');
+  for (const [v, u] of [[1.2, 'ng/dl'], [12, 'ng/l'], [12, 'pg/ml']]) {
+    const d = one(tsh, row('fT4', v, u, { ref_low: v / 2, ref_high: v * 1.5, ref_source: 'Quelle' }));
+    // 12 ng/l geteilt durch 776,87 g/mol sind 15,45 pmol/l, ln(2) + 0,1345 × 15,45 = 2,77
+    assert.deepEqual([d.index, d.ft4_wert, d.ft4_original], [2.77, 15.45, `${v} ${u}`]);
+    // Angezeigt wird weiter die Angabe aus dem Befund
+    assert.deepEqual([d.ft4[0].wert, d.ft4[0].einheit, d.ft4[0].lage, d.ft4[0].ref_source], [v, u, 50, 'Quelle']);
+  }
+  assert.equal(one(tsh, row('fT4', 1.2, 'ng/dl'), row('fT4', 12, 'ng/l')).index, 2.77);
+  assert.match(one(tsh, row('fT4', 1.2, 'ng/dl'), row('fT4', 18, 'ng/l')).grund, /mehrere/);
+  assert.match(one(tsh, row('fT4', 0.4, 'ng/dl', { value_text: '< 0,4' })).grund, /genauer/);
 });
 
 test('Lage im Referenzbereich', () => {
@@ -54,7 +68,7 @@ test('Lage im Referenzbereich', () => {
 });
 
 test('Eintragen, doppelte Werte, Löschen und Chronologie', async (t) => {
-  const PORT = 3994;
+  const PORT = 3992;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-thy-'));
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
   const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
@@ -83,6 +97,9 @@ test('Eintragen, doppelte Werte, Löschen und Chronologie', async (t) => {
   assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-01-01', tsh, ft4 }), { saved: ['fT4'], existing: ['TSH'] });
   assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-02-01', tsh: { ...tsh, value: '3' } }), { saved: ['TSH'], existing: [] });
   assert.deepEqual(db.prepare("SELECT parameter, unit FROM measurements WHERE measured_on = '2020-02-01'").get(), { parameter: 'TSH basal', unit: 'mIU/l' });
+
+  // Derselbe Wert in anderer Einheit zählt nur einmal
+  assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-01-01', ft4: { value: '1,165', unit: 'ng/dl' } }), { saved: [], existing: ['fT4'] });
 
   const { tage } = await json('/api/thyroid');
   assert.deepEqual(tage.map((d) => [d.day, d.index]), [['2020-02-01', null], ['2020-01-01', 2.71]]);

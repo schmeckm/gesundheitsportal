@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import Database from 'better-sqlite3';
 import { readExport } from '../src/apple-health.js';
 
 // Alle Werte sind erfunden.
@@ -100,10 +102,14 @@ test('Fehler werden verständlich gemeldet', async () => {
   await assert.rejects(read(zip([['a.xml', ok]]).subarray(0, -30)), /beschädigt/);
 });
 
-test('Upload: Anmeldung nötig, Dateiname egal, Wiederholung ohne Doppelte, Datei wird gelöscht', async (t) => {
+test('Upload: Anmeldung nötig, Dateiname egal, Wiederholung ohne Doppelte, Datei wird immer gelöscht', async (t) => {
   const PORT = 3989;
   const url = `http://127.0.0.1:${PORT}`;
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
+  const tmp = path.join(dir, 'import-tmp');
+  const gone = (when) => assert.equal(fs.existsSync(tmp), false, `Datei gelöscht: ${when}`);
+  fs.mkdirSync(tmp); // Rest eines Absturzes
+  fs.writeFileSync(path.join(tmp, 'export'), 'x');
   const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
   t.after(() => srv.kill());
   for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -116,16 +122,40 @@ test('Upload: Anmeldung nötig, Dateiname egal, Wiederholung ohne Doppelte, Date
     ['apple_health_export/Exportieren.xml', wrap(steps('iPhone', '2026-03-01 10:00:00', '2026-03-01 10:10:00', n))],
   ]);
 
+  gone('beim Start');
   assert.equal((await send(file(900), {})).status, 401);
   const res = await send(file(900));
+  gone('nach Erfolg');
   assert.deepEqual(await res.json(), { imported: 1, ignored: 0, parameters: [{ parameter: 'Schritte', days: 1, from: '2026-03-01', to: '2026-03-01' }] });
   assert.equal((await send(file(1200))).status, 200);
   assert.deepEqual((await get('/api/values?parameter=Schritte')).map((v) => v.value), [1200]);
 
   const bad = await send('Hallo');
+  gone('nach falscher Datei');
   assert.equal(bad.status, 400);
   assert.match((await bad.json()).error, /kein Export/);
   assert.equal((await send('')).status, 400);
-  assert.equal(fs.existsSync(path.join(dir, 'import-tmp')), false);
+  gone('nach leerem Upload');
+
+  // Fehler beim Speichern: nichts übernommen, Datei trotzdem weg
+  const other = new Database(env.DB_PATH);
+  t.after(() => other.close());
+  other.exec("CREATE TRIGGER kaputt BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT, 'Test'); END");
+  assert.equal((await send(file(5000))).status, 500);
+  gone('nach Datenbankfehler');
+  other.exec('DROP TRIGGER kaputt');
+  assert.deepEqual((await get('/api/values?parameter=Schritte')).map((v) => v.value), [1200]);
+
+  // Abgebrochener Upload: hier gibt es keine Antwort, auf die man warten könnte
+  const until = async (cond, what) => {
+    for (let i = 0; i < 100; i++) { if (cond()) return; await new Promise((r) => setTimeout(r, 50)); }
+    assert.fail(what);
+  };
+  const half = http.request(`${url}/api/import/apple/file`, { method: 'POST', headers: { cookie, 'content-length': 1000 } });
+  half.on('error', () => {});
+  half.write('PK');
+  await until(() => fs.existsSync(path.join(tmp, 'export')), 'Upload hat nicht begonnen');
+  half.destroy();
+  await until(() => !fs.existsSync(tmp), 'Datei nach Abbruch nicht gelöscht');
   assert.equal((await get('/api/audit')).length, 2);
 });

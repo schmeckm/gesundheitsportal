@@ -15,7 +15,8 @@ const pct = (l) => `${l} %`.replace('-', '−');
 const show = (v) => `${v.wert == null ? v.text : num(v.wert)}${v.einheit ? ` ${v.einheit}` : ''}`;
 const toMs = (day) => Date.parse(`${day}T00:00:00Z`);
 
-function refText(v) {
+const refText = (v) => bounds(v) + (v.ref_source ? ` (${v.ref_source})` : '');
+function bounds(v) {
   if (v.ref_low != null && v.ref_high != null) return `Referenz ${num(v.ref_low)} bis ${num(v.ref_high)}`;
   if (v.ref_low != null) return `Referenz ab ${num(v.ref_low)}`;
   if (v.ref_high != null) return `Referenz bis ${num(v.ref_high)}`;
@@ -146,14 +147,16 @@ export function Schilddruese({ refreshKey, onChange }) {
           {last ? (
             <>
               <p><b className="thy-num">{idx(last.index)}</b> <span className="muted small">{fmtDate(last.day)} · Vergleichsbereich {idx(d.bereich.low)} bis {idx(d.bereich.high)}, dein Wert liegt {place}</span></p>
+              {last.ft4_original && <p className="small muted">fT4 umgerechnet: {last.ft4_original} sind {num(last.ft4_wert)} pmol/l</p>}
               {withIndex.length > 1 && <Chart lines={indexLines} low={d.bereich.low} high={d.bereich.high} format={idx} label={`Verlauf Jostel-TSH-Index, ${withIndex.length} Werte`} />}
             </>
-          ) : <p className="muted">Noch nicht berechenbar. Nötig sind TSH und fT4 (in pmol/l) vom selben Tag.</p>}
+          ) : <p className="muted">Noch nicht berechenbar. Nötig sind TSH und fT4 vom selben Tag.</p>}
           <p className="small thy-note"><b>Forschungskennzahl, keine Diagnose.</b> Der Vergleichsbereich stammt von Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung. Mit einer Schilddrüsenerkrankung lässt er sich nur eingeschränkt übertragen.</p>
           <details className="corr-more">
             <summary>Wie wird gerechnet?</summary>
             <div>
               Index = ln(TSH in mU/l) + 0,1345 × fT4 in pmol/l. Er schätzt, wie stark die Hirnanhangdrüse TSH bildet, wenn man die Bremswirkung von fT4 herausrechnet.
+              Steht fT4 in ng/dl oder ng/l im Befund, wird es für den Index in pmol/l umgerechnet (1 ng/dl = 12,87 pmol/l).
               Der Bereich ist der Mittelwert der Studie (2,70) plus und minus zwei Standardabweichungen (je 0,676).
               Quelle: <a className="link" href="https://doi.org/10.1111/j.1365-2265.2009.03534.x" target="_blank" rel="noreferrer">Jostel et al. 2009</a>.
             </div>

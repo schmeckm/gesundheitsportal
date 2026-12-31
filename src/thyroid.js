@@ -10,6 +10,7 @@ import { findOrgan } from './organs.js';
 import { findKnowledge } from './knowledge/index.js';
 import { isDay } from './trends.js';
 import { parseNumber } from './review.js';
+import { convert } from './units.js';
 
 const BETA = 0.1345;
 const MEAN = 2.7;
@@ -51,14 +52,21 @@ const inexact = (r) => r.value == null || /^\s*[<>≤≥]/.test(r.value_text || 
 function pick(rows, kind, unit, unitText) {
   const name = KINDS[kind];
   if (!rows.length) return { grund: `${name} fehlt an diesem Tag` };
-  const usable = rows.filter((r) => normUnit(kind, r.unit) === unit);
+  let usable = rows.filter((r) => normUnit(kind, r.unit) === unit);
+  // fT4 in ng/dl oder ng/l wird umgerechnet, ein Wert in der nötigen Einheit geht aber vor
+  if (!usable.length && kind === 'ft4') {
+    usable = rows.filter((r) => r.unit && r.value != null).flatMap((r) => {
+      const value = convert(r.value, r.unit, unitText, name);
+      return value == null ? [] : [{ ...r, value, original: `${r.value} ${r.unit}` }];
+    });
+  }
   if (!usable.length) {
     const other = rows.find((r) => r.unit)?.unit;
     return { grund: other ? `${name} liegt in ${other} vor, nötig ist ${unitText}` : `${name} ohne Einheit` };
   }
   if (usable.some((r) => inexact(r) || !(r.value > 0))) return { grund: `${name} ist kein genauer Zahlenwert` };
   if (new Set(usable.map((r) => r.value)).size > 1) return { grund: `mehrere verschiedene ${name}-Werte am selben Tag` };
-  return { value: usable[0].value };
+  return { value: usable[0].value, original: usable[0].original };
 }
 
 // rows: { id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, source }, neuester Tag zuerst
@@ -75,7 +83,7 @@ export function buildThyroid(rows) {
     const tsh = pick(d.tsh, 'tsh', 'mu/l', 'mU/l');
     const ft4 = pick(d.ft4, 'ft4', 'pmol/l', 'pmol/l');
     const out = { day, index: null, grund: tsh.grund || ft4.grund || null };
-    if (!out.grund) Object.assign(out, { index: tshIndex(tsh.value, ft4.value), tsh_wert: tsh.value, ft4_wert: ft4.value });
+    if (!out.grund) Object.assign(out, { index: tshIndex(tsh.value, ft4.value), tsh_wert: tsh.value, ft4_wert: ft4.value, ...(ft4.original && { ft4_original: ft4.original }) });
     for (const kind of Object.keys(KINDS)) {
       const seen = new Map();
       for (const r of d[kind]) {
@@ -85,7 +93,7 @@ export function buildThyroid(rows) {
         const exact = inexact(r) ? null : r.value;
         const v = {
           wert: exact, text: exact == null ? r.value_text : null, einheit: r.unit || '',
-          ref_low: r.ref_low ?? null, ref_high: r.ref_high ?? null, lage: kind === 'tsh' ? null : lage({ ...r, value: exact }),
+          ref_low: r.ref_low ?? null, ref_high: r.ref_high ?? null, ...(r.ref_source && { ref_source: r.ref_source }), lage: kind === 'tsh' ? null : lage({ ...r, value: exact }),
         };
         seen.set(key, {
           ...(old && (old.ref_low != null || old.ref_high != null) ? old : v),
