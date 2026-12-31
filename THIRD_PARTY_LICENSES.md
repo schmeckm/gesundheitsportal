@@ -91,6 +91,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [once](https://www.npmjs.com/package/once) | 1.4.0 | ISC |
 | [parseurl](https://www.npmjs.com/package/parseurl) | 1.3.3 | MIT |
 | [path-to-regexp](https://www.npmjs.com/package/path-to-regexp) | 0.1.13 | MIT |
+| [pend](https://www.npmjs.com/package/pend) | 1.2.0 | MIT |
 | [prebuild-install](https://www.npmjs.com/package/prebuild-install) | 7.1.3 | MIT |
 | [process-nextick-args](https://www.npmjs.com/package/process-nextick-args) | 2.0.1 | MIT |
 | [proxy-addr](https://www.npmjs.com/package/proxy-addr) | 2.0.8 | MIT |
@@ -130,6 +131,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [vary](https://www.npmjs.com/package/vary) | 1.1.2 | MIT |
 | [wrappy](https://www.npmjs.com/package/wrappy) | 1.0.2 | ISC |
 | [xtend](https://www.npmjs.com/package/xtend) | 4.0.2 | MIT |
+| [yauzl](https://www.npmjs.com/package/yauzl) | 3.4.0 | MIT |
 
 ## Oberfläche (im Browser ausgeliefert)
 

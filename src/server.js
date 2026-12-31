@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
 import { db } from './db.js';
 import { encrypt } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
@@ -13,6 +15,7 @@ import { notify } from './notify.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary } from './analysis.js';
 import { bodyView } from './body.js';
+import { readExport, AppleHealthError } from './apple-health.js';
 
 const app = express();
 
@@ -279,7 +282,7 @@ app.post('/api/values/delete', express.json({ limit: '20kb' }), (req, res) => {
 
 // ---- Werte für Diagramme ----
 app.get('/api/parameters', (req, res) => {
-  res.json(db.prepare('SELECT DISTINCT parameter FROM measurements ORDER BY parameter').all().map((r) => r.parameter));
+  res.json(db.prepare("SELECT parameter FROM measurements GROUP BY parameter ORDER BY MIN(source = 'apple'), parameter").all().map((r) => r.parameter));
 });
 
 app.get('/api/values', (req, res) => {
@@ -349,16 +352,16 @@ const APPLE_METRICS = {
   active_energy: 'Aktive Energie',
 };
 
+const upsertApple = db.prepare(`
+  INSERT INTO measurements (measured_on, parameter, value, unit, source)
+  VALUES (?, ?, ?, ?, 'apple')
+  ON CONFLICT(parameter, measured_on) WHERE source = 'apple'
+  DO UPDATE SET value = excluded.value, unit = excluded.unit
+`);
+
 app.post('/api/import/apple', express.json({ limit: '5mb' }), (req, res) => {
   const metrics = req.body?.data?.metrics;
   if (!Array.isArray(metrics)) return res.status(400).json({ error: 'Kein gültiges Health-Auto-Export-Format' });
-
-  const upsert = db.prepare(`
-    INSERT INTO measurements (measured_on, parameter, value, unit, source)
-    VALUES (?, ?, ?, ?, 'apple')
-    ON CONFLICT(parameter, measured_on) WHERE source = 'apple'
-    DO UPDATE SET value = excluded.value, unit = excluded.unit
-  `);
 
   let imported = 0;
   const skipped = [];
@@ -373,13 +376,72 @@ app.post('/api/import/apple', express.json({ limit: '5mb' }), (req, res) => {
         const value = Number(p.qty ?? p.totalSleep ?? p.avg);
         const day = String(p.date || '').slice(0, 10);
         if (!Number.isFinite(value) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-        upsert.run(day, label, value, m.units || null);
+        upsertApple.run(day, label, value, m.units || null);
         imported++;
       }
     }
   })();
 
   res.json({ imported, skipped: [...new Set(skipped)] });
+});
+
+// ---- Apple-Health-Import als Datei (Zip oder XML aus "Alle Gesundheitsdaten exportieren") ----
+// Die Datei liegt nur während des Einlesens im Datenverzeichnis, denn /tmp ist im Container Arbeitsspeicher.
+const IMPORT_DIR = path.join(path.dirname(process.env.DB_PATH || './data/health.db'), 'import-tmp');
+const MAX_IMPORT_BYTES = 4 * 1024 ** 3;
+const clearImportDir = () => fs.rmSync(IMPORT_DIR, { recursive: true, force: true });
+clearImportDir(); // Rest eines abgebrochenen Imports
+let importing = false;
+
+app.post('/api/import/apple/file', async (req, res) => {
+  const fail = (status, error) => res.status(status).set('Connection', 'close').json({ error });
+  if (importing) return fail(409, 'Es läuft bereits ein Import. Bitte kurz warten.');
+  const tooBig = 'Die Datei ist zu gross (höchstens 4 GB).';
+  if (Number(req.headers['content-length']) > MAX_IMPORT_BYTES) return fail(413, tooBig);
+
+  importing = true;
+  try {
+    fs.mkdirSync(IMPORT_DIR, { recursive: true, mode: 0o700 });
+    const file = path.join(IMPORT_DIR, 'export');
+    let size = 0;
+    const limit = new Transform({
+      transform(chunk, enc, cb) {
+        size += chunk.length;
+        cb(size > MAX_IMPORT_BYTES ? new AppleHealthError(tooBig) : null, chunk);
+      },
+    });
+    await pipeline(req, limit, fs.createWriteStream(file, { mode: 0o600 }));
+    if (!size) return fail(400, 'Keine Datei');
+
+    const { rows, ignored } = await readExport(file);
+    if (!rows.length) return fail(400, 'Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie).');
+
+    const summary = new Map();
+    db.transaction(() => {
+      for (const r of rows) {
+        upsertApple.run(r.day, r.parameter, r.value, r.unit);
+        const s = summary.get(r.parameter) || { parameter: r.parameter, days: 0, from: r.day, to: r.day };
+        s.days++;
+        if (r.day < s.from) s.from = r.day;
+        if (r.day > s.to) s.to = r.day;
+        summary.set(r.parameter, s);
+      }
+      db.prepare("INSERT INTO audit_log (entity, parameter, field, new_value, source) VALUES ('import', 'Apple Health', 'Import', ?, 'apple')")
+        .run(`${rows.length} Tageswerte`);
+    })();
+    res.json({ imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) });
+  } catch (err) {
+    if (res.destroyed) return; // Upload abgebrochen
+    if (err instanceof AppleHealthError) {
+      if (err.cause) console.error('Apple-Health-Import:', err.cause.message);
+      return fail(400, err.message);
+    }
+    console.error('Apple-Health-Import fehlgeschlagen:', err.code || err.message);
+    fail(500, err.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
+  } finally {
+    clearImportDir();
+    importing = false;
+  }
 });
 
 // ---- Profil (Größe) ----
@@ -735,4 +797,6 @@ app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
 const port = Number(process.env.PORT) || 3000;
-app.listen(port, '0.0.0.0', () => console.log(`Gesundheitsportal läuft auf Port ${port}`));
+const server = app.listen(port, '0.0.0.0', () => console.log(`Gesundheitsportal läuft auf Port ${port}`));
+// Ein grosser Apple-Health-Export braucht über eine langsame Verbindung länger als die üblichen 5 Minuten
+server.requestTimeout = 60 * 60 * 1000;
