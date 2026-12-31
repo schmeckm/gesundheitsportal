@@ -173,3 +173,6 @@ td .input { padding: 6px 8px; }
 /* Passwort ändern */
 .pw summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
 .pw form { margin: 8px 0; }
+
+/* Apple Health */
+.hint { margin: 0 0 10px; line-height: 1.5; }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { MessageCircle, Upload, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity } from 'lucide-react';
+import { MessageCircle, Upload, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 
 export function Card({ title, icon, children, wide = false }) {
@@ -12,11 +12,35 @@ export function Card({ title, icon, children, wide = false }) {
   );
 }
 
+// Viele Tageswerte (Apple Health) zu Wochen- oder Monatsmitteln zusammenfassen, sonst ist die Linie unlesbar.
+// Werte mit Referenzbereich bleiben immer einzeln.
+function condense(rows) {
+  if (rows.length <= 60 || rows.some((r) => r.ref_low != null || r.ref_high != null)) return { rows, note: '' };
+  const monthly = rows.length > 400;
+  const groups = new Map();
+  for (const r of rows) {
+    let key = r.measured_on.slice(0, 7);
+    if (!monthly) {
+      const d = new Date(`${r.measured_on}T00:00:00Z`);
+      if (Number.isNaN(d.getTime())) continue;
+      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); // Montag
+      key = d.toISOString().slice(0, 10);
+    }
+    const g = groups.get(key) || [0, 0];
+    groups.set(key, [g[0] + r.value, g[1] + 1]);
+  }
+  return {
+    rows: [...groups].map(([measured_on, [sum, n]]) => ({ measured_on, value: Math.round((sum / n) * 100) / 100 })),
+    note: monthly ? 'Durchschnitt pro Monat' : 'Durchschnitt pro Woche, ab Montag',
+  };
+}
+
 // ---- Verlauf eines Laborwerts ----
 export function Verlauf() {
   const [params, setParams] = useState([]);
   const [param, setParam] = useState('');
-  const [rows, setRows] = useState([]);
+  const [raw, setRaw] = useState([]);
+  const { rows, note } = condense(raw);
 
   useEffect(() => {
     api('/api/parameters').then((ps) => {
@@ -27,7 +51,7 @@ export function Verlauf() {
 
   useEffect(() => {
     if (!param) return;
-    api('/api/values?parameter=' + encodeURIComponent(param)).then(setRows).catch(() => setRows([]));
+    api('/api/values?parameter=' + encodeURIComponent(param)).then(setRaw).catch(() => setRaw([]));
   }, [param]);
 
   const labels = rows.map((r) => r.measured_on);
@@ -41,7 +65,7 @@ export function Verlauf() {
     backgroundColor: '#14b8a622',
     fill: true,
     tension: 0.35,
-    pointRadius: 4,
+    pointRadius: rows.length > 60 ? 0 : 4,
     pointBackgroundColor: '#8b5cf6',
   }];
   if (hasLo) datasets.push({ label: 'Ref. min', data: rows.map((r) => r.ref_low), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
@@ -55,6 +79,7 @@ export function Verlauf() {
       <div className="chart-box">
         {rows.length ? <Line data={{ labels, datasets }} options={chartOpts} /> : <p className="muted">Noch keine Werte</p>}
       </div>
+      {note && <p className="muted small">{note}</p>}
     </Card>
   );
 }
@@ -138,6 +163,55 @@ export function Befund({ onDone }) {
         <button className="btn primary" onClick={upload} disabled={!file || busy}>Einlesen</button>
       </div>
       <div className="status">{status}</div>
+    </Card>
+  );
+}
+
+// ---- Apple Health: Export-Datei hochladen ----
+export function AppleHealth({ onDone }) {
+  const [file, setFile] = useState(null);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const input = useRef(null);
+
+  async function upload() {
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const r = await api('/api/import/apple/file', { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } });
+      setResult(r);
+      setFile(null);
+      if (input.current) input.current.value = '';
+      onDone?.();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Apple Health importieren" icon={<Watch size={16} />}>
+      <p className="small muted hint">Auf dem iPhone: Health-App, Profilbild oben rechts, «Alle Gesundheitsdaten exportieren». Die Zip-Datei hier auswählen.</p>
+      <div className="row">
+        <input ref={input} type="file" aria-label="Export-Datei der Health-App" accept=".zip,.xml" disabled={busy} onChange={(e) => { setFile(e.target.files[0] || null); setError(''); }} />
+        <button className="btn primary" onClick={upload} disabled={!file || busy}>Importieren</button>
+      </div>
+      <div className="status" role="status">
+        {busy && 'Importiere … bei vielen Jahren kann das einige Minuten dauern. Bitte Seite offen lassen.'}
+        {result && `Fertig: ${result.imported.toLocaleString('de-CH')} Tageswerte übernommen.`}
+      </div>
+      {error && <div className="alert" role="alert">Fehler: {error}</div>}
+      {result && (
+        <div className="list small">
+          {result.parameters.map((p) => (
+            <div key={p.parameter}><b>{p.parameter}</b>: {p.days.toLocaleString('de-CH')} {p.days === 1 ? 'Tag' : 'Tage'}, {fmtDate(p.from)} bis {fmtDate(p.to)}</div>
+          ))}
+          {result.ignored > 0 && <div className="muted">{result.ignored.toLocaleString('de-CH')} Einträge mit unlesbarem Wert oder unbekannter Einheit ausgelassen</div>}
+        </div>
+      )}
     </Card>
   );
 }

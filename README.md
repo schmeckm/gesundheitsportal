@@ -19,6 +19,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Backup](#backup)
+- [Apple-Health-Daten importieren](#apple-health-daten-importieren)
 - [Lokal ausprobieren](#lokal-ausprobieren)
 - [Entwicklung](#entwicklung)
 - [Hinweise zu Sicherheit und Datenschutz](#hinweise-zu-sicherheit-und-datenschutz)
@@ -30,6 +31,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 
 - Befunde (PDF, JPG, PNG) hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt und können von Hand korrigiert werden.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
+- Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
@@ -153,6 +155,22 @@ docker compose run --rm -v "$PWD/restore:/restore" backup "restic restore latest
 
 Im Ordner `restore/data` liegen danach `health.db` (mit zwei Begleitdateien) und `scans`. Lösche ihn nach der Prüfung wieder, er enthält deine Daten.
 
+## Apple-Health-Daten importieren
+
+1. Auf dem iPhone die Health-App öffnen, oben rechts auf das Profilbild tippen und «Alle Gesundheitsdaten exportieren» wählen. Das kann einige Minuten dauern.
+2. Die Zip-Datei auf den Rechner übertragen, zum Beispiel über iCloud Drive.
+3. Im Portal unter «Apple Health importieren» auswählen und importieren.
+
+Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert, nichts wird doppelt gezählt. So entstehen die Tageswerte:
+
+| Wert | Berechnung |
+| --- | --- |
+| Ruhepuls, HRV, Gewicht | Mittel aller Messungen des Tages |
+| Schritte, aktive Energie | Tagessumme. Pro Stunde zählt nur das Gerät mit dem höchsten Wert, damit iPhone und Watch nicht doppelt zählen. Kleine Abweichungen zur Health-App sind möglich. |
+| Schlaf | Geschlafene Stunden von 18 bis 18 Uhr, dem Tag des Aufwachens zugeordnet. Zeit im Bett und Wachphasen zählen nicht. Pro Nacht zählt eine Quelle, bevorzugt die mit Schlafphasen. |
+
+Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API.
+
 ## Lokal ausprobieren
 
 Ohne Docker, zum Testen auf dem eigenen Rechner:
@@ -199,14 +217,14 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: Backup und Wiederherstellung.
-- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import.
+- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import mit einem echten Export (bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 
 - Schilddrüsen-Erklärtexte einbinden, danach Blutbild-Texte
 - Körperkarte mit Organstatus (Schilddrüse zuerst)
 - Jostel-TSH-Index mit Hinweis, die Formeln für SPINA-GT und GD folgen nach Prüfung der Quelle
-- Apple-Health-Import (Schlaf, Puls, HRV) und Yazio-Daten
+- Apple-Health-Daten automatisch vom iPhone übernehmen, dazu Yazio-Daten
 
 ## Lizenz
 
@@ -216,7 +234,7 @@ Die verwendeten Pakete behalten ihre eigenen Lizenzen. Die wichtigsten:
 
 | Paket | Lizenz |
 | --- | --- |
-| Express, multer, better-sqlite3 | MIT |
+| Express, multer, better-sqlite3, yauzl | MIT |
 | bcryptjs | BSD-3-Clause |
 | React, Chart.js, react-chartjs-2 | MIT |
 | lucide-react (Symbole) | ISC |

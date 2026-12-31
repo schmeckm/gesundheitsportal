@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LogOut, Stethoscope } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
-import { Verlauf, Chat, Befund, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
+import { Verlauf, Chat, Befund, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
@@ -44,6 +44,7 @@ export default function App() {
         <Chat />
         <Verlaeufe key={'t' + refresh} />
         <Befund onDone={bump} />
+        <AppleHealth onDone={bump} />
         <Einnahme onSaved={bump} />
         <Profil />
         <Auswertung />
