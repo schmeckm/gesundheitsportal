@@ -199,6 +199,7 @@ Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. 
 
 ```bash
 npm test                        # Tests des Servers
+cd client && npm test           # Tests der Oberfläche
 cd client && npm run dev        # Oberfläche mit automatischem Neuladen
 ```
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { MessageCircle, Upload, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
+import { Markdown } from './markdown.js';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -74,8 +75,11 @@ export function Chat() {
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
 
+  // Zur letzten Frage scrollen, damit lange Antworten von oben gelesen werden
   useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    const el = box.current;
+    const mine = el?.querySelectorAll('.msg.me');
+    if (mine?.length) el.scrollTop = mine[mine.length - 1].offsetTop - el.offsetTop - 4;
   }, [msgs]);
 
   async function send() {
@@ -97,7 +101,7 @@ export function Chat() {
   return (
     <Card title="Dr. Assistant" icon={<MessageCircle size={16} />}>
       <div className="chat" ref={box}>
-        {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.text}</div>)}
+        {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.who === 'me' ? m.text : <Markdown text={m.text} />}</div>)}
       </div>
       <form className="row" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input className="input grow" placeholder="Frag mich etwas …" value={text} onChange={(e) => setText(e.target.value)} />
@@ -336,7 +340,7 @@ export function Auswertung() {
           )) : <div>Noch keine Paare</div>}
         </div>
       )}
-      {explain && <div className="explain">{explain}</div>}
+      {explain && <div className="explain"><Markdown text={explain} /></div>}
     </Card>
   );
 }
