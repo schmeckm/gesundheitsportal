@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
 
 const dbPath = process.env.DB_PATH || './data/health.db';
@@ -34,8 +35,6 @@ CREATE TABLE IF NOT EXISTS measurements (
   lab TEXT,
   source TEXT NOT NULL DEFAULT 'lab'
 );
-
-CREATE INDEX IF NOT EXISTS idx_meas_param ON measurements(parameter, measured_on);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_apple_unique
   ON measurements(parameter, measured_on) WHERE source = 'apple';
@@ -147,4 +146,156 @@ if (!docCols.includes('page')) db.exec('ALTER TABLE documents ADD COLUMN page IN
 // Woher der Referenzbereich stammt, wenn er nicht vom Labor kommt
 if (!db.prepare('PRAGMA table_info(measurements)').all().some((c) => c.name === 'ref_source')) {
   db.exec('ALTER TABLE measurements ADD COLUMN ref_source TEXT');
+}
+
+// ---- Überblick (diagnoses.js), Arztberichte (reports.js), Fragen (questions.js) ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS diagnoses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  since_year INTEGER
+);
+-- Nur die letzte Fassung (id = 1)
+CREATE TABLE IF NOT EXISTS recommendations (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  created_at TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  items TEXT NOT NULL
+);
+`);
+
+// Nachrüsten: Verweis auf den Arztbericht, aus dem die Diagnose übernommen wurde
+const historyCols = db.prepare('PRAGMA table_info(diagnoses)').all().map((c) => c.name);
+for (const [col, type] of [['document_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['source_label', 'TEXT'], ['source_day', 'TEXT'], ['quote', 'TEXT']]) {
+  if (!historyCols.includes(col)) db.exec(`ALTER TABLE diagnoses ADD COLUMN ${col} ${type}`);
+}
+
+// Nachrüsten: Krankheitshistorie. kind = diagnose, eingriff oder ereignis, nur Diagnosen haben einen Status (sonst leer).
+// begin_on und end_on siehe partial-date.js. begin_on ersetzt since_year, die alte Spalte wird nicht mehr gelesen.
+if (!historyCols.includes('begin_on')) {
+  db.transaction(() => db.exec(`
+    ALTER TABLE diagnoses ADD COLUMN kind TEXT NOT NULL DEFAULT 'diagnose';
+    ALTER TABLE diagnoses ADD COLUMN end_on TEXT;
+    ALTER TABLE diagnoses ADD COLUMN note TEXT;
+    ALTER TABLE diagnoses ADD COLUMN begin_on TEXT;
+    UPDATE diagnoses SET begin_on = CAST(since_year AS TEXT) WHERE since_year IS NOT NULL;
+  `))();
+}
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS medications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  dose TEXT,
+  status TEXT NOT NULL,
+  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+  source_label TEXT,
+  source_day TEXT,
+  quote TEXT
+);
+CREATE TABLE IF NOT EXISTS checkups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  due_on TEXT,
+  done_on TEXT,
+  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+  source_label TEXT,
+  source_day TEXT,
+  quote TEXT
+);
+`);
+
+// Nachrüsten: fester Termin mit Uhrzeit und Notiz. reminded_for = Termin, für den der Telegram-Hinweis schon raus ist.
+const checkupCols = db.prepare('PRAGMA table_info(checkups)').all().map((c) => c.name);
+for (const col of ['due_time', 'note', 'reminded_for']) {
+  if (!checkupCols.includes(col)) db.exec(`ALTER TABLE checkups ADD COLUMN ${col} TEXT`);
+}
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0
+);
+`);
+
+// ---- Personen-Kennung ----
+// Jede Zeile mit persönlichen Daten gehört einer Person (Spalte person_id).
+// LESEN:     Eine Sicht mit demselben Namen verdeckt jede Tabelle und zeigt nur die Zeilen der Person aus asPerson().
+//            «FROM measurements» liefert also nie fremde Daten. Ohne gesetzte Person bricht die Abfrage ab.
+// SCHREIBEN: Sichten sind nicht beschreibbar. Deshalb main.<tabelle> nennen, person_id = person() eintragen und danach filtern.
+// Neue Tabellen mit persönlichen Daten gehören in PERSONAL, sonst schlägt test/persons.test.js fehl.
+export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
+export const PERSONAL = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
+  'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions'];
+
+const scope = new AsyncLocalStorage();
+export const asPerson = (id, fn) => scope.run(id, fn);
+db.function('person', { deterministic: true }, () => {
+  const id = scope.getStore();
+  if (!Number.isInteger(id)) throw new Error('Datenzugriff ohne angemeldete Person');
+  return id;
+});
+
+const columnsOf = (table) => db.prepare(`PRAGMA main.table_info(${table})`).all().map((c) => c.name);
+
+// Diese Tabellen brauchen einen neuen Schlüssel, zum Beispiel ein Check-in pro Tag und Person
+const PERSON = 'person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE';
+const REBUILD = {
+  checkins: `day TEXT NOT NULL, energie INTEGER, stimmung INTEGER, schlaf INTEGER, konzentration INTEGER, regionen TEXT, notiz TEXT, ${PERSON}, PRIMARY KEY (person_id, day)`,
+  profile: `key TEXT NOT NULL, value TEXT, ${PERSON}, PRIMARY KEY (person_id, key)`,
+  favorites: `parameter TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id, parameter)`,
+  gmail_account: `data BLOB NOT NULL, ${PERSON}, PRIMARY KEY (person_id)`,
+  gmail_imports: `message_id TEXT NOT NULL, part_id TEXT NOT NULL, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, ${PERSON}, PRIMARY KEY (person_id, message_id, part_id)`,
+  recommendations: `created_at TEXT NOT NULL, fingerprint TEXT NOT NULL, items TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id)`,
+};
+
+// Einmalige Umstellung in einer Transaktion: Geht etwas schief oder fehlt danach eine Zeile, bleibt die Datenbank, wie sie war.
+function addPersons() {
+  db.exec(`
+    CREATE TABLE persons (id INTEGER PRIMARY KEY AUTOINCREMENT);
+    INSERT INTO persons (id) VALUES (${OWNER});
+    ALTER TABLE users ADD COLUMN person_id INTEGER REFERENCES persons(id) ON DELETE CASCADE;
+  `);
+  // Bisher gab es nur einen Benutzer. Weitere, von Hand angelegte, bekämen eine eigene leere Akte.
+  db.prepare('SELECT username FROM users ORDER BY rowid').all().forEach(({ username }, i) => {
+    const id = i === 0 ? OWNER : db.prepare('INSERT INTO persons DEFAULT VALUES').run().lastInsertRowid;
+    db.prepare('UPDATE users SET person_id = ? WHERE username = ?').run(id, username);
+  });
+  db.exec('CREATE UNIQUE INDEX idx_users_person ON users(person_id)');
+
+  for (const table of PERSONAL) {
+    const count = () => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+    const before = count();
+    if (REBUILD[table]) {
+      db.exec(`CREATE TABLE ${table}_neu (${REBUILD[table]})`);
+      const old = columnsOf(table);
+      const keep = columnsOf(`${table}_neu`).filter((c) => old.includes(c)).join(', ');
+      if (table === 'gmail_account') db.exec('INSERT INTO gmail_account_neu (data, person_id) SELECT data, person_id FROM gmail_account JOIN users USING (username)');
+      else db.exec(`INSERT INTO ${table}_neu (${keep}, person_id) SELECT ${keep}, ${OWNER} FROM ${table}`);
+      db.exec(`DROP TABLE ${table}; ALTER TABLE ${table}_neu RENAME TO ${table}`);
+    } else {
+      db.exec(`
+        ALTER TABLE ${table} ADD COLUMN person_id INTEGER REFERENCES persons(id) ON DELETE CASCADE;
+        UPDATE ${table} SET person_id = ${OWNER};
+        CREATE TRIGGER ${table}_person BEFORE INSERT ON ${table} WHEN NEW.person_id IS NULL
+          BEGIN SELECT RAISE(ABORT, 'person_id fehlt'); END;
+      `);
+    }
+    if (count() < before && table !== 'gmail_account') throw new Error(`Umstellung abgebrochen, in ${table} fehlen Einträge.`);
+  }
+  db.exec(`
+    DROP INDEX IF EXISTS idx_meas_param;
+    CREATE INDEX idx_meas_person ON measurements(person_id, parameter, measured_on);
+    DROP INDEX idx_apple_unique;
+    CREATE UNIQUE INDEX idx_apple_unique ON measurements(person_id, parameter, measured_on) WHERE source = 'apple';
+  `);
+}
+if (!columnsOf('users').includes('person_id')) db.transaction(addPersons).immediate();
+
+db.pragma('temp_store = MEMORY');
+for (const table of PERSONAL) {
+  const cols = columnsOf(table).filter((c) => c !== 'person_id').join(', ');
+  db.exec(`CREATE TEMP VIEW ${table} AS SELECT ${cols} FROM main.${table} WHERE person_id = person()`);
 }

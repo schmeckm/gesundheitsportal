@@ -48,8 +48,8 @@ test('Überblick: Diagnosen und Empfehlungen', async (t) => {
   assert.partialDeepStrictEqual(changed.data.diagnoses[1], { id: dx[1].id, name: 'Testdiagnose A', status: 'frueher', begin_on: null, document_id: null });
 
   db = new Database(env.DB_PATH);
-  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, lab, source) VALUES ('2020-01-01', 'Testwert', 9, 'mmol/l', 5, 'Geheimlabor', 'lab')").run();
-  db.prepare("INSERT INTO intakes (medication, taken_at) VALUES ('Geheimpräparat', '2020-01-01')").run();
+  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, lab, source, person_id) VALUES ('2020-01-01', 'Testwert', 9, 'mmol/l', 5, 'Geheimlabor', 'lab', 1)").run();
+  db.prepare("INSERT INTO intakes (medication, taken_at, person_id) VALUES ('Geheimpräparat', '2020-01-01', 1)").run();
 
   const ok = { kategorie: 'ernaehrung', titel: 'Testtitel', text: 'Iss abwechslungsreich.', basis: ['L1', 'D999', 'L1'] };
   answer([

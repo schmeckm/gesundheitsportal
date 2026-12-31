@@ -38,13 +38,13 @@ test('Arzttermin: Fragen verwalten, Zusammenfassung mit Verlauf und Medikamenten
   assert.deepEqual((await summary()).fragen, []);
 
   db = new Database(env.DB_PATH);
-  const add = db.prepare('INSERT INTO measurements (measured_on, parameter, value, value_text, unit, ref_high, source) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const add = db.prepare('INSERT INTO measurements (measured_on, parameter, value, value_text, unit, ref_high, source, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, 1)');
   add.run('2020-02-01', 'Testwert', 5, null, 'mg/l', 4, 'lab');
   add.run('2020-01-01', 'Testwert', 1, '< 1', 'mg/l', 4, 'lab');
   add.run('unbekannt', 'Testwert', 2, null, 'mg/l', 4, 'lab');
   add.run('2020-01-01', 'Testprobe', null, 'negativ', null, null, 'lab');
   add.run('2020-01-01', 'Schritte', 100, null, null, null, 'apple');
-  db.prepare("INSERT INTO medications (name, dose, status, source_label, source_day) VALUES ('Testmittel B', '1 mg', 'aktuell', 'Testbericht', '2020-01-05')").run();
+  db.prepare("INSERT INTO medications (name, dose, status, source_label, source_day, person_id) VALUES ('Testmittel B', '1 mg', 'aktuell', 'Testbericht', '2020-01-05', 1)").run();
   for (const [dose, day] of [['5 mg', '2020-01-01'], ['10 mg', '2020-01-02'], ['', '2020-01-03']]) {
     await call('POST', '/api/intakes', { medication: 'Testmittel A', dose, taken_at: `${day}T08:00` }, cookie);
   }

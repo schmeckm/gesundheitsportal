@@ -92,11 +92,13 @@ test('Ernährung geht nicht an die Anthropic-API, erscheint aber im Portal', asy
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-auto-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   process.env.DB_PATH = path.join(dir, 't.db');
-  const { db } = await import('../src/db.js');
-  const { buildSummary } = await import('../src/analysis.js');
-  const { bodyView } = await import('../src/body.js');
+  const { db, asPerson } = await import('../src/db.js');
+  const analysis = await import('../src/analysis.js');
+  const body = await import('../src/body.js');
+  const buildSummary = (o) => asPerson(1, () => analysis.buildSummary(o));
+  const bodyView = () => asPerson(1, body.bodyView);
   const today = new Date().toISOString().slice(0, 10);
-  const add = db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source) VALUES (?, ?, ?, ?, ?)");
+  const add = db.prepare("INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id) VALUES (?, ?, ?, ?, ?, 1)");
   add.run(today, 'Schritte', 5000, 'Schritte', 'apple');
   add.run(today, 'Zucker (Ernährung)', 40, 'g', 'apple');
   add.run(today, 'Testwert', 1, 'mg/l', 'lab');

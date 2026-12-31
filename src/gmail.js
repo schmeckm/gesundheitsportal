@@ -20,9 +20,9 @@ export class GmailError extends Error {
   }
 }
 
-// ---- Zugangsdaten: { client_id, client_secret, refresh_token, email, expired } ----
-function load(user) {
-  const row = db.prepare('SELECT data FROM gmail_account WHERE username = ?').get(user);
+// ---- Zugangsdaten der angemeldeten Person: { client_id, client_secret, refresh_token, email, expired } ----
+function load() {
+  const row = db.prepare('SELECT data FROM gmail_account').get();
   if (!row) return {};
   try {
     return JSON.parse(decrypt(row.data).toString('utf8'));
@@ -30,13 +30,13 @@ function load(user) {
     return {}; // APP_ENCRYPTION_KEY wurde geändert: neu einrichten
   }
 }
-function save(user, data) {
-  db.prepare('INSERT INTO gmail_account (username, data) VALUES (?, ?) ON CONFLICT(username) DO UPDATE SET data = excluded.data')
-    .run(user, encrypt(Buffer.from(JSON.stringify(data))));
+function save(data) {
+  db.prepare('INSERT INTO main.gmail_account (data, person_id) VALUES (?, person()) ON CONFLICT(person_id) DO UPDATE SET data = excluded.data')
+    .run(encrypt(Buffer.from(JSON.stringify(data))));
 }
-const log = (field) => db.prepare("INSERT INTO audit_log (entity, parameter, field, source) VALUES ('gmail', 'Gmail', ?, 'manuell')").run(field);
+const log = (field) => db.prepare("INSERT INTO main.audit_log (entity, parameter, field, source, person_id) VALUES ('gmail', 'Gmail', ?, 'manuell', person())").run(field);
 
-// Zugriffstoken gelten rund eine Stunde und bleiben nur im Arbeitsspeicher
+// user ist ab hier die Personen-Kennung. Zugriffstoken gelten rund eine Stunde und bleiben nur im Arbeitsspeicher
 const access = new Map();
 // Laufende Anmeldungen: state -> { user, verifier, redirect, expires }
 const pending = new Map();
@@ -55,14 +55,14 @@ const form = (params) => ({ method: 'POST', body: new URLSearchParams(params) })
 async function accessToken(user) {
   const cached = access.get(user);
   if (cached && cached.expires > Date.now()) return cached.token;
-  const acc = load(user);
+  const acc = load();
   if (!acc.refresh_token) throw new GmailError(409, 'Gmail ist nicht verbunden.');
   const r = await google(TOKEN_URL, form({
     client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: acc.refresh_token, grant_type: 'refresh_token',
   }));
   if (!r.ok) {
     if (r.body.error === 'invalid_grant') {
-      save(user, { ...acc, refresh_token: undefined, expired: true });
+      save({ ...acc, refresh_token: undefined, expired: true });
       throw new GmailError(409, 'Die Anmeldung bei Google ist abgelaufen oder wurde entzogen. Bitte neu verbinden.');
     }
     throw tokenError(r);
@@ -193,7 +193,7 @@ export function gmailRoutes(app, storeAndRead) {
   };
 
   app.get('/api/gmail', (req, res) => {
-    const acc = load(req.user);
+    const acc = load();
     res.json({ configured: !!acc.client_id, connected: !!acc.refresh_token, email: acc.refresh_token ? acc.email : null, expired: !!acc.expired });
   });
 
@@ -202,20 +202,20 @@ export function gmailRoutes(app, storeAndRead) {
     const secret = String(req.body?.client_secret || '').trim();
     if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return res.status(400).json({ error: 'Die Client-ID endet auf .apps.googleusercontent.com.' });
     if (!secret || secret.length > 200) return res.status(400).json({ error: 'Der Clientschlüssel fehlt.' });
-    if (load(req.user).refresh_token) return res.status(409).json({ error: 'Bitte zuerst die bestehende Verbindung trennen.' });
-    save(req.user, { client_id: id, client_secret: secret });
+    if (load().refresh_token) return res.status(409).json({ error: 'Bitte zuerst die bestehende Verbindung trennen.' });
+    save({ client_id: id, client_secret: secret });
     res.json({ ok: true });
   });
 
   app.delete('/api/gmail/client', (req, res) => {
-    if (load(req.user).refresh_token) return res.status(409).json({ error: 'Bitte zuerst die Verbindung trennen.' });
-    db.prepare('DELETE FROM gmail_account WHERE username = ?').run(req.user);
+    if (load().refresh_token) return res.status(409).json({ error: 'Bitte zuerst die Verbindung trennen.' });
+    db.prepare('DELETE FROM main.gmail_account WHERE person_id = person()').run();
     res.json({ ok: true });
   });
 
   // Anmeldung beginnen: liefert die Adresse der Google-Seite
   app.post('/api/gmail/login', json, (req, res) => {
-    const acc = load(req.user);
+    const acc = load();
     if (!acc.client_id) return res.status(409).json({ error: 'Zuerst die Zugangsdaten eintragen.' });
     let origin;
     try { origin = new URL(req.headers.origin); } catch { return res.status(400).json({ error: 'Adresse des Portals nicht erkannt.' }); }
@@ -226,7 +226,7 @@ export function gmailRoutes(app, storeAndRead) {
     const state = crypto.randomBytes(32).toString('base64url');
     const verifier = crypto.randomBytes(32).toString('base64url');
     const redirect = `${origin.origin}/gmail`;
-    pending.set(state, { user: req.user, verifier, redirect, expires: Date.now() + 15 * 60 * 1000 });
+    pending.set(state, { user: req.person, verifier, redirect, expires: Date.now() + 15 * 60 * 1000 });
     res.json({
       url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
         client_id: acc.client_id, redirect_uri: redirect, response_type: 'code', scope: SCOPE, state,
@@ -240,8 +240,8 @@ export function gmailRoutes(app, storeAndRead) {
   app.post('/api/gmail/connect', json, route(async (req, res) => {
     const p = pending.get(String(req.body?.state || ''));
     pending.delete(String(req.body?.state || ''));
-    if (!p || p.user !== req.user || p.expires < Date.now()) throw new GmailError(400, 'Diese Anmeldung ist abgelaufen. Bitte nochmal auf «Mit Google verbinden» klicken.');
-    const acc = load(req.user);
+    if (!p || p.user !== req.person || p.expires < Date.now()) throw new GmailError(400, 'Diese Anmeldung ist abgelaufen. Bitte nochmal auf «Mit Google verbinden» klicken.');
+    const acc = load();
     const r = await google(TOKEN_URL, form({
       client_id: acc.client_id || '', client_secret: acc.client_secret || '', code: String(req.body?.code || ''),
       code_verifier: p.verifier, grant_type: 'authorization_code', redirect_uri: p.redirect,
@@ -251,20 +251,20 @@ export function gmailRoutes(app, storeAndRead) {
       throw new GmailError(400, 'Google hat keinen Lesezugriff auf Gmail erteilt. Bitte nochmal verbinden und den Haken bei Gmail setzen.');
     }
     // Erst speichern, dann die Adresse abfragen: Ist die Gmail-API noch nicht aktiv, bleibt die Verbindung bestehen
-    remember(req.user, r.body);
+    remember(req.person, r.body);
     const next = { client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: r.body.refresh_token };
-    save(req.user, next);
+    save(next);
     log('verbunden');
-    const profile = await gmail(req.user, '/profile', { fields: 'emailAddress' });
-    save(req.user, { ...next, email: profile.emailAddress });
+    const profile = await gmail(req.person, '/profile', { fields: 'emailAddress' });
+    save({ ...next, email: profile.emailAddress });
     res.json({ ok: true });
   }));
 
   app.post('/api/gmail/disconnect', json, route(async (req, res) => {
-    const acc = load(req.user);
-    access.delete(req.user);
+    const acc = load();
+    access.delete(req.person);
     if (!acc.refresh_token) return res.json({ ok: true, revoked: true });
-    save(req.user, { client_id: acc.client_id, client_secret: acc.client_secret });
+    save({ client_id: acc.client_id, client_secret: acc.client_secret });
     log('getrennt');
     const r = await google(REVOKE_URL, form({ token: acc.refresh_token })).catch(() => ({ ok: false }));
     // invalid_token: war bei Google schon entzogen
@@ -272,7 +272,7 @@ export function gmailRoutes(app, storeAndRead) {
   }));
 
   app.post('/api/gmail/search', json, route(async (req, res) => {
-    res.json(await search(req.user, req.body?.term, String(req.body?.page || '')));
+    res.json(await search(req.person, req.body?.term, String(req.body?.page || '')));
   }));
 
   // Ein Anhang pro Aufruf. Kostet wie das Hochladen einen Aufruf der Anthropic-API.
@@ -280,9 +280,9 @@ export function gmailRoutes(app, storeAndRead) {
     const messageId = String(req.body?.message_id || '');
     const partId = String(req.body?.part_id || '');
     if (!/^[\w-]+$/.test(messageId) || !/^[\d.]*$/.test(partId)) throw new GmailError(400, 'Keine gültige Auswahl');
-    const file = await download(req.user, messageId, partId);
+    const file = await download(req.person, messageId, partId);
     const ornamentId = await storeAndRead(file, res); // nur bei einem Ornament-Export, dort hat jeder Befund einen eigenen Fingerabdruck
-    db.prepare('INSERT OR REPLACE INTO gmail_imports (message_id, part_id, document_id) SELECT ?, ?, id FROM documents WHERE id = ? OR fingerprint = ? LIMIT 1')
+    db.prepare('INSERT OR REPLACE INTO main.gmail_imports (message_id, part_id, document_id, person_id) SELECT ?, ?, id, person() FROM documents WHERE id = ? OR fingerprint = ? LIMIT 1')
       .run(messageId, partId, Number.isInteger(ornamentId) ? ornamentId : null, fingerprint(file.buffer));
   }));
 }

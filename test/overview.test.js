@@ -24,8 +24,8 @@ test('Übersicht: Tageswerte, BMI aus dem Profil und Favoriten', async (t) => {
   const fav = async (body, c = cookie) => (await call('PUT', '/api/favorites', body, c)).status;
 
   db = new Database(env.DB_PATH);
-  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source) VALUES ('2020-01-01', 'Gewicht', 80, 'kg', 'apple')").run();
-  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, source) VALUES ('2020-01-01', 'Testwert', 5, 'mg/l', 4, 'lab')").run();
+  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source, person_id) VALUES ('2020-01-01', 'Gewicht', 80, 'kg', 'apple', 1)").run();
+  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, source, person_id) VALUES ('2020-01-01', 'Testwert', 5, 'mg/l', 4, 'lab', 1)").run();
   assert.deepEqual((await trends()).series.map((s) => s.parameter), ['Gewicht', 'Testwert']);
 
   await call('PUT', '/api/profile', { height_cm: 200 }, cookie);

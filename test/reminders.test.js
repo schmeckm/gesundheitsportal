@@ -8,7 +8,7 @@ import express from 'express';
 // Alle Termine sind erfunden. Es gibt kein echtes Telegram, fetch dorthin ist ersetzt.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-term-'));
 process.env.DB_PATH = path.join(dir, 't.db');
-const { db } = await import('../src/db.js');
+const { db, asPerson } = await import('../src/db.js');
 const { remindersRouter, cleanAppointment, dueAppointments, tick, weekKey } = await import('../src/reminders.js');
 const { reportsRouter, checkupReminders } = await import('../src/reports.js');
 const { buildCalendar, zurichToDate, addDays, localNow } = await import('../src/calendar.js');
@@ -44,9 +44,9 @@ test('Termin prüfen', () => {
 });
 
 test('Termine anlegen, verschieben, herunterladen und erledigen', async (t) => {
-  const app = express().use('/api', reportsRouter, remindersRouter);
+  const app = express().use((req, res, next) => asPerson(1, next)).use('/api', reportsRouter, remindersRouter);
   const srv = app.listen(0);
-  t.after(() => { srv.close(); db.exec('DELETE FROM checkups'); });
+  t.after(() => { srv.close(); db.exec('DELETE FROM main.checkups'); });
   const call = (method, p, body) => fetch(`http://127.0.0.1:${srv.address().port}/api${p}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const today = localNow().slice(0, 10);
   const day = addDays(today, 3);
@@ -55,7 +55,7 @@ test('Termine anlegen, verschieben, herunterladen und erledigen', async (t) => {
   const { id } = checkups[0];
   assert.partialDeepStrictEqual(checkups, [{ name: 'Blutabnahme', due_on: day, due_time: '08:30', note: 'nüchtern', source_label: null }]);
   const de = day.split('-').reverse().join('.');
-  assert.deepEqual(checkupReminders(), [`Blutabnahme: Termin am ${de} um 08:30 Uhr.`]);
+  assert.deepEqual(asPerson(1, checkupReminders), [`Blutabnahme: Termin am ${de} um 08:30 Uhr.`]);
 
   const ics = await call('GET', `/checkups/${id}/kalender.ics`);
   assert.match(ics.headers.get('content-type'), /text\/calendar/);
@@ -64,12 +64,12 @@ test('Termine anlegen, verschieben, herunterladen und erledigen', async (t) => {
 
   assert.equal((await call('PATCH', `/checkups/${id}`, { name: 'Blutabnahme', due_on: '2020-01-01' })).status, 400);
   assert.equal((await call('PATCH', `/checkups/${id}`, { name: 'Blutabnahme', due_on: addDays(day, 1) })).status, 200);
-  assert.equal(db.prepare('SELECT due_time FROM checkups').get().due_time, null);
-  assert.deepEqual(db.prepare("SELECT field FROM audit_log WHERE entity = 'checkup'").all().map((r) => r.field), ['neu', 'Termin', 'Notiz']);
+  assert.equal(db.prepare('SELECT due_time FROM main.checkups').get().due_time, null);
+  assert.deepEqual(db.prepare("SELECT field FROM main.audit_log WHERE entity = 'checkup'").all().map((r) => r.field), ['neu', 'Termin', 'Notiz']);
 
   await call('PUT', `/checkups/${id}`, { done: true });
   assert.equal((await call('GET', '/kalender.ics')).status, 404);
-  assert.deepEqual(checkupReminders(), []);
+  assert.deepEqual(asPerson(1, checkupReminders), []);
 });
 
 test('Telegram-Hinweise nach Uhrzeit: einmal, nachgeholt, ohne Bezeichnung', async (t) => {
@@ -84,9 +84,9 @@ test('Telegram-Hinweise nach Uhrzeit: einmal, nachgeholt, ohne Bezeichnung', asy
   const realError = console.error;
   console.error = () => {};
   t.after(() => { globalThis.fetch = real; console.error = realError; delete process.env.TELEGRAM_BOT_TOKEN; delete process.env.TELEGRAM_CHAT_ID; });
-  const add = db.prepare('INSERT INTO checkups (name, due_on, due_time) VALUES (?, ?, ?)');
+  const add = db.prepare('INSERT INTO main.checkups (name, due_on, due_time, person_id) VALUES (?, ?, ?, 1)');
   add.run('Geheime Kontrolle', '2027-01-06', '08:30');
-  const run = (day, time) => tick(() => 1, zurich(day, time));
+  const run = (day, time) => asPerson(1, () => tick(() => 1, zurich(day, time)));
 
   // Ohne Einrichtung geht nichts hinaus und nichts gilt als erledigt
   await run('2027-01-05', '09:00');
@@ -115,9 +115,9 @@ test('Telegram-Hinweise nach Uhrzeit: einmal, nachgeholt, ohne Bezeichnung', asy
   assert.deepEqual(sent.slice(1), ['Gesundheitsportal: Ein Termin oder eine Kontrolle steht an: morgen um 08:30 Uhr. Details stehen im Portal.']);
 
   // Verschoben zählt neu, Vergangenes am selben Tag nicht mehr
-  db.prepare("UPDATE checkups SET due_time = '10:00'").run();
+  db.prepare("UPDATE main.checkups SET due_time = '10:00'").run();
   add.run('Zweite', '2027-01-07', null);
-  assert.equal(dueAppointments(zurich('2027-01-06', '10:30')).length, 1);
+  assert.equal(asPerson(1, () => dueAppointments(zurich('2027-01-06', '10:30'))).length, 1);
   await run('2027-01-06', '09:00');
   assert.match(sent[2], /2 Termine oder Kontrollen stehen an: heute um 10:00 Uhr, morgen\./);
   assert.ok(!sent.join().includes('Geheim'));

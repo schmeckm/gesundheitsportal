@@ -23,14 +23,14 @@ export function cleanAppointment(body, today, old = null) {
 
 export const remindersRouter = express.Router();
 const json = express.json({ limit: '5kb' });
-const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('checkup', ?, ?, ?, ?, ?, 'manuell')");
+const log = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES ('checkup', ?, ?, ?, ?, ?, 'manuell', person())");
 const today = () => localNow().slice(0, 10);
 
 remindersRouter.post('/checkups', json, (req, res) => {
   const { item, error } = cleanAppointment(req.body, today());
   if (error) return res.status(400).json({ error });
   db.transaction(() => {
-    const id = db.prepare('INSERT INTO checkups (name, due_on, due_time, note) VALUES (@name, @due_on, @due_time, @note)').run(item).lastInsertRowid;
+    const id = db.prepare('INSERT INTO main.checkups (name, due_on, due_time, note, person_id) VALUES (@name, @due_on, @due_time, @note, person())').run(item).lastInsertRowid;
     log.run(id, item.name, 'neu', null, whenText(item));
   })();
   res.json(items());
@@ -42,7 +42,7 @@ remindersRouter.patch('/checkups/:id', json, (req, res) => {
   const { item, error } = cleanAppointment(req.body, today(), old);
   if (error) return res.status(400).json({ error });
   db.transaction(() => {
-    db.prepare('UPDATE checkups SET name = @name, due_on = @due_on, due_time = @due_time, note = @note WHERE id = @id').run({ ...item, id: old.id });
+    db.prepare('UPDATE main.checkups SET name = @name, due_on = @due_on, due_time = @due_time, note = @note WHERE person_id = person() AND id = @id').run({ ...item, id: old.id });
     for (const [field, from, to] of [['Name', old.name, item.name], ['Termin', whenText(old), whenText(item)], ['Notiz', old.note, item.note]]) {
       if (from !== to) log.run(old.id, old.name, field, from, to);
     }
@@ -90,7 +90,7 @@ export function appointmentText(list, now = new Date()) {
   return `Gesundheitsportal: ${what}: ${list.map(part).join(', ')}. Details stehen im Portal.`;
 }
 
-const setProfile = db.prepare('INSERT INTO profile (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+const setProfile = db.prepare('INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value');
 
 // Montag dieser Woche, sobald es dort 8 Uhr war
 export function weekKey(now = new Date()) {
@@ -107,7 +107,7 @@ export async function tick(countReminders, now = new Date()) {
     // Erst nach dem Versand merken. Ist Telegram nicht erreichbar, folgt beim nächsten Durchlauf ein neuer Versuch.
     const due = dueAppointments(now);
     if (due.length && await notify(appointmentText(due, now))) {
-      for (const c of due) db.prepare('UPDATE checkups SET reminded_for = ? WHERE id = ?').run(whenText(c), c.id);
+      for (const c of due) db.prepare('UPDATE main.checkups SET reminded_for = ? WHERE person_id = person() AND id = ?').run(whenText(c), c.id);
     }
     const week = weekKey(now);
     if (week && db.prepare("SELECT value FROM profile WHERE key = 'last_weekly'").get()?.value !== week) {

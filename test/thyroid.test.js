@@ -81,8 +81,8 @@ test('Eintragen, doppelte Werte, Löschen und Chronologie', async (t) => {
 
   db = new Database(env.DB_PATH);
   // Schon eingelesener Befund mit eigener Schreibweise
-  db.prepare("INSERT INTO documents (id, filename, mime, stored_path, doc_date, status) VALUES (1, 't.pdf', 'application/pdf', '', '2020-01-01', 'done')").run();
-  const lab = db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value, unit) VALUES (1, '2020-01-01', 'TSH basal', 2, 'mIU/l')").run().lastInsertRowid;
+  db.prepare("INSERT INTO documents (id, filename, mime, stored_path, doc_date, status, person_id) VALUES (1, 't.pdf', 'application/pdf', '', '2020-01-01', 'done', 1)").run();
+  const lab = db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value, unit, person_id) VALUES (1, '2020-01-01', 'TSH basal', 2, 'mIU/l', 1)").run().lastInsertRowid;
 
   const tsh = { value: '2,0', unit: 'mU/l' };
   const ft4 = { value: '15', unit: 'pmol/l', ref_low: '10', ref_high: '20' };

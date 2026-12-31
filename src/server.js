@@ -7,7 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
-import { db } from './db.js';
+import { AsyncResource } from 'node:async_hooks';
+import { db, OWNER, asPerson } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
@@ -61,8 +62,8 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-passwort', 12);
 if (process.env.APP_USER && process.env.APP_PASSWORD) {
   const n = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   if (n === 0) {
-    db.prepare('INSERT INTO users (username, pass_hash) VALUES (?, ?)')
-      .run(process.env.APP_USER, bcrypt.hashSync(process.env.APP_PASSWORD, 12));
+    db.prepare('INSERT INTO users (username, pass_hash, person_id) VALUES (?, ?, ?)')
+      .run(process.env.APP_USER, bcrypt.hashSync(process.env.APP_PASSWORD, 12), OWNER);
   }
 }
 
@@ -76,9 +77,8 @@ function cookieValue(req) {
 function currentUser(req) {
   const token = cookieValue(req);
   if (!token) return null;
-  const row = db.prepare('SELECT username FROM sessions WHERE token_hash = ? AND expires_at > ?')
-    .get(sha256(token), Date.now());
-  return row ? row.username : null;
+  return db.prepare('SELECT u.username, u.person_id FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
+    .get(sha256(token), Date.now()) || null;
 }
 
 // Fehlversuche pro IP: 5 in 15 Minuten
@@ -93,9 +93,9 @@ function tooManyFailures(ip) {
 app.get('/healthz', (req, res) => res.send('ok'));
 
 app.get('/api/me', (req, res) => {
-  const username = currentUser(req);
-  if (!username) return res.status(401).json({ error: 'Nicht angemeldet' });
-  res.json({ username });
+  const user = currentUser(req);
+  if (!user) return res.status(401).json({ error: 'Nicht angemeldet' });
+  res.json({ username: user.username });
 });
 
 app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
@@ -135,7 +135,7 @@ app.post('/api/logout', (req, res) => {
 
 // ---- Automatischer Apple-Import (App Health Auto Export) ----
 // Die App kann sich nicht anmelden. Dieser eine Weg prüft deshalb statt der Sitzung den Schlüssel IMPORT_TOKEN,
-// und zwar bevor der Inhalt gelesen wird. Er kann nur Tageswerte schreiben, nichts lesen.
+// und zwar bevor der Inhalt gelesen wird. Er kann nur Tageswerte der ersten Person schreiben, nichts lesen.
 app.post('/api/import/apple', (req, res, next) => {
   if (!IMPORT_TOKEN) return res.status(403).json({ error: 'Der automatische Import ist nicht eingerichtet (IMPORT_TOKEN fehlt).' });
   if (!validToken(req.headers.authorization, IMPORT_TOKEN)) return res.status(401).json({ error: 'Falscher Import-Schlüssel' });
@@ -152,21 +152,22 @@ app.post('/api/import/apple', (req, res, next) => {
     if (!(err instanceof AppleHealthError)) throw err;
     return res.status(400).json({ error: err.message });
   }
-  db.transaction(() => {
+  asPerson(OWNER, db.transaction(() => {
     for (const r of result.rows) upsertApple.run(r.day, r.parameter, r.value, r.unit);
     if (result.rows.length) {
-      db.prepare("INSERT INTO profile (key, value) VALUES ('apple_auto_last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
+      db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES ('apple_auto_last', ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
     }
-  })();
+  }));
   res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
 });
 
-// Alle übrigen API-Wege verlangen eine gültige Sitzung
+// Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten dieser Person (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
-  const username = currentUser(req);
-  if (!username) return res.status(401).json({ error: 'Anmeldung erforderlich' });
-  req.user = username;
-  next();
+  const user = currentUser(req);
+  if (!user) return res.status(401).json({ error: 'Anmeldung erforderlich' });
+  req.user = user.username;
+  req.person = user.person_id;
+  asPerson(user.person_id, next);
 });
 
 // ---- Passwort ändern. Andere Geräte werden dabei abgemeldet. ----
@@ -192,7 +193,7 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
   db.transaction(() => {
     db.prepare('UPDATE users SET pass_hash = ? WHERE username = ?').run(newHash, req.user);
     db.prepare('DELETE FROM sessions WHERE username = ? AND token_hash != ?').run(req.user, sha256(cookieValue(req)));
-    db.prepare("INSERT INTO audit_log (entity, field, source) VALUES ('user', 'passwort', 'manuell')").run();
+    db.prepare("INSERT INTO main.audit_log (entity, field, source, person_id) VALUES ('user', 'passwort', 'manuell', person())").run();
   })();
   res.json({ ok: true });
 });
@@ -202,25 +203,27 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 // Werte stehen erst ab done in measurements. Verlauf, Auswertung und Dr. Assistant sehen vorher nichts davon.
 
 // Beim Neustart unterbrochene Einlesungen lassen sich so nochmal starten
-db.prepare("UPDATE documents SET status = 'error' WHERE status = 'pending'").run();
+// Beim Start gilt das für alle Personen, deshalb direkt auf main.documents
+db.prepare("UPDATE main.documents SET status = 'error' WHERE status = 'pending'").run();
 
 // Befunde aus der Zeit vor dem Fingerabdruck nachtragen, damit auch sie als doppelt auffallen
-for (const d of db.prepare("SELECT id, stored_path FROM documents WHERE fingerprint IS NULL AND stored_path != ''").all()) {
+for (const d of db.prepare("SELECT id, stored_path FROM main.documents WHERE fingerprint IS NULL AND stored_path != ''").all()) {
   try {
-    db.prepare('UPDATE documents SET fingerprint = ? WHERE id = ?').run(fingerprint(decrypt(fs.readFileSync(d.stored_path))), d.id);
+    db.prepare('UPDATE main.documents SET fingerprint = ? WHERE id = ?').run(fingerprint(decrypt(fs.readFileSync(d.stored_path))), d.id);
   } catch (err) {
     console.error(`Befund ${d.id}: Scan nicht lesbar (${err.code || err.message})`);
   }
 }
 
+// multer verliert den Zusammenhang zur angemeldeten Person, AsyncResource.bind stellt ihn wieder her
 function receiveFile(req, res, next) {
-  upload.single('file')(req, res, (err) => {
+  upload.single('file')(req, res, AsyncResource.bind((err) => {
     if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Die Datei ist grösser als 25 MB.' : err.message });
     if (!req.file) return res.status(400).json({ error: 'Keine Datei' });
     // multer liest Dateinamen als Latin-1, der Browser schickt UTF-8
     req.file.originalname = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
     next();
-  });
+  }));
 }
 
 // Kostet Guthaben: genau ein Aufruf der Anthropic-API. Das Ergebnis wartet danach auf die Prüfung.
@@ -229,12 +232,12 @@ async function readDocument(docId, buffer, mime, res) {
     const draft = adoptNames(draftFromExtraction(await extractDocument(buffer, mime)), labRows());
     const json = JSON.stringify(draft);
     const saved = db
-      .prepare("UPDATE documents SET status = 'review', doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE id = ?")
+      .prepare("UPDATE main.documents SET status = 'review', doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE person_id = person() AND id = ?")
       .run(draft.doc_date || null, draft.provider || null, draft.doc_type, json, json, docId).changes;
     if (!saved) return res.status(410).json({ error: 'Der Befund wurde während des Auslesens gelöscht.' });
     res.json({ id: Number(docId), status: 'review', values: draft.values.length, suggestions: draft.suggestions.length });
   } catch (err) {
-    db.prepare("UPDATE documents SET status = 'error' WHERE id = ?").run(docId);
+    db.prepare("UPDATE main.documents SET status = 'error' WHERE person_id = person() AND id = ?").run(docId);
     res.status(500).json({ error: err.message });
   }
 }
@@ -254,14 +257,14 @@ function storeOrnament(reports, { buffer, mimetype, originalname }) {
         const draft = adoptNames(r.draft, existing);
         const json = JSON.stringify(draft);
         const id = db.prepare(`
-          INSERT INTO documents (filename, mime, fingerprint, origin, page, status, doc_date, provider, doc_type, extraction, draft)
-          VALUES (?, ?, ?, 'ornament', ?, 'review', ?, ?, ?, ?, ?)
+          INSERT INTO main.documents (filename, mime, fingerprint, origin, page, status, doc_date, provider, doc_type, extraction, draft, person_id)
+          VALUES (?, ?, ?, 'ornament', ?, 'review', ?, ?, ?, ?, ?, person())
         `).run(originalname, mimetype, print, r.page, draft.doc_date, draft.provider || null, draft.doc_type, json, json).lastInsertRowid;
         // Eigene Kopie je Befund, damit jeder für sich gelöscht werden kann
         const file = path.join(SCAN_DIR, `${id}.enc`);
         files.push(file);
         fs.writeFileSync(file, encrypt(buffer));
-        db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(file, id);
+        db.prepare('UPDATE main.documents SET stored_path = ? WHERE person_id = person() AND id = ?').run(file, id);
         out.id ??= Number(id);
         out.documents++;
         out.values += draft.values.length;
@@ -301,16 +304,16 @@ async function storeAndRead({ buffer, mimetype, originalname, print = null }, re
     if (same) {
       // Früherer Versuch ist gescheitert: denselben Eintrag weiterverwenden
       docId = same.id;
-      db.prepare("UPDATE documents SET status = 'pending' WHERE id = ?").run(docId);
+      db.prepare("UPDATE main.documents SET status = 'pending' WHERE person_id = person() AND id = ?").run(docId);
     } else {
-      docId = db.prepare('INSERT INTO documents (filename, mime, fingerprint) VALUES (?, ?, ?)').run(originalname, mimetype, print).lastInsertRowid;
+      docId = db.prepare('INSERT INTO main.documents (filename, mime, fingerprint, person_id) VALUES (?, ?, ?, person())').run(originalname, mimetype, print).lastInsertRowid;
     }
     // Original verschlüsselt ablegen
     const storedPath = path.join(SCAN_DIR, `${docId}.enc`);
     fs.writeFileSync(storedPath, encrypt(buffer));
-    db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(storedPath, docId);
+    db.prepare('UPDATE main.documents SET stored_path = ? WHERE person_id = person() AND id = ?').run(storedPath, docId);
   } catch (err) {
-    if (docId) db.prepare("UPDATE documents SET status = 'error' WHERE id = ?").run(docId);
+    if (docId) db.prepare("UPDATE main.documents SET status = 'error' WHERE person_id = person() AND id = ?").run(docId);
     console.error('Befund nicht gespeichert:', err.code || err.message);
     return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
   }
@@ -325,11 +328,11 @@ const MAX_PAGES_MB = 22; // die API nimmt höchstens 32 MB an, und die Übertrag
 const PAGES_TOO_BIG = `Die Seiten sind zusammen grösser als ${MAX_PAGES_MB} MB.`;
 app.post('/api/documents/pages', (req, res, next) => {
   if (Number(req.headers['content-length']) > (MAX_PAGES_MB + 1) * 1024 * 1024) return res.status(413).set('Connection', 'close').json({ error: PAGES_TOO_BIG });
-  upload.array('files', MAX_PAGES)(req, res, (err) => {
+  upload.array('files', MAX_PAGES)(req, res, AsyncResource.bind((err) => {
     if (!err) return next();
     const text = { LIMIT_FILE_SIZE: PAGES_TOO_BIG, LIMIT_UNEXPECTED_FILE: `Höchstens ${MAX_PAGES} Seiten auf einmal.` }[err.code];
     res.status(400).json({ error: text || err.message });
-  });
+  }));
 }, async (req, res) => {
   const files = req.files || [];
   if (files.length < 2) return res.status(400).json({ error: 'Dafür braucht es mindestens zwei Seiten.' });
@@ -364,7 +367,7 @@ app.post('/api/documents/:id/read', async (req, res) => {
   } catch {
     return res.status(500).json({ error: 'Der Scan ist nicht lesbar. Bitte die Datei nochmal hochladen.' });
   }
-  db.prepare("UPDATE documents SET status = 'pending' WHERE id = ?").run(doc.id);
+  db.prepare("UPDATE main.documents SET status = 'pending' WHERE person_id = person() AND id = ?").run(doc.id);
   await readDocument(doc.id, buffer, doc.mime, res);
 });
 
@@ -402,7 +405,7 @@ app.get('/api/documents/:id/review', (req, res) => {
 app.put('/api/documents/:id/review', express.json({ limit: '1mb' }), (req, res) => {
   const doc = reviewDoc(req, res);
   if (!doc) return;
-  db.prepare('UPDATE documents SET draft = ? WHERE id = ?').run(JSON.stringify(cleanDraft(req.body)), doc.id);
+  db.prepare('UPDATE main.documents SET draft = ? WHERE person_id = person() AND id = ?').run(JSON.stringify(cleanDraft(req.body)), doc.id);
   res.json({ ok: true });
 });
 
@@ -410,10 +413,10 @@ const REVIEW_LABEL = { parameter: 'Name', value: 'Wert', unit: 'Einheit', ref_lo
 
 const todayHere = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
 const insertValue = db.prepare(`
-  INSERT INTO measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO main.measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source, person_id)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, person())
 `);
-const logReview = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'prüfung')");
+const logReview = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES (?, ?, ?, ?, ?, ?, 'prüfung', person())");
 
 // Schreibt einen geprüften Entwurf in die Messwerte. Muss in einer Transaktion laufen.
 function saveReview(doc, checked) {
@@ -431,7 +434,7 @@ function saveReview(doc, checked) {
   for (const r of removed) if (!known.has(r.orig)) logReview.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
   const items = applySuggestions(doc.id, draft, logReview);
   const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
-  db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, lab = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
+  db.prepare("UPDATE main.documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, lab = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE person_id = person() AND id = ?")
     .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.lab || null, draft.notes, JSON.stringify(findings), doc.id);
   logReview.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null,
     `${rows.length === 1 ? '1 Wert' : `${rows.length} Werte`}${doubles ? `, ${doubles} doppelt` : ''}${items ? `, ${items} aus dem Bericht` : ''}`);
@@ -528,7 +531,7 @@ app.get('/api/documents/:id/thumb', (req, res) => {
 app.put('/api/documents/:id/thumb', express.raw({ type: 'image/jpeg', limit: '200kb' }), (req, res) => {
   const buf = req.body;
   if (!Buffer.isBuffer(buf) || buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: 'Kein JPEG' });
-  const { changes } = db.prepare('UPDATE documents SET thumb = ? WHERE id = ?').run(encrypt(buf), req.params.id);
+  const { changes } = db.prepare('UPDATE main.documents SET thumb = ? WHERE person_id = person() AND id = ?').run(encrypt(buf), req.params.id);
   if (!changes) return res.status(404).json({ error: 'Befund nicht gefunden' });
   res.json({ ok: true });
 });
@@ -581,18 +584,18 @@ app.patch('/api/documents/:id', express.json({ limit: '20kb' }), (req, res) => {
   if (problem) return res.status(400).json({ error: problem.text });
 
   const fields = Object.keys(DOC_LABEL).filter((f) => f in (req.body || {}) && (next[f] || null) !== (doc[f] || null));
-  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
+  const log = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES (?, ?, ?, ?, ?, ?, 'manuell', person())");
   db.transaction(() => {
     for (const f of fields) {
       // f stammt aus der festen Liste DOC_LABEL, daher sicher interpoliert
-      db.prepare(`UPDATE documents SET ${f} = ? WHERE id = ?`).run(next[f] || null, doc.id);
+      db.prepare(`UPDATE main.documents SET ${f} = ? WHERE person_id = person() AND id = ?`).run(next[f] || null, doc.id);
       log.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, DOC_LABEL[f], doc[f] || null, next[f] || null);
     }
-    if (fields.includes('lab')) db.prepare('UPDATE measurements SET lab = ? WHERE document_id = ?').run(next.lab || null, doc.id);
+    if (fields.includes('lab')) db.prepare('UPDATE main.measurements SET lab = ? WHERE person_id = person() AND document_id = ?').run(next.lab || null, doc.id);
     // Wie in der Prüfansicht: Werte mit dem bisherigen Befunddatum ziehen mit
     if (fields.includes('doc_date') && doc.doc_date && next.doc_date) {
       for (const m of db.prepare('SELECT id, parameter FROM measurements WHERE document_id = ? AND measured_on = ?').all(doc.id, doc.doc_date)) {
-        db.prepare('UPDATE measurements SET measured_on = ? WHERE id = ?').run(next.doc_date, m.id);
+        db.prepare('UPDATE main.measurements SET measured_on = ? WHERE person_id = person() AND id = ?').run(next.doc_date, m.id);
         log.run('measurement', m.id, m.parameter, 'measured_on', doc.doc_date, next.doc_date);
       }
     }
@@ -607,14 +610,14 @@ function idList(body) {
   return ids.every((n) => Number.isSafeInteger(n) && n > 0) ? [...new Set(ids)] : null;
 }
 const logDelete = db.prepare(`
-  INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source)
-  VALUES (?, ?, ?, 'gelöscht', ?, NULL, 'manuell')
+  INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id)
+  VALUES (?, ?, ?, 'gelöscht', ?, NULL, 'manuell', person())
 `);
 
 // Befund mit allen erkannten Werten und dem verschlüsselten Scan
 const deleteDocument = db.transaction((doc) => {
-  const values = db.prepare('DELETE FROM measurements WHERE document_id = ?').run(doc.id).changes;
-  db.prepare('DELETE FROM documents WHERE id = ?').run(doc.id);
+  const values = db.prepare('DELETE FROM main.measurements WHERE person_id = person() AND document_id = ?').run(doc.id).changes;
+  db.prepare('DELETE FROM main.documents WHERE person_id = person() AND id = ?').run(doc.id);
   logDelete.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, `${values} Werte`);
   // Zuletzt die Datei: Schlägt das fehl, wird die Transaktion zurückgerollt und der Befund bleibt sichtbar
   fs.rmSync(scanPath(doc), { force: true });
@@ -648,7 +651,7 @@ app.post('/api/values/delete', express.json({ limit: '20kb' }), (req, res) => {
     for (const id of ids) {
       const row = db.prepare('SELECT id, parameter, value, value_text FROM measurements WHERE id = ? AND document_id IS NOT NULL').get(id);
       if (!row) continue;
-      db.prepare('DELETE FROM measurements WHERE id = ?').run(id);
+      db.prepare('DELETE FROM main.measurements WHERE person_id = person() AND id = ?').run(id);
       logDelete.run('measurement', id, row.parameter, row.value == null ? row.value_text : String(row.value));
       deleted++;
     }
@@ -704,7 +707,7 @@ app.put('/api/favorites', express.json({ limit: '2kb' }), (req, res) => {
   if (typeof parameter !== 'string' || !parameter || parameter.length > 200 || typeof on !== 'boolean') {
     return res.status(400).json({ error: 'Ungültiger Favorit' });
   }
-  db.prepare(on ? 'INSERT OR IGNORE INTO favorites (parameter) VALUES (?)' : 'DELETE FROM favorites WHERE parameter = ?').run(parameter);
+  db.prepare(on ? 'INSERT OR IGNORE INTO main.favorites (parameter, person_id) VALUES (?, person())' : 'DELETE FROM main.favorites WHERE person_id = person() AND parameter = ?').run(parameter);
   res.json({ ok: true });
 });
 
@@ -785,9 +788,9 @@ app.get('/api/catalog', (req, res) => {
 
 // ---- Apple Health ----
 const upsertApple = db.prepare(`
-  INSERT INTO measurements (measured_on, parameter, value, unit, source)
-  VALUES (?, ?, ?, ?, 'apple')
-  ON CONFLICT(parameter, measured_on) WHERE source = 'apple'
+  INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id)
+  VALUES (?, ?, ?, ?, 'apple', person())
+  ON CONFLICT(person_id, parameter, measured_on) WHERE source = 'apple'
   DO UPDATE SET value = excluded.value, unit = excluded.unit
 `);
 
@@ -834,7 +837,7 @@ async function importAppleFile(req) {
       if (r.day > s.to) s.to = r.day;
       summary.set(r.parameter, s);
     }
-    db.prepare("INSERT INTO audit_log (entity, parameter, field, new_value, source) VALUES ('import', 'Apple Health', 'Import', ?, 'apple')")
+    db.prepare("INSERT INTO main.audit_log (entity, parameter, field, new_value, source, person_id) VALUES ('import', 'Apple Health', 'Import', ?, 'apple', person())")
       .run(`${rows.length} Tageswerte`);
   })();
   return { imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) };
@@ -882,7 +885,7 @@ app.put('/api/profile', express.json({ limit: '2kb' }), (req, res) => {
   if (!Number.isFinite(cm) || cm < 100 || cm > 230) {
     return res.status(400).json({ error: 'Größe bitte zwischen 100 und 230 cm angeben' });
   }
-  db.prepare('INSERT INTO profile (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+  db.prepare('INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value')
     .run('height_cm', String(cm));
   res.json({ ok: true });
 });
@@ -919,7 +922,7 @@ app.post('/api/intakes', express.json({ limit: '10kb' }), (req, res) => {
   const medName = String(b.medication || 'L-Thyroxin').slice(0, 100);
 
   const info = db
-    .prepare('INSERT INTO intakes (medication, dose, taken_at, slot, with_food, tolerance, note) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO main.intakes (medication, dose, taken_at, slot, with_food, tolerance, note, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, person())')
     .run(
       String(b.medication || 'L-Thyroxin').slice(0, 100),
       String(b.dose || '').slice(0, 50),
@@ -992,12 +995,12 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
   db.transaction(() => {
     for (const [field, v] of Object.entries(changes)) {
       // field stammt aus der festen Liste EDITABLE oder ist value_text, daher sicher interpoliert
-      db.prepare(`UPDATE measurements SET ${field} = ? WHERE id = ?`).run(v, current.id);
+      db.prepare(`UPDATE main.measurements SET ${field} = ? WHERE person_id = person() AND id = ?`).run(v, current.id);
       // Von Hand korrigierter Bereich stammt nicht mehr von Ornament
-      if (field.startsWith('ref_')) db.prepare('UPDATE measurements SET ref_source = NULL WHERE id = ?').run(current.id);
+      if (field.startsWith('ref_')) db.prepare('UPDATE main.measurements SET ref_source = NULL WHERE person_id = person() AND id = ?').run(current.id);
       db.prepare(`
-        INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source)
-        VALUES ('measurement', ?, ?, ?, ?, ?, 'manuell')
+        INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id)
+        VALUES ('measurement', ?, ?, ?, ?, ?, 'manuell', person())
       `).run(
         current.id,
         current.parameter,
@@ -1042,9 +1045,9 @@ app.post('/api/checkins', express.json({ limit: '5kb' }), (req, res) => {
   const regionen = (Array.isArray(b.regionen) ? b.regionen : []).filter((r) => CHECK_REGIONS.includes(r)).join(',');
 
   db.prepare(`
-    INSERT INTO checkins (day, energie, stimmung, schlaf, konzentration, regionen, notiz)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(day) DO UPDATE SET
+    INSERT INTO main.checkins (day, energie, stimmung, schlaf, konzentration, regionen, notiz, person_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, person())
+    ON CONFLICT(person_id, day) DO UPDATE SET
       energie = excluded.energie, stimmung = excluded.stimmung, schlaf = excluded.schlaf,
       konzentration = excluded.konzentration, regionen = excluded.regionen, notiz = excluded.notiz
   `).run(
@@ -1078,9 +1081,9 @@ app.post('/api/values', express.json({ limit: '5kb' }), (req, res) => {
   }
 
   const info = db
-    .prepare('INSERT INTO measurements (measured_on, parameter, value, unit, ref_low, ref_high, source) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO main.measurements (measured_on, parameter, value, unit, ref_low, ref_high, source, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, person())')
     .run(day, parameter, value, String(b.unit || '').slice(0, 20) || null, lo, hi, 'manuell');
-  db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell')")
+  db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell', person())")
     .run(info.lastInsertRowid, parameter, String(value));
 
   notifyAlerts(outOfRange({ value, ref_low: lo, ref_high: hi }));
@@ -1099,8 +1102,8 @@ app.post('/api/thyroid', express.json({ limit: '5kb' }), (req, res) => {
   const { rows, error } = cleanThyroid(req.body, zurichToday());
   if (error) return res.status(400).json({ error });
   const known = thyroidRows();
-  const insert = db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_low, ref_high, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
-  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell')");
+  const insert = db.prepare("INSERT INTO main.measurements (measured_on, parameter, value, unit, ref_low, ref_high, source, person_id) VALUES (?, ?, ?, ?, ?, ?, 'manuell', person())");
+  const log = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES ('measurement', ?, ?, 'neu', NULL, ?, 'manuell', person())");
   const out = { saved: [], existing: [] };
   let alerts = 0;
   db.transaction(() => {
@@ -1127,7 +1130,7 @@ app.post('/api/thyroid/delete', express.json({ limit: '5kb' }), (req, res) => {
   const rows = thyroidRows().filter((r) => r.source === 'manuell' && ids.includes(r.id));
   db.transaction(() => {
     for (const r of rows) {
-      db.prepare('DELETE FROM measurements WHERE id = ?').run(r.id);
+      db.prepare('DELETE FROM main.measurements WHERE person_id = person() AND id = ?').run(r.id);
       logDelete.run('measurement', r.id, r.parameter, String(r.value));
     }
   })();
@@ -1150,7 +1153,7 @@ app.post('/api/entries', express.json({ limit: '5kb' }), (req, res) => {
   const { entry, error } = cleanEntry(req.body, zurichToday());
   if (error) return res.status(400).json({ error });
   const id = db
-    .prepare('INSERT INTO entries (kind, name, at, value, value2, unit, context, note) VALUES (@kind, @name, @at, @value, @value2, @unit, @context, @note)')
+    .prepare('INSERT INTO main.entries (kind, name, at, value, value2, unit, context, note, person_id) VALUES (@kind, @name, @at, @value, @value2, @unit, @context, @note, person())')
     .run(entry).lastInsertRowid;
   res.json({ id: Number(id) });
 });
@@ -1161,9 +1164,9 @@ app.put('/api/entries/:id', express.json({ limit: '5kb' }), (req, res) => {
   // Art und Name bleiben, sonst würde aus einem Gewicht ein Blutdruck
   const { entry, error } = cleanEntry({ ...req.body, kind: old.kind, name: old.name }, zurichToday());
   if (error) return res.status(400).json({ error });
-  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('entry', ?, ?, ?, ?, ?, 'manuell')");
+  const log = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES ('entry', ?, ?, ?, ?, ?, 'manuell', person())");
   db.transaction(() => {
-    db.prepare('UPDATE entries SET at = @at, value = @value, value2 = @value2, unit = @unit, context = @context, note = @note WHERE id = @id').run({ ...entry, id: old.id });
+    db.prepare('UPDATE main.entries SET at = @at, value = @value, value2 = @value2, unit = @unit, context = @context, note = @note WHERE person_id = person() AND id = @id').run({ ...entry, id: old.id });
     const pairs = [['Zeit', old.at, entry.at], ['Wert', entryText(old), entryText(entry)]];
     if (old.kind !== 'mahlzeit') pairs.push(['Notiz', old.note, entry.note]);
     for (const [field, from, to] of pairs) if (from !== to) log.run(old.id, old.name, field, from, to);
@@ -1179,7 +1182,7 @@ app.post('/api/entries/delete', express.json({ limit: '20kb' }), (req, res) => {
     for (const id of ids) {
       const e = db.prepare(`SELECT ${ENTRY_COLS} FROM entries WHERE id = ?`).get(id);
       if (!e) continue;
-      db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+      db.prepare('DELETE FROM main.entries WHERE person_id = person() AND id = ?').run(id);
       logDelete.run('entry', id, e.name, entryText(e));
       deleted++;
     }
@@ -1380,7 +1383,7 @@ app.get('/api/chronology', (req, res) => {
 });
 
 // ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Montag 8 Uhr ----
-const runTick = () => tick(() => reminders().length);
+const runTick = () => asPerson(OWNER, () => tick(() => reminders().length));
 setTimeout(runTick, 20 * 1000);
 setInterval(runTick, 15 * 60 * 1000);
 

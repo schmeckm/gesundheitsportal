@@ -66,8 +66,8 @@ test('Sichern bei laufendem Portal und vollständig wiederherstellen', { skip: !
   const add = (id, text) => {
     const file = path.join(env.SCAN_DIR, `${id}.enc`);
     fs.writeFileSync(file, encrypt(Buffer.from(text)));
-    db.prepare("INSERT INTO documents (id, filename, mime, stored_path, status) VALUES (?, 'test.pdf', 'application/pdf', ?, 'done')").run(id, file);
-    db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value) VALUES (?, '2020-01-01', 'Testwert', ?)").run(id, id);
+    db.prepare("INSERT INTO documents (id, filename, mime, stored_path, status, person_id) VALUES (?, 'test.pdf', 'application/pdf', ?, 'done', 1)").run(id, file);
+    db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value, person_id) VALUES (?, '2020-01-01', 'Testwert', ?, 1)").run(id, id);
   };
   add(1, 'Scan eins');
   add(2, 'Scan zwei');
