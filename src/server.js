@@ -1430,7 +1430,25 @@ app.get('/freigabe', (req, res) => res.set({ 'cache-control': 'no-store', 'refer
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
+// Letzte Station für unerwartete Fehler, auch aus async-Funktionen. Die Meldung selbst kommt nicht ins Log:
+// Bei ungültigem JSON enthält sie Teile der Eingabe, beim Anmelden also womöglich das Passwort.
+app.use((err, req, res, next) => {
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) {
+    const where = String(err.stack || '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 5).join('\n');
+    console.error(`Fehler bei ${req.method} ${req.path}: ${err.code || err.name || 'unbekannt'}\n${where}`);
+  }
+  if (res.headersSent) return next(err);
+  res.status(status).json({ error: status === 413 ? 'Die Anfrage ist zu gross.' : status === 500 ? 'Im Portal ist ein Fehler aufgetreten.' : 'Ungültige Anfrage' });
+});
+
 const port = Number(process.env.PORT) || 3000;
-const server = app.listen(port, '0.0.0.0', () => console.log(`Gesundheitsportal läuft auf Port ${port}`));
+const server = app.listen(port, '0.0.0.0', (err) => {
+  if (err) {
+    console.error(`Port ${port} lässt sich nicht öffnen (${err.code}).`);
+    process.exit(1);
+  }
+  console.log(`Gesundheitsportal läuft auf Port ${port}`);
+});
 // Ein grosser Apple-Health-Export braucht über eine langsame Verbindung länger als die üblichen 5 Minuten
 server.requestTimeout = 60 * 60 * 1000;
