@@ -2,9 +2,9 @@ import { isDay } from './trends.js';
 
 // Zuordnung von Messwerten zu Organsystemen. Anpassbar, transparent.
 // Jeder Laborwert gehört zu genau einem System, damit er nirgends doppelt zählt.
-// werte: eine Zeile pro Laborwert mit allen Schreibweisen. apple: Tageswerte aus Apple Health, nur zur Information.
+// werte: eine Zeile pro Laborwert mit allen Schreibweisen. apple: Tageswerte aus Apple Health, verglichen mit dem eigenen Verlauf (own-course.js).
 export const SYSTEMS = [
-  { id: 'nerven', name: 'Nerven', werte: [['Neurofilament', 'NfL', 'Neurofilament-Leichtketten'], ['NSE', 'Neuronenspezifische Enolase']] },
+  { id: 'nerven', name: 'Kopf und Nerven', apple: ['Schlaf'], werte: [['Neurofilament', 'NfL', 'Neurofilament-Leichtketten'], ['NSE', 'Neuronenspezifische Enolase']] },
   {
     id: 'hormone', name: 'Hormone', werte: [
       ['TSH', 'TSH basal', 'basales TSH', 'TSH sensitiv', 'TSH ultrasensitiv', 'Thyreotropin'],

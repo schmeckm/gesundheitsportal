@@ -1,7 +1,7 @@
 /* Körperkarte mit Organ-Ringen */
 .gruen { --light: #16a34a; --tint: #86cfa0; }
 .gelb { --light: #d97706; --tint: #f0b968; }
-.rot { --light: #dc2626; --tint: #f09a9a; }
+.rot { --light: #a8507a; --tint: #dda6be; }
 .grau { --light: #a3abbf; --tint: #ccd2df; }
 
 .bodymap-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
@@ -23,10 +23,11 @@
 .organ-ring .track { stroke: #e6e9f2; }
 .organ-ring .arc { stroke: var(--light); }
 .organ.grau .track { stroke: #cbd2df; stroke-dasharray: 3 4; }
-.organ-icon { width: 7cqw; height: 7cqw; fill: var(--tint); margin-bottom: 1px; }
+.organ-icon { width: 6cqw; height: 6cqw; fill: var(--tint); margin-bottom: 1px; }
 .organ-name { font-weight: 650; font-size: clamp(10.5px, 3.4cqw, 15px); }
 .organ-age { color: var(--muted); font-size: clamp(10px, 3cqw, 13px); white-space: nowrap; }
-.organ-count { font-weight: 700; font-size: clamp(12px, 4cqw, 17px); white-space: nowrap; }
+.organ-count { font-size: clamp(10px, 3cqw, 13px); color: var(--muted); white-space: nowrap; }
+.organ-count b { font-size: clamp(17px, 6.4cqw, 28px); line-height: 1.05; color: var(--text); }
 /* Sehr schmale Handys: Text vor Symbol */
 @container (max-width: 290px) { .organ-icon { display: none; } }
 

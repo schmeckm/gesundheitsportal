@@ -70,7 +70,7 @@ test('Kein Name ist zwei Werten zugeordnet', () => {
 test('Unbekannte Werte und Werte ohne Datum werden gemeldet, Apple-Werte färben nichts', () => {
   const apple = [{ parameter: 'Ruhepuls', letzter_tag: '2025-06-02' }, { parameter: 'Schlaf', letzter_tag: '2025-06-02' }];
   const b = buildBody([row('Fantasiewert', 3), row('ALT', 5, { measured_on: 'unbekannt' })], apple);
-  assert.deepEqual([b.ohne_zuordnung.length, b.ohne_datum, b.apple.length], [1, 1, 1]);
+  assert.deepEqual([b.ohne_zuordnung.length, b.ohne_datum, b.apple.length], [1, 1, 0]);
   const herz = b.systeme.find((s) => s.id === 'herz');
   assert.deepEqual([herz.ampel, herz.bewertet, herz.apple.length, herz.letzte_messung], ['grau', 0, 1, '2025-06-02']);
   // Ein alter Befund wirkt durch tägliche Apple-Werte nicht frischer

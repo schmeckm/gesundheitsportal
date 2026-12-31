@@ -13,6 +13,7 @@ import { Zusammenhaenge } from './correlations.jsx';
 import { Schilddruese } from './thyroid.jsx';
 import { Hinzufuegen } from './add.jsx';
 import { Vitalwerte } from './vitals.jsx';
+import { Gesamtstatus } from './status.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
@@ -28,6 +29,8 @@ export default function App() {
   const [review, setReview] = useState(null); // Befund, mit dem die Prüfung beginnt
   const [gmail, setGmail] = useState(cameFromGoogle); // nach der Google-Anmeldung gleich wieder offen
   const [ornament, setOrnament] = useState(false); // Vorschau eines Ornament-Exports
+  const [view, setView] = useState(() => { try { return localStorage.getItem('ansicht') === 'einzelheiten' ? 'einzelheiten' : 'ueberblick'; } catch { return 'ueberblick'; } });
+  const pickView = (v) => { setView(v); try { localStorage.setItem('ansicht', v); } catch {} };
   const docsKey = `${refresh}-${docs}`;
   const bump = () => setRefresh((n) => n + 1);
 
@@ -73,26 +76,31 @@ export default function App() {
       {page === 'hinzufuegen' && <Hinzufuegen refresh={refresh} docsKey={docsKey} onSaved={bump} onDocs={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />}
 
       {/* Nur ausgeblendet, damit ein laufendes Gespräch oder ein Upload beim Wechsel erhalten bleibt */}
-      <main className="grid" hidden={page !== ''}>
-        <Ueberblick refreshKey={refresh} onChange={bump} />
-        <Verlauf key={'v' + refresh} />
-        <Chat refreshKey={docsKey} />
-        <Verlaeufe key={'t' + refresh} />
-        <Schilddruese refreshKey={refresh} onChange={bump} />
-        <Zusammenhaenge key={'k' + refresh} />
-        <Vitalwerte key={'w' + refresh} />
-        <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />
-        <AppleHealth onDone={bump} />
-        <Einnahme onSaved={bump} refreshKey={refresh} />
-        <Profil />
-        <Auswertung />
-        <ManuellWert onSaved={bump} />
-        <Erinnerungen refreshKey={refresh} onChange={bump} />
-        <Arzttermin />
-        <Koerper key={'b' + refresh} />
-        <Checkin onSaved={bump} refreshKey={refresh} />
-        <Zeitachse key={'z' + refresh} />
-        <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
+      <main hidden={page !== ''}>
+        <div className="grid grid-top"><Gesamtstatus refreshKey={refresh} view={view} onView={pickView} /></div>
+        <div className="grid" hidden={view !== 'ueberblick'}>
+          <Koerper key={'b' + refresh} />
+          <Ueberblick refreshKey={refresh} onChange={bump} />
+          <Chat refreshKey={docsKey} />
+          <Erinnerungen refreshKey={refresh} onChange={bump} />
+          <Arzttermin />
+          <Auswertung />
+        </div>
+        <div className="grid" hidden={view !== 'einzelheiten'}>
+          <Verlauf key={'v' + refresh} />
+          <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />
+          <Verlaeufe key={'t' + refresh} />
+          <Schilddruese refreshKey={refresh} onChange={bump} />
+          <Zusammenhaenge key={'k' + refresh} />
+          <Vitalwerte key={'w' + refresh} />
+          <Einnahme onSaved={bump} refreshKey={refresh} />
+          <Checkin onSaved={bump} refreshKey={refresh} />
+          <Zeitachse key={'z' + refresh} />
+          <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
+          <AppleHealth onDone={bump} />
+          <ManuellWert onSaved={bump} />
+          <Profil />
+        </div>
       </main>
       {gmail && <GmailImport onDone={() => setDocs((n) => n + 1)} onReview={(id) => { setGmail(false); setReview(id); }} onOrnament={() => { setGmail(false); setOrnament(true); }} onClose={() => setGmail(false)} />}
       {ornament && !review && <OrnamentVorschau onChange={bump} onReview={setReview} onClose={() => setOrnament(false)} />}
