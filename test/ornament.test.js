@@ -8,7 +8,7 @@ import { readOrnament, OrnamentError } from '../src/ornament.js';
 import { ornamentPdf, makePdf } from './ornament-pdf.mjs';
 
 // Alle Werte sind erfunden
-const PORT = 3994;
+const PORT = 3971;
 const URL_ = `http://127.0.0.1:${PORT}`;
 const REPORTS = [
   {

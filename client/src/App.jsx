@@ -1,15 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { Stethoscope } from 'lucide-react';
+import { Stethoscope, LayoutDashboard, CirclePlus } from 'lucide-react';
 import { api, post } from './api.js';
 import Login from './Login.jsx';
+import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Befund, Pruefen } from './review.jsx';
 import { OrnamentVorschau } from './ornament.jsx';
 import { Verlaeufe } from './trends.jsx';
+import { Zusammenhaenge } from './correlations.jsx';
+import { Hinzufuegen } from './add.jsx';
+import { Vitalwerte } from './vitals.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
 
+// Seite steht in der Adresse, damit die Zurück-Taste und ein Lesezeichen funktionieren
+const PAGES = [['', 'Übersicht', LayoutDashboard], ['hinzufuegen', 'Hinzufügen', CirclePlus]];
+const currentPage = () => (window.location.hash === '#hinzufuegen' ? 'hinzufuegen' : '');
+
 export default function App() {
+  const [page, setPage] = useState(currentPage);
   const [user, setUser] = useState(undefined); // undefined = prüft noch
   const [refresh, setRefresh] = useState(0);
   const [docs, setDocs] = useState(0); // nur Befundlisten neu laden, solange keine Werte dazukommen
@@ -23,6 +32,12 @@ export default function App() {
     const ended = () => setUser(null);
     window.addEventListener('session-ended', ended);
     return () => window.removeEventListener('session-ended', ended);
+  }, []);
+
+  useEffect(() => {
+    const go = () => { setPage(currentPage()); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
   }, []);
 
   async function logout() {
@@ -43,22 +58,33 @@ export default function App() {
             <div className="muted small">Dein persönliches Gesundheitsportal</div>
           </div>
         </div>
+        <nav className="pages" aria-label="Seiten">
+          {PAGES.map(([id, label, Icon]) => (
+            <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><Icon size={20} /> {label}</a>
+          ))}
+        </nav>
         <UserMenu username={user.username} onLogout={logout} />
       </header>
 
-      <main className="grid">
+      {page === 'hinzufuegen' && <Hinzufuegen refresh={refresh} docsKey={docsKey} onSaved={bump} onDocs={() => setDocs((n) => n + 1)} onReview={setReview} onOrnament={() => setOrnament(true)} />}
+
+      {/* Nur ausgeblendet, damit ein laufendes Gespräch oder ein Upload beim Wechsel erhalten bleibt */}
+      <main className="grid" hidden={page !== ''}>
+        <Ueberblick refreshKey={refresh} onChange={bump} />
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />
+        <Zusammenhaenge key={'k' + refresh} />
+        <Vitalwerte key={'w' + refresh} />
         <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onOrnament={() => setOrnament(true)} />
         <AppleHealth onDone={bump} />
-        <Einnahme onSaved={bump} />
+        <Einnahme onSaved={bump} refreshKey={refresh} />
         <Profil />
         <Auswertung />
         <ManuellWert onSaved={bump} />
-        <Koerper key={'b' + refresh} />
-        <Checkin onSaved={bump} />
         <Erinnerungen key={'e' + refresh} />
+        <Koerper key={'b' + refresh} />
+        <Checkin onSaved={bump} refreshKey={refresh} />
         <Zeitachse key={'z' + refresh} />
         <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
       </main>

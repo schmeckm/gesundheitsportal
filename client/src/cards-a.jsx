@@ -3,6 +3,7 @@ import { Line } from 'react-chartjs-2';
 import { MessageCircle, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
+import { Explanation } from './explanation.jsx';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -41,6 +42,7 @@ export function Verlauf() {
   const [params, setParams] = useState([]);
   const [param, setParam] = useState('');
   const [raw, setRaw] = useState([]);
+  const [answers, setAnswers] = useState({}); // je Wert, damit ein Wechsel nichts verwirft und kein zweiter Aufruf nötig ist
   // Werte in einer nicht umrechenbaren Einheit gehören nicht auf dieselbe Achse
   const unit = raw.at(-1)?.unit || '';
   const fits = raw.filter((r) => (r.unit || '') === unit);
@@ -56,8 +58,22 @@ export function Verlauf() {
 
   useEffect(() => {
     if (!param) return;
-    api('/api/values?parameter=' + encodeURIComponent(param)).then(setRaw).catch(() => setRaw([]));
+    let current = true; // späte Antwort zum vorher gewählten Wert verwerfen
+    setRaw([]);
+    api('/api/values?parameter=' + encodeURIComponent(param)).then((r) => { if (current) setRaw(r); }).catch(() => {});
+    return () => { current = false; };
   }, [param]);
+
+  async function explain() {
+    const p = param;
+    setAnswers((a) => ({ ...a, [p]: { busy: true } }));
+    try {
+      const r = await post('/api/explain', { parameter: p });
+      setAnswers((a) => ({ ...a, [p]: { text: r.reply } }));
+    } catch (e) {
+      setAnswers((a) => ({ ...a, [p]: { error: e.message } }));
+    }
+  }
 
   const labels = rows.map((r) => r.measured_on);
   // Referenzbereich aus dem jeweiligen Befund, nicht aus dem ersten
@@ -86,6 +102,7 @@ export function Verlauf() {
       </div>
       {note && <p className="muted small">{note}</p>}
       {other > 0 && <p className="muted small">{other === 1 ? '1 Messung' : `${other} Messungen`} in anderer Einheit {other === 1 ? 'steht' : 'stehen'} nur unter «Verläufe aller Werte».</p>}
+      {param && <Explanation key={param} param={param} rows={fits} answer={answers[param]} onAsk={explain} />}
     </Card>
   );
 }
@@ -191,7 +208,7 @@ export function AppleHealth({ onDone }) {
 }
 
 // ---- Medikament: Einnahme und Auswertung ----
-export function Einnahme({ onSaved }) {
+export function Einnahme({ onSaved, refreshKey }) {
   const [catalog, setCatalog] = useState([]);
   const [med, setMed] = useState('');
   const [slot, setSlot] = useState('morgens');
@@ -210,8 +227,8 @@ export function Einnahme({ onSaved }) {
 
   useEffect(() => {
     api('/api/catalog').then(setCatalog).catch(() => {});
-    reload();
   }, []);
+  useEffect(reload, [refreshKey]);
 
   async function save() {
     try {
@@ -304,19 +321,15 @@ export function Profil() {
   );
 }
 
-// ---- Auswertung mit Zusammenhängen ----
+// ---- Auswertung: zeigt nur den Bericht, die Werte dafür holt der Server selbst ----
 export function Auswertung() {
-  const [analysis, setAnalysis] = useState(null);
   const [explain, setExplain] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function run() {
     setBusy(true);
-    setExplain('');
+    setExplain('Dr. Assistant schreibt den Bericht …');
     try {
-      const s = await api('/api/analysis');
-      setAnalysis(s);
-      setExplain('Dr. Assistant erklärt …');
       const r = await post('/api/chat', { message: 'Erkläre die Auswertung kurz: was fällt auf, wie belastbar ist es, und welche 2 bis 3 Fragen nehme ich zur Ärztin oder zum Arzt mit?' });
       setExplain(r.reply);
     } catch (e) {
@@ -329,20 +342,6 @@ export function Auswertung() {
   return (
     <Card title="Auswertung" icon={<Sparkles size={16} />}>
       <button className="btn primary" onClick={run} disabled={busy}>Auswertung erstellen</button>
-      {analysis && (
-        <div className="list small">
-          <h3>Laborwerte</h3>
-          {analysis.laborwerte.map((l, i) => (
-            <div key={i}>{l.parameter}: {l.letzter_wert} {l.unit || ''} ({l.referenz}, {l.messungen} Messungen)</div>
-          ))}
-          <h3>Zusammenhänge</h3>
-          {analysis.korrelationen.length ? analysis.korrelationen.map((c, i) => (
-            <div key={i}>{c.korrelation != null
-              ? `${c.laborwert} ↔ ${c.apple}: r = ${c.korrelation} (${c.paare} Paare)`
-              : `${c.laborwert} ↔ ${c.apple}: ${c.hinweis}`}</div>
-          )) : <div>Noch keine Paare</div>}
-        </div>
-      )}
       {explain && <div className="explain"><Markdown text={explain} /></div>}
     </Card>
   );
