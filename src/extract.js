@@ -64,9 +64,13 @@ export async function extractDocument(buffer, mime) {
   const text = await callClaude({
     system: EXTRACTION_PROMPT,
     content: [block, { type: 'text', text: 'Extrahiere die Daten aus diesem Dokument.' }],
-    maxTokens: 4000,
+    maxTokens: 8000,
   });
 
   const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-  return JSON.parse(json);
+  try {
+    return JSON.parse(json);
+  } catch {
+    throw new Error('Die Antwort der Erkennung war unvollständig. Der Befund kann nochmal eingelesen werden.');
+  }
 }

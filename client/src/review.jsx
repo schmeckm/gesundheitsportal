@@ -1,0 +1,326 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Upload, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
+import { api, post, put, fmtDate } from './api.js';
+import { Card } from './cards-a.jsx';
+import { LoeschDialog, docName, werte } from './cards-b.jsx';
+import './review.css';
+
+const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
+const MAX_BYTES = 25 * 1024 * 1024;
+
+// ---- Befunde hochladen und Liste der noch nicht geprüften ----
+// initialFiles und onBusy: für die Seite «Hinzufügen», wo die Dateien schon gewählt sind
+export function Befund({ refreshKey, onDone, onReview, initialFiles = [], onBusy }) {
+  const [files, setFiles] = useState(initialFiles);
+  const [items, setItems] = useState([]); // { name, state, text }
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState([]);
+  const input = useRef(null);
+
+  useEffect(() => {
+    api('/api/documents').then((ds) => setOpen(ds.filter((d) => d.status === 'review'))).catch(() => {});
+  }, [refreshKey]);
+
+  // Warnen, solange noch Dateien warten: Beim Schliessen der Seite gingen sie verloren
+  useEffect(() => { onBusy?.(busy); }, [busy]);
+  useEffect(() => {
+    if (!busy) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [busy]);
+
+  async function upload() {
+    setBusy(true);
+    const set = (i, state, text) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, state, text } : x)));
+    setItems(files.map((f) => ({ name: f.name, state: 'wait', text: 'wartet' })));
+    // Nacheinander, damit ein Fehler nur diese eine Datei trifft
+    for (const [i, file] of files.entries()) {
+      if (file.size > MAX_BYTES) { set(i, 'error', 'Die Datei ist grösser als 25 MB.'); continue; }
+      set(i, 'busy', 'wird gelesen …');
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const r = await api('/api/documents', { method: 'POST', body: fd });
+        set(i, 'done', `${werte(r.values)} erkannt, bitte prüfen`);
+      } catch (e) {
+        const d = e.data?.duplicate;
+        if (d) set(i, 'dup', `Schon vorhanden (${d.doc_date ? `Befund vom ${fmtDate(d.doc_date)}` : d.filename}), nicht nochmal gelesen`);
+        else set(i, 'error', `Fehler: ${e.message}`);
+        if (e.status === 401) break;
+      }
+      onDone();
+    }
+    setFiles([]);
+    if (input.current) input.current.value = '';
+    setBusy(false);
+  }
+
+  return (
+    <Card title="Befunde hochladen" icon={<Upload size={16} />}>
+      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
+      <div className="row">
+        {files.length > 0 && files === initialFiles
+          ? <span className="small chosen">{files.map((f) => f.name).join(', ')}</span>
+          : <input ref={input} type="file" multiple aria-label="Befunde auswählen" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => { setFiles([...e.target.files]); setItems([]); }} />}
+        <button className="btn primary" onClick={upload} disabled={!files.length || busy}>{files.length > 1 ? `${files.length} Befunde einlesen` : 'Einlesen'}</button>
+      </div>
+      <div role="status">
+        {items.length > 0 && (
+          <ul className="upload-list small">
+            {items.map((x, i) => <li key={i} className={x.state}><span>{x.name}</span> <span>{x.text}</span></li>)}
+          </ul>
+        )}
+        {busy && <p className="small muted">Das kann pro Befund etwas dauern. Bitte Seite offen lassen.</p>}
+      </div>
+      {open.length > 0 && (
+        <div className="review-open">
+          <h3>Noch zu prüfen</h3>
+          {open.map((d) => (
+            <div key={d.id} className="doc-line">
+              <span className="doc-name">{docName(d)} <span className="muted small">{d.filename}, {werte(d.value_count)}</span></span>
+              <button className="btn" onClick={() => onReview(d.id)} aria-label={`${docName(d)} prüfen`}>Prüfen</button>
+            </div>
+          ))}
+          {open.length > 1 && <button className="btn primary" onClick={() => onReview(open[0].id)}><ClipboardCheck size={15} /> Alle {open.length} nacheinander prüfen</button>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const isNumber = (s) => /^\s*[+-]?\d+([.,]\d+)?\s*$/.test(s);
+const toNumber = (s) => (isNumber(s) ? Number(s.trim().replace(',', '.')) : null);
+function outside(v) {
+  const [x, lo, hi] = [v.value, v.ref_low, v.ref_high].map(toNumber);
+  return x != null && ((lo != null && x < lo) || (hi != null && x > hi));
+}
+
+// ---- Prüfansicht über alle offenen Befunde, beginnend mit startId ----
+export function Pruefen({ startId, onChange, onClose }) {
+  const [queue, setQueue] = useState(null);
+  const [pos, setPos] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api('/api/documents').then((ds) => {
+      const ids = ds.filter((d) => d.status === 'review' && d.id !== startId).map((d) => d.id);
+      setQueue([startId, ...ids]);
+    }).catch((e) => setError(e.message));
+  }, []);
+
+  function next() {
+    onChange();
+    if (pos + 1 < queue.length) setPos(pos + 1);
+    else onClose();
+  }
+
+  if (error) return <div className="alert" role="alert">Fehler: {error}</div>;
+  if (!queue) return null;
+  return <PruefDialog key={queue[pos]} id={queue[pos]} nr={pos + 1} total={queue.length} onNext={next} onClose={() => { onChange(); onClose(); }} />;
+}
+
+function PruefDialog({ id, nr, total, onNext, onClose }) {
+  const ref = useRef(null);
+  const [doc, setDoc] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [problems, setProblems] = useState([]);
+  const [zoom, setZoom] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [names, setNames] = useState([]);
+
+  useEffect(() => {
+    ref.current.showModal();
+    api(`/api/documents/${id}/review`).then((d) => { setDoc(d); setDraft(d.draft); }).catch((e) => setError(e.message));
+    api('/api/parameters').then(setNames).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  // Zur ersten Stelle springen, an der etwas fehlt
+  useEffect(() => { if (error && problems.length) ref.current.querySelector('[aria-invalid=true]')?.focus(); }, [error]);
+
+  const change = (d) => { setDraft(d); setDirty(true); };
+  const setField = (k) => (e) => change({ ...draft, [k]: e.target.value });
+  const setValue = (i, patch) => {
+    change({ ...draft, values: draft.values.map((v, n) => (n === i ? { ...v, ...patch } : v)) });
+    setProblems((ps) => ps.filter((p) => p.row !== i || !(p.field in patch || patch.removed)));
+  };
+  // Werte mit dem bisherigen Befunddatum oder ohne Datum ziehen mit
+  const setDocDate = (e) => {
+    const day = e.target.value;
+    change({ ...draft, doc_date: day, values: draft.values.map((v) => (!v.measured_on || v.measured_on === draft.doc_date ? { ...v, measured_on: day, known: false } : v)) });
+    setProblems([]);
+  };
+  const setFinding = (i, patch) => change({ ...draft, findings: draft.findings.map((f, n) => (n === i ? { ...f, ...patch } : f)) });
+  const addValue = () => change({ ...draft, values: [...draft.values, { orig: null, parameter: '', value: '', value_text: '', unit: '', ref_low: '', ref_high: '', measured_on: draft.doc_date, removed: false }] });
+
+  // Später weiter: Korrekturen bleiben beim Befund gespeichert
+  async function later() {
+    if (busy) return;
+    if (!dirty || !draft) return onClose();
+    setBusy(true);
+    try {
+      await put(`/api/documents/${id}/review`, draft);
+      onClose();
+    } catch (e) {
+      setError(`Zwischenspeichern hat nicht geklappt: ${e.message}`);
+      setBusy(false);
+    }
+  }
+
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await post(`/api/documents/${id}/confirm`, draft);
+      onNext();
+    } catch (e) {
+      setError(e.message);
+      setProblems(e.data?.problems || []);
+      setBusy(false);
+    }
+  }
+
+  const problemOf = (row, field) => problems.find((p) => p.row === row && p.field === field);
+  const kept = draft ? draft.values.filter((v) => !v.removed).length : 0;
+  const known = draft ? draft.values.filter((v) => v.known && !v.removed).length : 0;
+  const src = `/api/documents/${id}/file`;
+
+  return (
+    <dialog ref={ref} className="dialog review" aria-labelledby="pruef-titel" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); later(); } }}>
+      {discard && (
+        <LoeschDialog
+          title="Diesen Befund verwerfen?"
+          items={[{ id, text: `${doc?.filename} (${werte(draft?.values.length || 0)}, noch nicht übernommen)` }]}
+          note="Gelöscht werden der Scan und die erkannten Werte. Das lässt sich nicht rückgängig machen."
+          onConfirm={() => post('/api/documents/delete', { ids: [id] }).then((r) => { if (r.failed) throw new Error('Der Scan konnte nicht entfernt werden.'); onNext(); })}
+          onClose={() => setDiscard(false)}
+        />
+      )}
+      <header className="review-head">
+        <div>
+          <h3 id="pruef-titel">Befund prüfen{total > 1 ? ` (${nr} von ${total})` : ''}</h3>
+          <div className="muted small">{doc?.filename}</div>
+        </div>
+        <button className="icon-btn plain" onClick={later} disabled={busy} aria-label="Schliessen, später weiter prüfen" title="Später weiter"><X size={20} /></button>
+      </header>
+
+      <div className="review-body">
+        <section className="review-original" aria-label="Original">
+          <div className="review-tools">
+            {doc && doc.mime !== 'application/pdf' && (
+              <button className="btn" onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoom ? 'Ganze Breite' : 'Vergrössern'}</button>
+            )}
+            <a className="btn" href={src} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
+          </div>
+          {doc && (doc.mime === 'application/pdf'
+            ? <iframe src={src} title="Original des Befunds" />
+            : <div className="review-image"><img src={src} alt="Original des Befunds" className={zoom ? 'zoom' : ''} /></div>)}
+        </section>
+
+        <section className="review-values" aria-label="Erkannte Werte">
+          {!draft && !error && <p className="muted">Lade …</p>}
+          {draft && (
+            <>
+              <div className="review-meta">
+                <label className="field"><span>Datum des Befunds</span><input className="input" type="date" value={draft.doc_date} aria-invalid={!!problemOf(null, 'doc_date')} onChange={setDocDate} /></label>
+                <label className="field"><span>Art</span>
+                  <select className="input" value={draft.doc_type} onChange={setField('doc_type')}>
+                    {['Laborbefund', 'Attest', 'Arztbrief', 'Sonstiges'].map((t) => <option key={t}>{t}</option>)}
+                  </select>
+                </label>
+                <label className="field"><span>Praxis</span><input className="input" value={draft.provider} onChange={setField('provider')} /></label>
+                <label className="field"><span>Labor</span><input className="input" value={draft.lab} onChange={setField('lab')} /></label>
+              </div>
+
+              {known > 0 && (
+                <div className="review-note">
+                  <span>{known === 1 ? '1 Wert steht' : `${known} Werte stehen`} mit gleichem Datum schon im Verlauf. Vielleicht ist das derselbe Befund.</span>
+                  <button className="btn" onClick={() => change({ ...draft, values: draft.values.map((v) => (v.known ? { ...v, removed: true } : v)) })}>Doppelte streichen</button>
+                </div>
+              )}
+
+              {draft.values.length > 0 ? (
+                <div className="review-rows">
+                  <div className="review-row review-cols" aria-hidden="true"><span>Name</span><span>Wert</span><span>Einheit</span><span>Ref. von</span><span>Ref. bis</span><span>Datum</span><span /></div>
+                  {draft.values.map((v, i) => {
+                    const label = v.parameter || `Wert ${i + 1}`;
+                    const mine = problems.filter((p) => p.row === i);
+                    const cell = (field, name, extra = {}) => (
+                      <input
+                        className={`input f-${field}`} aria-label={`${name}, ${label}`} placeholder={name} value={v[field]} disabled={v.removed}
+                        aria-invalid={!!problemOf(i, field)}
+                        onChange={(e) => setValue(i, { [field]: e.target.value, ...(['parameter', 'value', 'measured_on'].includes(field) && { known: false }) })} {...extra}
+                      />
+                    );
+                    return (
+                      <div key={i} className={`review-row${v.removed ? ' removed' : ''}`}>
+                        {cell('parameter', 'Name', { list: 'review-names' })}
+                        {cell('value', 'Wert')}
+                        {cell('unit', 'Einheit')}
+                        {cell('ref_low', 'Ref. von', { inputMode: 'decimal' })}
+                        {cell('ref_high', 'Ref. bis', { inputMode: 'decimal' })}
+                        {cell('measured_on', 'Datum', { type: 'date' })}
+                        <button className={`icon-btn${v.removed ? ' plain' : ''}`} onClick={() => setValue(i, { removed: !v.removed })} aria-label={`${label} ${v.removed ? 'wieder aufnehmen' : 'streichen'}`} title={v.removed ? 'Wieder aufnehmen' : 'Streichen'}>
+                          {v.removed ? <Undo2 size={16} /> : <Trash2 size={16} />}
+                        </button>
+                        <div className="review-hints small">
+                          {v.removed ? <span className="muted">Gestrichen, wird nicht übernommen</span> : (
+                            <>
+                              {mine.map((p, n) => <span key={n} className="bad">{p.text}</span>)}
+                              {outside(v) && <span className="out">Ausserhalb der Referenz</span>}
+                              {v.known && <span className="dup">Schon im Verlauf</span>}
+                              {v.value.trim() && !isNumber(v.value) && <span className="muted">Keine reine Zahl, erscheint nicht in der Grafik</span>}
+                              {v.value_text && v.value_text !== v.value && <span className="muted">Im Original: {v.value_text}</span>}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <datalist id="review-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
+                </div>
+              ) : <p className="muted">Keine Werte erkannt.</p>}
+              <button className="btn" onClick={addValue}><Plus size={15} /> Fehlenden Wert ergänzen</button>
+
+              {draft.findings.length > 0 && (
+                <>
+                  <h3>Auffälligkeiten aus dem Text</h3>
+                  {draft.findings.map((f, i) => (
+                    <div key={i} className={`review-finding${f.removed ? ' removed' : ''}`}>
+                      <textarea className="input" rows={2} aria-label={`Auffälligkeit ${i + 1}`} value={f.text} disabled={f.removed} onChange={(e) => setFinding(i, { text: e.target.value })} />
+                      <button className={`icon-btn${f.removed ? ' plain' : ''}`} onClick={() => setFinding(i, { removed: !f.removed })} aria-label={`Auffälligkeit ${i + 1} ${f.removed ? 'wieder aufnehmen' : 'streichen'}`}>
+                        {f.removed ? <Undo2 size={16} /> : <Trash2 size={16} />}
+                      </button>
+                    </div>
+                  ))}
+                </>
+              )}
+              <h3 id="review-notes">Zusammenfassung</h3>
+              <textarea className="input review-notes" rows={3} aria-labelledby="review-notes" value={draft.notes} onChange={setField('notes')} />
+            </>
+          )}
+        </section>
+      </div>
+
+      <footer className="review-foot">
+        {error && <div className="alert" role="alert">{error}</div>}
+        <div className="row">
+          <button className="btn danger" onClick={() => setDiscard(true)} disabled={busy || !draft}><Trash2 size={15} /> Verwerfen</button>
+          <span className="grow" />
+          <button className="btn" onClick={later} disabled={busy}>Später weiter</button>
+          <button className="btn primary" onClick={confirm} disabled={busy || !draft}><Check size={15} /> {kept ? `${werte(kept)} übernehmen` : 'Ohne Werte übernehmen'}</button>
+        </div>
+      </footer>
+    </dialog>
+  );
+}

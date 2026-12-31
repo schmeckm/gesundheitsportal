@@ -2,7 +2,7 @@
 // Reine Funktionen ohne Datenbank, damit sie sich mit erfundenen Werten testen lassen.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function isDay(s) {
+export function isDay(s) {
   if (!DAY.test(s || '')) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
@@ -43,6 +43,40 @@ export function buildSeries(rows) {
   for (const s of list) s.points.sort((a, b) => a.day.localeCompare(b.day));
   list.sort((a, b) => a.parameter.localeCompare(b.parameter, 'de') || a.unit.localeCompare(b.unit, 'de'));
   return { series: list, undated, textual };
+}
+
+// Reihen mit Tageswerten (Apple Health). Von Hand erfasste Werte mit gleichem Namen und gleicher Einheit
+// gehören dazu, mehrere Werte am selben Tag werden gemittelt. Alle übrigen Zeilen bleiben Einzelwerte (rest).
+export function splitDaily(rows) {
+  const key = (r) => JSON.stringify([r.parameter, (r.unit || '').trim()]);
+  const daily = new Map(rows.filter((r) => r.source === 'apple' && r.value != null).map((r) => [key(r), new Map()]));
+  const rest = [];
+  for (const r of rows) {
+    const days = daily.get(key(r));
+    if (!days || r.value == null || !isDay(r.measured_on)) { rest.push(r); continue; }
+    const [sum, n] = days.get(r.measured_on) || [0, 0];
+    days.set(r.measured_on, [sum + r.value, n + 1]);
+  }
+  const series = [...daily].filter(([, days]) => days.size).map(([k, days]) => {
+    const [parameter, unit] = JSON.parse(k);
+    const points = [...days].map(([day, [sum, n]]) => ({ day, value: sum / n })).sort((a, b) => a.day.localeCompare(b.day));
+    return { parameter, unit, daily: true, points };
+  });
+  return { daily: series.sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), rest };
+}
+
+// BMI aus dem Gewicht in kg und der Grösse im Profil. Ohne Grösse gibt es keinen BMI.
+export function bmiSeries(series, heightCm) {
+  const m = Number(heightCm) / 100;
+  const weight = series.find((s) => s.parameter === 'Gewicht' && s.unit === 'kg');
+  if (!(m > 0) || !weight || series.some((s) => s.parameter === 'BMI')) return null;
+  return {
+    parameter: 'BMI',
+    unit: 'kg/m²',
+    derived: true,
+    ...(weight.daily && { daily: true }),
+    points: weight.points.map((p) => ({ day: p.day, value: Math.round((p.value / (m * m)) * 10) / 10 })),
+  };
 }
 
 // intakes: { medication, dose, taken_at, slot }. Meldet neue Präparate, neue Einnahmezeiten und Dosisänderungen.

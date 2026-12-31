@@ -6,5 +6,6 @@ dist
 data
 *.log
 restore
+backup
 docs
 test
