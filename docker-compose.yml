@@ -5,6 +5,8 @@ services:
     env_file: .env
     environment:
       TZ: Europe/Zurich
+      # Im Container immer 3000. PORT aus der .env gilt nur für den Port nach aussen.
+      PORT: 3000
       DB_PATH: /data/health.db
       SCAN_DIR: /data/scans
     volumes:
