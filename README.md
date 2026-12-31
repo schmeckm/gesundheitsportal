@@ -51,13 +51,14 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV) und mit Laborwerten, mit Anzahl der Tage und Belastbarkeit.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht, Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
 - Verlauf der Vitalwerte. Von Hand erfasste Werte und Apple Health bleiben als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
-- Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der druckbaren Chronologie.
+- Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
 - Medikamente und Einnahmezeiten erfassen.
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Die Zuordnung steht in `src/organs.js`.
-- Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
+- Zeitachse aller Ereignisse.
+- Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 - Überblick mit Diagnosen, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 

@@ -186,7 +186,7 @@ export function Zeitachse() {
         </div>
       </div>
       <p className="muted small">{detail}</p>
-      <a className="link" href="/chronologie.html">Chronologie zum Ausdrucken öffnen</a>
+      <a className="link" href="/chronologie.html">Zusammenfassung für den Arzttermin öffnen</a>
     </Card>
   );
 }
