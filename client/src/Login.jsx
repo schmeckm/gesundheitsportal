@@ -34,11 +34,11 @@ export default function Login({ onLogin }) {
         <p className="muted">Bitte anmelden. Die Sitzung bleibt auf diesem Gerät 7 Tage aktiv.</p>
         <label className="field">
           <span>Benutzername</span>
-          <input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
         </label>
         <label className="field">
           <span>Passwort</span>
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <div className="alert">{error}</div>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Anmelden …' : 'Anmelden'}</button>

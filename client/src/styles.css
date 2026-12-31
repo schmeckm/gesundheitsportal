@@ -80,7 +80,7 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
 /* Bedienelemente */
 .input, select, input[type=date], input[type=number] {
   font: inherit; color: var(--text); background: #fff; border: 1px solid var(--line);
-  border-radius: 12px; padding: 10px 12px; min-width: 0;
+  border-radius: 12px; padding: 10px 12px; min-width: 0; max-width: 100%;
 }
 .input.grow { flex: 1; min-width: 140px; }
 .input.narrow { width: 90px; }
@@ -213,8 +213,12 @@ td .input { padding: 6px 8px; }
 }
 .tl-lane { position: relative; height: 46px; border-bottom: 1px solid var(--line); }
 .tl-dot {
-  position: absolute; top: 14px; width: 16px; height: 16px; border-radius: 50%;
-  border: 2px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; cursor: pointer; padding: 0;
+  position: absolute; top: 1px; width: 16px; height: 44px; cursor: pointer; padding: 0;
+  display: grid; place-items: center; background: none; border: 0;
+}
+.tl-dot::before {
+  content: ''; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; background: var(--dot);
+  border: 2px solid #fff; box-shadow: 0 0 0 1px #cbd5e1;
 }
 
 @media print { .topbar, .btn { display: none; } }

@@ -1,0 +1,25 @@
+/* Handy und Tablet: alles, was man antippt, ist mindestens 44 px hoch.
+   Wird als letzte Datei geladen, :root hebt die Regeln über die der einzelnen Karten. */
+@media (max-width: 700px), (pointer: coarse) {
+  :root :is(.btn, .tab, .segment button, .check, .icon-btn, .doc-pick),
+  :root :is(select, input:not([type=checkbox], [type=radio], [type=file], [type=hidden])) { min-height: 44px; }
+  :root :is(.icon-btn, .check, .doc-pick) { min-width: 44px; }
+  :root :is(.btn, .tab) { display: inline-flex; align-items: center; justify-content: center; }
+  /* unter 16 px zoomt iOS beim Antippen in die Seite */
+  :root :is(select, textarea, input:not([type=checkbox], [type=radio], [type=file])) { font-size: 16px; }
+  :root .value-range select { font-size: 18px; }
+  :root .sheet .input.big { font-size: 22px; }
+  :root label:has(> input[type=checkbox]) { min-height: 44px; }
+  :root summary { padding-block: 12px; line-height: 20px; }
+  :root a.link { padding-block: 14px; } /* grössere Fläche, ohne die Zeile zu dehnen */
+  :root input[type=file]:not(.sr-only) { min-height: 44px; padding-block: 10px; }
+  :root .check input { width: 20px; height: 20px; accent-color: #0f766e; }
+
+  .chat { height: auto; min-height: 120px; max-height: 60vh; }
+  .doc-side { padding: 4px; }
+  .result-edit .result-name { min-height: 44px; }
+  .row > .field:not(.year, .name, .grow) { flex: 1 1 40%; margin-bottom: 0; }
+  .row > .field > .input { width: 100%; }
+}
+@media (max-width: 520px) { .brand .small { display: none; } }
+@container (max-width: 600px) { .review-row { grid-template-columns: 1fr 1fr 2fr 44px; } }

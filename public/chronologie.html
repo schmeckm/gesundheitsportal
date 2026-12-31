@@ -15,8 +15,8 @@
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c2333; background: #f6f7fb; font-size: 13px; line-height: 1.45; }
 .page { max-width: 780px; margin: 0 auto; padding: 24px 18px 40px; background: #fff; }
 .toolbar { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 12px; }
-.toolbar button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 0; color: #fff; background: linear-gradient(135deg,#14b8a6,#8b5cf6); cursor: pointer; font-weight: 600; }
-.toolbar a { font-size: 13px; color: #6b7490; align-self: center; }
+.toolbar button { font: inherit; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 0; color: #fff; background: linear-gradient(135deg,#14b8a6,#8b5cf6); cursor: pointer; font-weight: 600; }
+.toolbar a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: #6b7490; }
 header { border-bottom: 2px solid #1c2333; padding-bottom: 8px; margin-bottom: 12px; }
 h1 { font-size: 20px; margin: 0 0 2px; }
 .meta { color: #6b7490; font-size: 12px; }
@@ -39,7 +39,7 @@ h3 { font-size: 13px; margin: 12px 0 4px; }
 [hidden] { display: none !important; }
 .auswahl { border: 1px solid #e6e9f2; border-radius: 10px; padding: 10px 14px 12px; margin: 0 0 16px; }
 .auswahl legend { font-weight: 600; padding: 0 4px; }
-.auswahl label { display: inline-flex; gap: 7px; align-items: center; margin: 4px 18px 4px 0; padding: 4px 0; cursor: pointer; font-size: 14px; }
+.auswahl label { display: inline-flex; min-height: 44px; gap: 7px; align-items: center; margin: 4px 18px 4px 0; padding: 4px 0; cursor: pointer; font-size: 14px; }
 .labor td:first-child { min-width: 110px; }
 .messung { display: inline-block; margin-right: 12px; white-space: nowrap; }
 .spark { display: block; }
@@ -48,6 +48,7 @@ h3 { font-size: 13px; margin: 12px 0 4px; }
 .spark circle.aus { fill: #b91c1c; }
 .leer { color: #6b7490; font-style: italic; }
 footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; color: #6b7490; font-size: 11px; }
+@media screen and (max-width: 600px) { th, td { hyphens: auto; overflow-wrap: anywhere; padding: 5px 4px; } }
 @media screen and (max-width: 600px) { section > div { overflow-x: auto; } }
 @media print {
   body { background: #fff; }
