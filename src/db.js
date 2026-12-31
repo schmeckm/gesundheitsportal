@@ -133,3 +133,10 @@ CREATE TABLE IF NOT EXISTS gmail_imports (
   PRIMARY KEY (message_id, part_id)
 );
 `);
+
+// Nachrüsten: verschlüsseltes Vorschaubild und Labor pro Dokument. Das Labor stand bisher nur bei den Werten.
+if (!docCols.includes('thumb')) db.exec('ALTER TABLE documents ADD COLUMN thumb BLOB');
+if (!docCols.includes('lab')) {
+  db.exec('ALTER TABLE documents ADD COLUMN lab TEXT');
+  db.exec('UPDATE documents SET lab = (SELECT lab FROM measurements m WHERE m.document_id = documents.id AND lab IS NOT NULL LIMIT 1)');
+}

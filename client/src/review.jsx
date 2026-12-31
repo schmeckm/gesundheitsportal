@@ -97,6 +97,25 @@ function outside(v) {
   return x != null && ((lo != null && x < lo) || (hi != null && x > hi));
 }
 
+// ---- Original mit Zoom, auch für die Detailansicht. Ohne mime lädt der Befund noch. ----
+export function Original({ id, mime }) {
+  const [zoom, setZoom] = useState(false);
+  const src = `/api/documents/${id}/file`;
+  return (
+    <>
+      <div className="review-tools">
+        {mime && mime !== 'application/pdf' && (
+          <button className="btn" onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoom ? 'Ganze Breite' : 'Vergrössern'}</button>
+        )}
+        <a className="btn" href={src} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
+      </div>
+      {mime && (mime === 'application/pdf'
+        ? <iframe src={src} title="Original des Befunds" />
+        : <div className="review-image"><img src={src} alt="Original des Befunds" className={zoom ? 'zoom' : ''} /></div>)}
+    </>
+  );
+}
+
 // ---- Prüfansicht über alle offenen Befunde, beginnend mit startId ----
 export function Pruefen({ startId, onChange, onClose }) {
   const [queue, setQueue] = useState(null);
@@ -129,7 +148,6 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [problems, setProblems] = useState([]);
-  const [zoom, setZoom] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [names, setNames] = useState([]);
 
@@ -194,7 +212,6 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
   const problemOf = (row, field) => problems.find((p) => p.row === row && p.field === field);
   const kept = draft ? draft.values.filter((v) => !v.removed).length : 0;
   const known = draft ? draft.values.filter((v) => v.known && !v.removed).length : 0;
-  const src = `/api/documents/${id}/file`;
 
   return (
     <dialog ref={ref} className="dialog review" aria-labelledby="pruef-titel" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); later(); } }}>
@@ -217,15 +234,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
 
       <div className="review-body">
         <section className="review-original" aria-label="Original">
-          <div className="review-tools">
-            {doc && doc.mime !== 'application/pdf' && (
-              <button className="btn" onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoom ? 'Ganze Breite' : 'Vergrössern'}</button>
-            )}
-            <a className="btn" href={src} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
-          </div>
-          {doc && (doc.mime === 'application/pdf'
-            ? <iframe src={src} title="Original des Befunds" />
-            : <div className="review-image"><img src={src} alt="Original des Befunds" className={zoom ? 'zoom' : ''} /></div>)}
+          <Original id={id} mime={doc?.mime} />
         </section>
 
         <section className="review-values" aria-label="Erkannte Werte">

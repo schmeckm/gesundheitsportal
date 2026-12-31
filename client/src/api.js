@@ -14,6 +14,7 @@ export async function api(path, opts = {}) {
   if (res.status === 401 && path !== '/api/me' && path !== '/api/login') {
     window.dispatchEvent(new Event('session-ended'));
   }
+  if (res.ok && opts.blob) return res.blob();
   const text = await res.text();
   let data = null;
   try {
