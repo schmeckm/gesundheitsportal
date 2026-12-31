@@ -45,16 +45,24 @@ export function ago(day, now = new Date()) {
   return n < 730 ? `vor ${n} Tagen` : `vor ${Math.floor(n / 365.25)} Jahren`;
 }
 
+// Ohne Laborwerte zählt der eigene Verlauf oder der Check-in
+const courseText = (s) => {
+  const rated = s.apple.filter((a) => a.verlauf);
+  if (s.checkin?.auffaellig) return 'siehe Check-in';
+  if (rated.some((a) => a.verlauf.weicht_ab)) return 'weicht ab';
+  return rated.length ? 'wie üblich' : s.checkin ? 'Check-in gut' : null;
+};
 const counted = (s) => {
   if (s.bewertet) return `${s.im_bereich} von ${s.bewertet}`;
+  if (courseText(s)) return courseText(s);
   const n = s.werte.length || s.apple.length;
   return n ? plural(n, 'Wert', 'Werte') : 'keine Daten';
 };
 
 function Ring({ s, onOpen }) {
   const [x, y] = PLACE[s.id];
-  const share = s.bewertet ? s.im_bereich / s.bewertet : 0;
-  const label = `${s.name}: ${counted(s)}${s.bewertet ? ' Werten im Referenzbereich' : s.letzte_messung ? ' ohne Referenzbereich' : ''}${s.letzte_messung ? `, letzte Messung ${ago(s.letzte_messung)}` : ''}`;
+  const share = s.bewertet ? s.im_bereich / s.bewertet : courseText(s) ? 1 : 0;
+  const label = `${s.name}: ${counted(s)}${s.bewertet ? ' Werten im Referenzbereich' : s.letzte_messung ? ' ohne Referenzbereich' : ''}${s.bewertet && s.apple.some((a) => a.verlauf?.weicht_ab) ? ', weicht vom eigenen Verlauf ab' : ''}${s.letzte_messung ? `, letzte Messung ${ago(s.letzte_messung)}` : ''}`;
   return (
     <button type="button" className={`organ ${s.ampel}`} style={{ left: `${x}%`, top: `${y / 1.84}%` }} aria-label={label} onClick={() => onOpen(s.id)}>
       <svg className="organ-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -63,8 +71,9 @@ function Ring({ s, onOpen }) {
       </svg>
       <svg className="organ-icon" viewBox="0 0 24 24" aria-hidden="true">{ICON[s.id]}</svg>
       <span className="organ-name">{s.name}</span>
+      {!s.bewertet && <span className="organ-age">{counted(s)}</span>}
       {s.letzte_messung && <span className="organ-age">{ago(s.letzte_messung)}</span>}
-      <span className={s.bewertet ? 'organ-count' : 'organ-age'}>{counted(s)}</span>
+      {s.bewertet > 0 && <span className="organ-count"><b>{s.im_bereich}</b> von {s.bewertet}</span>}
     </button>
   );
 }
@@ -96,18 +105,45 @@ function Werte({ list }) {
   );
 }
 
+const digits = (n) => (Math.abs(n) < 100 ? 1 : 0);
+// Mit genug Tagen steht der Vergleich, aus dem die Farbe entsteht, sonst nur der Durchschnitt
 function AppleListe({ list }) {
   return (
     <ul className="organ-values">
-      {list.map((a) => (
-        <li key={a.parameter}>
-          <div className="organ-value"><b>{a.parameter}</b><span>{a.mittel_letzte_30_tage == null ? '–' : `Ø ${num(a.mittel_letzte_30_tage, a.mittel_letzte_30_tage < 100 ? 1 : 0)} ${a.einheit}`}</span></div>
-          <div className="small muted">
-            Letzte 30 Tage{a.veraenderung_prozent != null && `, ${a.veraenderung_prozent > 0 ? '+' : ''}${num(a.veraenderung_prozent, 1)} % gegenüber den 30 Tagen davor`}
-          </div>
-        </li>
-      ))}
+      {list.map((a) => {
+        const v = a.verlauf;
+        const value = v ? v.letzte_7_tage : a.mittel_letzte_30_tage;
+        return (
+          <li key={a.parameter}>
+            <div className="organ-value"><b>{a.parameter}</b><span>{value == null ? '–' : `Ø ${num(value, digits(value))} ${a.einheit}`}</span></div>
+            {v ? (
+              <div className="organ-value small muted">
+                <span>Letzte 7 Tage bis {fmtDate(v.letzter_tag)} · 30 Tage davor Ø {num(v.mittel_30_tage, digits(v.mittel_30_tage))}</span>
+                <span className={`verdict ${v.weicht_ab ? 'off' : 'ok'}`}>{v.weicht_ab ? 'weicht vom eigenen Verlauf ab' : 'wie üblich'}</span>
+              </div>
+            ) : (
+              <div className="small muted">
+                Letzte 30 Tage{a.veraenderung_prozent != null && `, ${a.veraenderung_prozent > 0 ? '+' : ''}${num(a.veraenderung_prozent, 1)} % gegenüber den 30 Tagen davor`}
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+function CheckinListe({ c }) {
+  return (
+    <>
+      <h4>Tages-Check-in vom {fmtDate(c.tag)}</h4>
+      <ul className="organ-values">
+        {c.angaben.map((a) => (
+          <li key={a.name} className="organ-value"><b>{a.name}</b><span>{a.wert} von 5 {a.wert <= 2 && <span className="verdict off">niedrig eingeschätzt</span>}</span></li>
+        ))}
+        {c.kopf && <li className="organ-value"><b>Kopf</b><span className="verdict off">als unangenehm angetippt</span></li>}
+      </ul>
+    </>
   );
 }
 
@@ -125,8 +161,9 @@ function OrganDialog({ s, onClose }) {
         {s.bewertet > 0 && <p><b>{s.im_bereich} von {plural(s.bewertet, 'Wert', 'Werten')}</b> im Referenzbereich</p>}
         {rest > 0 && <p className="small muted">{plural(rest, 'Wert zählt', 'Werte zählen')} nicht mit, weil Referenzbereich oder Zahl fehlt.</p>}
         {s.werte.length > 0 && <Werte list={s.werte} />}
-        {s.apple.length > 0 && <><h4>Apple Health, ohne Bewertung</h4><AppleListe list={s.apple} /></>}
-        {!s.werte.length && !s.apple.length && <p className="muted">Für dieses System gibt es noch keine Messwerte. Deshalb bleibt der Ring grau.</p>}
+        {s.checkin && <CheckinListe c={s.checkin} />}
+        {s.apple.length > 0 && <><h4>Apple Health</h4><AppleListe list={s.apple} /></>}
+        {!s.werte.length && !s.apple.length && !s.checkin && <p className="muted">Für dieses System gibt es noch keine Messwerte. Deshalb bleibt der Ring grau.</p>}
       </div>
     </dialog>
   );
@@ -155,12 +192,12 @@ export function Koerper() {
           <div className="bodymap-side">
             <p className="hint small">Tippe auf einen Ring, um die einzelnen Werte zu sehen. «5 von 6» heißt: 5 von 6 Werten liegen im Referenzbereich deines Befunds. Es zählt immer die letzte Messung.</p>
             <ul className="lights small">
-              <li><i className="gruen" />alle Werte im Bereich</li>
-              <li><i className="gelb" />mindestens ein Wert außerhalb</li>
-              <li><i className="rot" />weniger als die Hälfte im Bereich</li>
-              <li><i className="grau" />keine Daten oder kein Referenzbereich</li>
+              <li><i className="gruen" />alle Werte im Referenzbereich, eigener Verlauf wie üblich</li>
+              <li><i className="gelb" />ein Wert außerhalb des Referenzbereichs, oder etwas weicht vom eigenen Verlauf ab</li>
+              <li><i className="rot" />weniger als die Hälfte der Werte im Referenzbereich</li>
+              <li><i className="grau" />keine Daten oder nichts zum Vergleichen</li>
             </ul>
-            <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Sie ist keine Diagnose.</p>
+            <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Bei Apple Health vergleicht sie die letzten 7 Tage mit den 30 Tagen davor, beim Kopf zählt der letzte Check-in (höchstens 7 Tage alt). Sie ist keine Diagnose.</p>
             {data.apple.length > 0 && <><h3>Apple Health, ohne Bewertung</h3><AppleListe list={data.apple} /></>}
             {data.ohne_zuordnung.length > 0 && (
               <details>

@@ -57,7 +57,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
 - Täglicher Check-in mit Körperkarte und Notiz.
-- Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Die Zuordnung steht in `src/organs.js`.
+- Gesamtstatus oben auf der Übersicht: Laborwerte im Referenzbereich, Kennwerte als Ringe, letzte Aktualisierung und ein Schalter zwischen Überblick und Einzelheiten.
+- Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.

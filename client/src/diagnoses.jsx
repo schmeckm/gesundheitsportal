@@ -77,7 +77,7 @@ export function Ueberblick({ refreshKey, onChange }) {
   }
 
   if (!data) {
-    return <Card title="Überblick" icon={<HeartPulse size={16} />} wide>{error ? <div className="alert" role="alert">Fehler: {error}</div> : <p className="muted">Lade …</p>}</Card>;
+    return <Card title="Historie und Empfehlungen" icon={<HeartPulse size={16} />} wide>{error ? <div className="alert" role="alert">Fehler: {error}</div> : <p className="muted">Lade …</p>}</Card>;
   }
 
   const { diagnoses, input, recommendations: rec } = data;
@@ -89,7 +89,7 @@ export function Ueberblick({ refreshKey, onChange }) {
   ].filter(Boolean);
 
   return (
-    <Card title="Überblick" icon={<HeartPulse size={16} />} wide>
+    <Card title="Historie und Empfehlungen" icon={<HeartPulse size={16} />} wide>
       <div className="ov">
         <Historie
           title="Diagnosen" kind="diagnose" items={diagnoses} add="Diagnose eintragen" onChange={changed}
