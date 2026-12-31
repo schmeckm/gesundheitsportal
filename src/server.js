@@ -29,6 +29,7 @@ import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from '
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { gmailRoutes } from './gmail.js';
+import { questionsRouter, openQuestions } from './questions.js';
 
 const app = express();
 
@@ -988,6 +989,7 @@ app.get('/api/body', (req, res) => res.json(bodyView()));
 
 // ---- Überblick: Diagnosen und Empfehlungen ----
 app.use('/api', overviewRouter);
+app.use('/api', questionsRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
 const CHECK_REGIONS = ['kopf', 'hals', 'nacken', 'schulter', 'brust', 'bauch', 'rücken', 'kreuz', 'gesäß', 'arme', 'beine', 'knie'];
@@ -1207,7 +1209,7 @@ app.get('/api/timeline', (req, res) => {
   res.json([...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
-// ---- Chronologie für den Ausdruck: Zeitachse, Medikamente und Ausreißer ----
+// ---- Arzt-Zusammenfassung für den Ausdruck. Welche Abschnitte gedruckt werden, wählt die Druckseite. ----
 const outOfRange = (v) =>
   v.value != null && ((v.ref_low != null && v.value < v.ref_low) || (v.ref_high != null && v.value > v.ref_high));
 const refText = (v) => {
@@ -1265,7 +1267,8 @@ app.get('/api/chronology', (req, res) => {
   const medikamente = db
     .prepare(`
       SELECT medication, MIN(substr(taken_at, 1, 10)) AS von, MAX(substr(taken_at, 1, 10)) AS bis,
-             COUNT(*) AS anzahl, ROUND(AVG(tolerance), 1) AS vertraeglichkeit
+             COUNT(*) AS anzahl, ROUND(AVG(tolerance), 1) AS vertraeglichkeit,
+             (SELECT dose FROM intakes i WHERE i.medication = intakes.medication AND dose != '' ORDER BY taken_at DESC, id DESC LIMIT 1) AS dosis
       FROM intakes GROUP BY medication ORDER BY von
     `)
     .all();
@@ -1274,7 +1277,7 @@ app.get('/api/chronology', (req, res) => {
       day: m.von,
       typ: 'medikament',
       titel: `Medikament: ${m.medication}`,
-      details: `${m.anzahl} Einnahmen bis ${m.bis}, Ø Verträglichkeit ${m.vertraeglichkeit ?? '–'}`,
+      details: `${m.anzahl} Einnahmen bis ${m.bis.split('-').reverse().join('.')}, Ø Verträglichkeit ${m.vertraeglichkeit ?? '–'}`,
       ausreisser: false,
     });
   }
@@ -1288,9 +1291,20 @@ app.get('/api/chronology', (req, res) => {
       zeitachse.push({ day: c.day, typ: 'checkin', titel: 'Check-in mit niedrigen Werten', details: text, ausreisser: true });
     });
 
+  // Laborwerte im Verlauf, ohne Apple-Tageswerte
+  const labor = buildSeries(db
+    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source FROM measurements WHERE source != 'apple'")
+    .all());
+
   const byDay = (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
   res.json({
     erstellt: new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich' }),
+    tag: zurichToday(),
+    fragen: openQuestions(),
+    laborwerte: labor.series,
+    labor_ohne_datum: labor.undated.length,
+    labor_ohne_zahl: labor.textual,
+    berichtsmedikamente: listMedications().map(({ name, dose, status, source_label, source_day }) => ({ name, dose, status, quelle: source_label, quelle_tag: source_day })),
     zeitachse: zeitachse.sort(byDay),
     medikamente,
     ausreisser: ausreisser.sort(byDay),
