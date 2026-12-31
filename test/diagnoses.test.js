@@ -33,19 +33,19 @@ test('Überblick: Diagnosen und Empfehlungen', async (t) => {
   cookie = (await call('POST', '/api/login', { username: 'test', password: 'erstes-passwort' })).cookie;
 
   // Ohne Daten: nichts voreingetragen, kein Aufruf
-  assert.deepEqual((await call('GET', '/api/overview')).data, { diagnoses: [], input: [], recommendations: null });
+  assert.deepEqual((await call('GET', '/api/overview')).data, { diagnoses: [], events: [], input: [], recommendations: null });
   assert.equal((await call('POST', '/api/recommendations')).status, 400);
 
   // Eingaben prüfen
-  for (const bad of [{}, { name: 'Testdiagnose' }, { name: 'Testdiagnose', status: 'constructor' }, { name: ' ', status: 'verdacht' }, { name: 'x', status: 'verdacht', since_year: 1200 }]) {
+  for (const bad of [{}, { name: 'Testdiagnose' }, { name: 'Testdiagnose', status: 'constructor' }, { name: ' ', status: 'verdacht' }, { name: 'x', status: 'verdacht', begin_on: '1200' }]) {
     assert.equal((await call('POST', '/api/diagnoses', bad)).status, 400);
   }
-  await call('POST', '/api/diagnoses', { name: 'Testdiagnose A', status: 'verdacht', since_year: '2020' });
+  await call('POST', '/api/diagnoses', { name: 'Testdiagnose A', status: 'verdacht', begin_on: '2020' });
   assert.equal((await call('POST', '/api/diagnoses', { name: 'testdiagnose  a', status: 'bestaetigt' })).status, 400);
   const dx = (await call('POST', '/api/diagnoses', { name: 'Testdiagnose B', status: 'bestaetigt' })).data.diagnoses;
   assert.deepEqual(dx.map((d) => d.name), ['Testdiagnose B', 'Testdiagnose A']);
-  const changed = await call('PUT', `/api/diagnoses/${dx[1].id}`, { name: 'Testdiagnose A', status: 'frueher', since_year: '' });
-  assert.partialDeepStrictEqual(changed.data.diagnoses[1], { id: dx[1].id, name: 'Testdiagnose A', status: 'frueher', since_year: null, document_id: null });
+  const changed = await call('PUT', `/api/diagnoses/${dx[1].id}`, { name: 'Testdiagnose A', status: 'frueher', begin_on: '' });
+  assert.partialDeepStrictEqual(changed.data.diagnoses[1], { id: dx[1].id, name: 'Testdiagnose A', status: 'frueher', begin_on: null, document_id: null });
 
   db = new Database(env.DB_PATH);
   db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, lab, source) VALUES ('2020-01-01', 'Testwert', 9, 'mmol/l', 5, 'Geheimlabor', 'lab')").run();

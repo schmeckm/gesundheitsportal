@@ -3,9 +3,10 @@ import express from 'express';
 import { db } from './db.js';
 import { buildSummary } from './analysis.js';
 import { callClaude } from './extract.js';
+import { parsePartial, formatPartial, rangeProblems, compatible } from './partial-date.js';
 
-// Überblick: Diagnosen und Empfehlungen.
-// Diagnosen trägt man selbst ein oder bestätigt sie aus einem Arztbericht (reports.js), das Portal leitet keine aus Werten ab.
+// Überblick: Krankheitshistorie (Diagnosen, Eingriffe, Ereignisse) und Empfehlungen.
+// Einträge trägt man selbst ein oder bestätigt sie aus einem Arztbericht (reports.js), das Portal leitet keine Diagnosen aus Werten ab.
 db.exec(`
 CREATE TABLE IF NOT EXISTS diagnoses (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,6 +29,19 @@ for (const [col, type] of [['document_id', 'INTEGER REFERENCES documents(id) ON 
   if (!cols.includes(col)) db.exec(`ALTER TABLE diagnoses ADD COLUMN ${col} ${type}`);
 }
 
+// Nachrüsten: Krankheitshistorie. kind = diagnose, eingriff oder ereignis, nur Diagnosen haben einen Status (sonst leer).
+// begin_on und end_on siehe partial-date.js. begin_on ersetzt since_year, die alte Spalte wird nicht mehr gelesen.
+if (!cols.includes('begin_on')) {
+  db.transaction(() => db.exec(`
+    ALTER TABLE diagnoses ADD COLUMN kind TEXT NOT NULL DEFAULT 'diagnose';
+    ALTER TABLE diagnoses ADD COLUMN end_on TEXT;
+    ALTER TABLE diagnoses ADD COLUMN note TEXT;
+    ALTER TABLE diagnoses ADD COLUMN begin_on TEXT;
+    UPDATE diagnoses SET begin_on = CAST(since_year AS TEXT) WHERE since_year IS NOT NULL;
+  `))();
+}
+
+export const HISTORY_KIND = { diagnose: 'Erkrankung', eingriff: 'Eingriff', ereignis: 'Ereignis' };
 export const DIAGNOSIS_STATUS = { bestaetigt: 'ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'früher' };
 const CATEGORIES = ['lebensstil', 'ernaehrung', 'aktivitaet'];
 
@@ -64,17 +78,25 @@ const SCHEMA = {
   },
 };
 
-export const listDiagnoses = () => db.prepare(`
-  SELECT id, name, status, since_year, document_id, source_label, source_day, quote FROM diagnoses
-  ORDER BY CASE status WHEN 'bestaetigt' THEN 0 WHEN 'verdacht' THEN 1 ELSE 2 END, name COLLATE NOCASE
+// Diagnosen nach Status, danach Eingriffe und Ereignisse mit dem neuesten zuerst
+export const listHistory = () => db.prepare(`
+  SELECT id, kind, name, status, begin_on, end_on, note, document_id, source_label, source_day, quote FROM diagnoses
+  ORDER BY kind != 'diagnose', CASE status WHEN 'bestaetigt' THEN 0 WHEN 'verdacht' THEN 1 WHEN 'frueher' THEN 2 ELSE 3 END,
+           CASE WHEN kind != 'diagnose' THEN begin_on END DESC, name COLLATE NOCASE
 `).all();
+export const listDiagnoses = () => listHistory().filter((d) => d.kind === 'diagnose');
 
-// Genau diese Einträge gehen an die API. Die Oberfläche zeigt dieselbe Liste vor dem Klick.
+const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Eine Diagnose gibt es einmal. Derselbe Eingriff kann zu einer anderen Zeit nochmal vorkommen.
+export const findHistory = ({ kind, name, begin_on: begin }, ownId = 0) => listHistory().find((d) => d.id !== ownId && d.kind === kind
+  && norm(d.name) === norm(name) && (kind === 'diagnose' || compatible(d.begin_on, begin)));
+
+// Genau diese Einträge gehen an die API, Eingriffe, Ereignisse und Notizen nicht. Die Oberfläche zeigt dieselbe Liste vor dem Klick.
 function buildInput() {
   const s = buildSummary();
   const unit = db.prepare("SELECT unit FROM measurements WHERE parameter = ? AND source = 'apple' ORDER BY measured_on DESC LIMIT 1");
   return [
-    ...listDiagnoses().map((d) => ({ id: `D${d.id}`, typ: 'diagnose', name: d.name, status: DIAGNOSIS_STATUS[d.status], seit: d.since_year })),
+    ...listDiagnoses().map((d) => ({ id: `D${d.id}`, typ: 'diagnose', name: d.name, status: DIAGNOSIS_STATUS[d.status], seit: d.begin_on ? Number(d.begin_on.slice(0, 4)) : null })),
     ...s.laborwerte.map((l, i) => ({
       id: `L${i + 1}`, typ: 'labor', name: l.parameter, wert: l.letzter_wert, einheit: l.unit || null, referenz: l.referenz, datum: l.letztes_datum,
     })),
@@ -109,6 +131,7 @@ function overview() {
   const row = db.prepare('SELECT created_at, fingerprint, items FROM recommendations WHERE id = 1').get();
   return {
     diagnoses: listDiagnoses(),
+    events: listHistory().filter((d) => d.kind !== 'diagnose'),
     input,
     recommendations: row
       ? { created_at: row.created_at, outdated: row.fingerprint !== fingerprint(input), ...JSON.parse(row.items) }
@@ -118,58 +141,81 @@ function overview() {
 
 const logChange = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('diagnosis', ?, ?, ?, ?, ?, 'manuell')");
 
-function readDiagnosis(body, ownId = 0) {
+const zurichToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+
+// Prüft die Eingabe und liefert die Spalten, old = bisheriger Eintrag beim Ändern
+function readEntry(body, old = null) {
+  const kind = body?.kind ?? old?.kind ?? 'diagnose';
+  if (!Object.hasOwn(HISTORY_KIND, kind)) return { error: 'Bitte eine Art wählen.' };
   const name = String(body?.name || '').replace(/\s+/g, ' ').trim();
-  const status = body?.status;
-  const raw = body?.since_year;
-  const since = raw === '' || raw == null ? null : Number(raw);
-  if (!name) return { error: 'Bitte die Diagnose eintragen.' };
-  if (name.length > 120) return { error: 'Die Diagnose ist zu lang (höchstens 120 Zeichen).' };
-  if (!Object.hasOwn(DIAGNOSIS_STATUS, status)) return { error: 'Bitte einen Status wählen.' };
-  if (since != null && !(Number.isInteger(since) && since >= 1900 && since <= new Date().getFullYear())) {
-    return { error: 'Bitte ein gültiges Jahr eintragen, zum Beispiel 2020.' };
+  if (!name) return { error: 'Bitte eine Bezeichnung eintragen.' };
+  if (name.length > 120) return { error: 'Die Bezeichnung ist zu lang (höchstens 120 Zeichen).' };
+  const [problem] = rangeProblems(body.begin_on, body.end_on, zurichToday());
+  if (problem) return { error: `${problem.text}.` };
+  const begin = parsePartial(body.begin_on) || null;
+  const end = parsePartial(body.end_on) || null;
+  if (kind === 'diagnose' && !Object.hasOwn(DIAGNOSIS_STATUS, body.status)) return { error: 'Bitte einen Status wählen.' };
+  // Was beendet ist, besteht nicht mehr
+  const status = kind !== 'diagnose' ? '' : end ? 'frueher' : body.status;
+  const entry = { kind, name, status, begin_on: begin, end_on: end, note: String(body.note || '').trim().slice(0, 1000) || null };
+  if (findHistory(entry, old?.id)) return { error: 'Das ist schon eingetragen.' };
+
+  const source = { document_id: old?.document_id ?? null, source_label: old?.source_label ?? null, source_day: old?.source_day ?? null, quote: old?.quote ?? null };
+  const docId = body.document_id === undefined ? source.document_id : Number(body.document_id) || null;
+  if (docId !== source.document_id) {
+    const doc = docId && db.prepare("SELECT doc_type, provider, doc_date FROM documents WHERE id = ? AND status = 'done'").get(docId);
+    if (docId && !doc) return { error: 'Das Quelldokument gibt es nicht mehr.' };
+    Object.assign(source, { document_id: docId, source_label: doc ? [doc.doc_type || 'Befund', doc.provider].filter(Boolean).join(', ') : null, source_day: doc?.doc_date || null, quote: null });
   }
-  const same = listDiagnoses().some((d) => d.id !== ownId && d.name.toLowerCase() === name.toLowerCase());
-  if (same) return { error: 'Diese Diagnose ist schon eingetragen.' };
-  return { name, status, since_year: since };
+  return { ...entry, ...source };
 }
 
+const sourceName = (d) => (d.source_label ? `${d.source_label}${d.source_day ? `, ${formatPartial(d.source_day)}` : ''}` : null);
+const AUDIT = {
+  Art: (d) => HISTORY_KIND[d.kind], Bezeichnung: (d) => d.name, Status: (d) => DIAGNOSIS_STATUS[d.status] || null,
+  Beginn: (d) => formatPartial(d.begin_on) || null, Ende: (d) => formatPartial(d.end_on) || null, Notiz: (d) => d.note, Quelle: sourceName,
+};
+// Alle Unterschiede für den Audit Trail: [Feld, alt, neu]
+export const historyChanges = (old, next) => Object.entries(AUDIT).map(([field, get]) => [field, get(old), get(next)]).filter(([, a, b]) => a !== b);
+const describe = (d) => [HISTORY_KIND[d.kind], DIAGNOSIS_STATUS[d.status], formatPartial(d.begin_on)].filter(Boolean).join(', ');
+
+const COLS = ['kind', 'name', 'status', 'begin_on', 'end_on', 'note', 'document_id', 'source_label', 'source_day', 'quote'];
+const insertRow = db.prepare(`INSERT INTO diagnoses (${COLS.join(', ')}) VALUES (${COLS.map((c) => `@${c}`).join(', ')})`);
+const updateRow = db.prepare(`UPDATE diagnoses SET ${COLS.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`);
+export const insertHistory = (d) => insertRow.run(d).lastInsertRowid;
+export const updateHistory = (id, d) => updateRow.run({ ...d, id });
+
 export const overviewRouter = express.Router();
-const json = express.json({ limit: '2kb' });
+const json = express.json({ limit: '10kb' });
 const findDiagnosis = (id) => db.prepare('SELECT * FROM diagnoses WHERE id = ?').get(id);
 
 overviewRouter.get('/overview', (req, res) => res.json(overview()));
 
 overviewRouter.post('/diagnoses', json, (req, res) => {
-  const d = readDiagnosis(req.body);
+  const d = readEntry(req.body);
   if (d.error) return res.status(400).json(d);
-  db.transaction(() => {
-    const id = db.prepare('INSERT INTO diagnoses (name, status, since_year) VALUES (?, ?, ?)').run(d.name, d.status, d.since_year).lastInsertRowid;
-    logChange.run(id, d.name, 'neu', null, DIAGNOSIS_STATUS[d.status]);
-  })();
+  db.transaction(() => logChange.run(insertHistory(d), d.name, 'neu', null, describe(d)))();
   res.json(overview());
 });
 
 overviewRouter.put('/diagnoses/:id', json, (req, res) => {
   const old = findDiagnosis(req.params.id);
-  if (!old) return res.status(404).json({ error: 'Diagnose nicht gefunden' });
-  const d = readDiagnosis(req.body, old.id);
+  if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
+  const d = readEntry(req.body, old);
   if (d.error) return res.status(400).json(d);
   db.transaction(() => {
-    db.prepare('UPDATE diagnoses SET name = ?, status = ?, since_year = ? WHERE id = ?').run(d.name, d.status, d.since_year, old.id);
-    if (d.name !== old.name) logChange.run(old.id, d.name, 'Diagnose', old.name, d.name);
-    if (d.status !== old.status) logChange.run(old.id, d.name, 'Status', DIAGNOSIS_STATUS[old.status], DIAGNOSIS_STATUS[d.status]);
-    if (d.since_year !== old.since_year) logChange.run(old.id, d.name, 'seit', old.since_year, d.since_year);
+    updateHistory(old.id, d);
+    for (const [field, from, to] of historyChanges(old, d)) logChange.run(old.id, d.name, field, from, to);
   })();
   res.json(overview());
 });
 
 overviewRouter.delete('/diagnoses/:id', (req, res) => {
   const old = findDiagnosis(req.params.id);
-  if (!old) return res.status(404).json({ error: 'Diagnose nicht gefunden' });
+  if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
   db.transaction(() => {
     db.prepare('DELETE FROM diagnoses WHERE id = ?').run(old.id);
-    logChange.run(old.id, old.name, 'gelöscht', DIAGNOSIS_STATUS[old.status], null);
+    logChange.run(old.id, old.name, 'gelöscht', describe(old), null);
   })();
   res.json(overview());
 });

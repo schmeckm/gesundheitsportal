@@ -1,5 +1,5 @@
 import express from 'express';
-import { overviewRouter } from './diagnoses.js';
+import { overviewRouter, listHistory, HISTORY_KIND, DIAGNOSIS_STATUS } from './diagnoses.js';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
@@ -18,6 +18,7 @@ import { draftFromExtraction, cleanDraft, findProblems, toMeasurements, parseNum
 import { reportsRouter, annotate, applySuggestions, checkupReminders, chatReports, listMedications } from './reports.js';
 import { cleanEntry, entryText } from './entries.js';
 import { mergeOriginals } from './export-pdf.js';
+import { firstDay, lastDay, formatPartial } from './partial-date.js';
 import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
@@ -274,8 +275,9 @@ function storeOrnament(reports, { buffer, mimetype, originalname }) {
 }
 
 // Datei ablegen und auslesen, egal ob hochgeladen oder aus Gmail
-async function storeAndRead({ buffer, mimetype, originalname }, res) {
-  if (mimetype === 'application/pdf') {
+// print: eigener Fingerabdruck, wenn die Datei erst hier aus mehreren Seiten entstanden ist
+async function storeAndRead({ buffer, mimetype, originalname, print = null }, res) {
+  if (mimetype === 'application/pdf' && !print) {
     try {
       const reports = await readOrnament(buffer);
       if (reports) {
@@ -291,7 +293,7 @@ async function storeAndRead({ buffer, mimetype, originalname }, res) {
   }
   let docId;
   try {
-    const print = fingerprint(buffer);
+    print ??= fingerprint(buffer);
     const same = db.prepare("SELECT id, filename, doc_date, status FROM documents WHERE fingerprint = ? ORDER BY status = 'error', id").get(print);
     if (same && same.status !== 'error') {
       return res.status(409).json({ error: 'Diese Datei ist schon im Portal.', duplicate: same });
@@ -316,6 +318,36 @@ async function storeAndRead({ buffer, mimetype, originalname }, res) {
 }
 
 app.post('/api/documents', receiveFile, (req, res) => storeAndRead(req.file, res));
+
+// Mehrere Fotos oder Dateien als Seiten eines Befunds, in der Reihenfolge des Hochladens. Ergibt ein PDF und kostet einen Aufruf.
+const MAX_PAGES = 30;
+const MAX_PAGES_MB = 22; // die API nimmt höchstens 32 MB an, und die Übertragung bläht die Datei um ein Drittel auf
+const PAGES_TOO_BIG = `Die Seiten sind zusammen grösser als ${MAX_PAGES_MB} MB.`;
+app.post('/api/documents/pages', (req, res, next) => {
+  if (Number(req.headers['content-length']) > (MAX_PAGES_MB + 1) * 1024 * 1024) return res.status(413).set('Connection', 'close').json({ error: PAGES_TOO_BIG });
+  upload.array('files', MAX_PAGES)(req, res, (err) => {
+    if (!err) return next();
+    const text = { LIMIT_FILE_SIZE: PAGES_TOO_BIG, LIMIT_UNEXPECTED_FILE: `Höchstens ${MAX_PAGES} Seiten auf einmal.` }[err.code];
+    res.status(400).json({ error: text || err.message });
+  });
+}, async (req, res) => {
+  const files = req.files || [];
+  if (files.length < 2) return res.status(400).json({ error: 'Dafür braucht es mindestens zwei Seiten.' });
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_PAGES_MB * 1024 * 1024) return res.status(413).json({ error: PAGES_TOO_BIG });
+  // Dieselben Seiten in anderer Reihenfolge sind derselbe Befund
+  const prints = files.map((f) => fingerprint(f.buffer)).sort();
+  if (new Set(prints).size < prints.length) return res.status(400).json({ error: 'Eine Seite ist doppelt dabei.' });
+  let merged;
+  try {
+    merged = await mergeOriginals(files.map((f, i) => ({ id: i + 1, read: () => f.buffer })));
+  } catch (err) {
+    console.error('Seiten nicht zusammengefügt:', err.code || err.message);
+    return res.status(500).json({ error: 'Die Seiten konnten nicht zusammengefügt werden.' });
+  }
+  if (merged.failed.length) return res.status(422).json({ error: `Diese Seiten sind nicht lesbar: ${merged.failed.join(', ')}.` });
+  const name = Buffer.from(files[0].originalname, 'latin1').toString('utf8').replace(/\.[^.]*$/, '');
+  await storeAndRead({ buffer: merged.pdf, mimetype: 'application/pdf', originalname: `${name} (${files.length} Dateien).pdf`, print: fingerprint(Buffer.from(prints.join())) }, res);
+});
 gmailRoutes(app, storeAndRead);
 
 const scanPath = (doc) => doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`);
@@ -1215,7 +1247,16 @@ app.get('/api/timeline', (req, res) => {
     .prepare("SELECT name, at, value FROM entries WHERE kind = 'symptom' ORDER BY at DESC LIMIT 500")
     .all()
     .map((r) => ({ lane: 'symptom', day: r.at.slice(0, 10), label: `${r.name} · ${entryText({ ...r, kind: 'symptom' })}` }));
-  res.json([...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
+  // date = Angabe so genau wie eingetragen, to = Ende des Balkens. Ohne Beginn zählt das Ende.
+  const historie = listHistory().filter((h) => h.begin_on || h.end_on).map((h) => {
+    const running = h.kind === 'diagnose' && h.status !== 'frueher';
+    const end = h.end_on ? lastDay(h.end_on) : running ? todayHere() : null;
+    return {
+      lane: 'historie', day: firstDay(h.begin_on || h.end_on), date: h.begin_on || h.end_on, to: h.begin_on && end ? [end, todayHere()].sort()[0] : null,
+      label: `${h.name} · ${DIAGNOSIS_STATUS[h.status] || HISTORY_KIND[h.kind]}${!h.end_on ? '' : h.begin_on ? ` · bis ${formatPartial(h.end_on)}` : ' · Ende'}`,
+    };
+  });
+  res.json([...historie, ...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
 // ---- Arzt-Zusammenfassung für den Ausdruck. Welche Abschnitte gedruckt werden, wählt die Druckseite. ----
@@ -1300,6 +1341,19 @@ app.get('/api/chronology', (req, res) => {
       zeitachse.push({ day: c.day, typ: 'checkin', titel: 'Check-in mit niedrigen Werten', details: text, ausreisser: true });
     });
 
+  // Nur mit Datum, die Tabelle im Ausdruck zeigt alle
+  const historie = listHistory();
+  for (const h of historie) {
+    if (!h.begin_on && !h.end_on) continue;
+    zeitachse.push({
+      day: h.begin_on || h.end_on, // auch nur ein Jahr, das steht dann vor den genauen Daten dieses Jahres
+      typ: 'historie',
+      titel: `${HISTORY_KIND[h.kind]}${h.begin_on ? '' : ' beendet'}: ${h.name}`,
+      details: [DIAGNOSIS_STATUS[h.status], h.begin_on && h.end_on && `bis ${formatPartial(h.end_on)}`, h.note].filter(Boolean).join(' · '),
+      ausreisser: false,
+    });
+  }
+
   // Laborwerte im Verlauf, ohne Apple-Tageswerte
   const labor = buildSeries(db
     .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source FROM measurements WHERE source != 'apple'")
@@ -1315,6 +1369,10 @@ app.get('/api/chronology', (req, res) => {
     labor_ohne_zahl: labor.textual,
     berichtsmedikamente: listMedications().map(({ name, dose, status, source_label, source_day }) => ({ name, dose, status, quelle: source_label, quelle_tag: source_day })),
     zeitachse: zeitachse.sort(byDay),
+    historie: historie.map((h) => ({
+      art: HISTORY_KIND[h.kind], name: h.name, status: DIAGNOSIS_STATUS[h.status] || '', beginn: formatPartial(h.begin_on), ende: formatPartial(h.end_on), notiz: h.note || '',
+      quelle: h.source_label ? [h.source_label, h.source_day && formatPartial(h.source_day)].filter(Boolean).join(', ') : '',
+    })),
     medikamente,
     ausreisser: ausreisser.sort(byDay),
     schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null).reverse(), bereich: INDEX_RANGE },

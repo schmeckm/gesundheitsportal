@@ -82,6 +82,7 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
   </div>
 
   <section data-teil="fragen"><h2>Offene Fragen</h2><div id="fragen"></div></section>
+  <section data-teil="historie"><h2>Krankheitshistorie</h2><div id="historie"></div></section>
   <section data-teil="medikamente"><h2>Medikamente</h2><div id="medikamente"></div></section>
   <section data-teil="auffaellig"><h2>Auffälligkeiten und Ausreißer</h2><div id="ausreisser"></div></section>
   <section data-teil="labor"><h2>Laborwerte im Verlauf</h2><div id="labor"></div></section>
@@ -96,6 +97,7 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const datum = (d) => {
+  if (/^\d{4}(-\d{2})?$/.test(d)) return d.split('-').reverse().join('.'); // nur Jahr oder Monat bekannt
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return esc(d || 'ohne Datum');
   const [y, m, t] = d.split('-');
   return `${t}.${m}.${y}`;
@@ -105,7 +107,7 @@ const leer = (text) => `<div class="leer">${text}</div>`;
 
 // Check-ins sind kein eigener Abschnitt: Sie stehen unter Auffälligkeiten und in der Zeitachse und verschwinden dort, wenn sie abgewählt sind.
 const TEILE = [
-  ['fragen', 'Offene Fragen'], ['medikamente', 'Medikamente'], ['auffaellig', 'Auffälligkeiten'], ['labor', 'Laborwerte im Verlauf'],
+  ['fragen', 'Offene Fragen'], ['historie', 'Krankheitshistorie'], ['medikamente', 'Medikamente'], ['auffaellig', 'Auffälligkeiten'], ['labor', 'Laborwerte im Verlauf'],
   ['schilddruese', 'Jostel-TSH-Index'], ['zeitachse', 'Zeitachse'], ['checkin', 'Stimmung, Energie und Schlaf (Check-ins)'],
 ];
 const SPEICHER = 'arztExportOhne'; // nur die abgewählten Abschnitte, nur in diesem Browser
@@ -147,6 +149,14 @@ function labor(c) {
     + text + (hinweise.length ? `<p class="meta">${hinweise.join(' ')}</p>` : '');
 }
 
+// Diagnosen, Eingriffe und Ereignisse, auch solche ohne Datum. Fehlt der Abschnitt, ist nichts eingetragen.
+function historie(liste) {
+  if (!liste.length) return '';
+  return `<table><thead><tr><th>Art</th><th>Bezeichnung</th><th>Beginn</th><th>Ende</th><th>Quelle</th></tr></thead><tbody>
+      ${liste.map((h) => `<tr><td>${esc(h.art)}</td><td>${esc(h.name)}${h.status ? ` (${esc(h.status)})` : ''}${h.notiz ? `<div class="meta">${esc(h.notiz)}</div>` : ''}</td><td>${esc(h.beginn || '–')}</td><td>${esc(h.ende || '–')}</td><td>${esc(h.quelle || 'selbst eingetragen')}</td></tr>`).join('')}
+    </tbody></table>`;
+}
+
 function medikamente(c) {
   const eigene = c.medikamente.length
     ? `<h3>Selbst erfasste Einnahmen</h3><table><thead><tr><th>Präparat</th><th>Letzte Dosis</th><th>Seit</th><th>Letzte Einnahme</th><th>Einnahmen</th><th>Ø Verträglichkeit (1–5)</th></tr></thead><tbody>
@@ -173,10 +183,11 @@ function schilddruese({ tage, bereich: b }) {
 function zeigen(c) {
   const mit = (id) => !ohne.has(id);
   // Abgewähltes kommt gar nicht erst in die Seite, auch nicht über die Zeitachse
-  const zeitachse = c.zeitachse.filter((e) => (e.typ !== 'checkin' || mit('checkin')) && (e.typ !== 'medikament' || mit('medikamente')));
+  const zeitachse = c.zeitachse.filter((e) => (e.typ !== 'checkin' || mit('checkin')) && (e.typ !== 'medikament' || mit('medikamente')) && (e.typ !== 'historie' || mit('historie')));
   const ausreisser = c.ausreisser.filter((a) => a.typ !== 'Check-in' || mit('checkin'));
   const inhalt = {
     fragen: () => (c.fragen.length ? `<ul class="liste">${c.fragen.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : leer('Keine offenen Fragen notiert.')),
+    historie: () => historie(c.historie),
     medikamente: () => medikamente(c),
     auffaellig: () => (ausreisser.length
       ? `<ul class="liste">${ausreisser.map((a) => `<li><span class="datum">${datum(a.day)}</span> · <span class="warn">${esc(a.typ)}</span>: ${esc(a.text)}</li>`).join('')}</ul>`

@@ -8,6 +8,20 @@
 .review-open { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--line); }
 .review-open > .btn { margin-top: 10px; }
 
+/* Mehrere Seiten als ein Befund */
+.page-mode { border: 0; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
+.page-mode label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.pages-list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.pages-list li { display: flex; align-items: center; gap: 4px; padding: 6px 8px; }
+.pages-list li + li { border-top: 1px solid var(--line); }
+.pages-list img, .page-pdf { width: 44px; height: 58px; flex: none; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); }
+.page-pdf { display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+.page-name { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-left: 6px; }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.page-add { cursor: pointer; }
+.page-add:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+.page-add.off { opacity: .5; cursor: default; }
+
 /* Prüfansicht */
 .dialog.review { width: min(1500px, calc(100vw - 24px)); max-width: none; height: calc(100dvh - 24px); max-height: none; padding: 0; overflow: hidden; }
 .dialog.review[open] { display: flex; flex-direction: column; }
