@@ -33,7 +33,7 @@ async function drawImage(blob) {
   }
 }
 
-async function drawPdf(blob) {
+async function drawPdf(blob, nr) {
   // Erst bei Bedarf laden, die Bibliothek ist gross
   const [pdfjs, worker] = await Promise.all([import('pdfjs-dist/legacy/build/pdf.min.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
@@ -41,7 +41,7 @@ async function drawPdf(blob) {
     data: await blob.arrayBuffer(), wasmUrl: '/pdfjs/wasm/', iccUrl: '/pdfjs/iccs/', standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
   });
   try {
-    const page = await (await task.promise).getPage(1);
+    const page = await (await task.promise).getPage(nr || 1);
     const { width, height } = page.getViewport({ scale: 1 });
     const { canvas, scale } = canvasFor(width, height);
     await page.render({ canvas, viewport: page.getViewport({ scale }) }).promise;
@@ -53,7 +53,7 @@ async function drawPdf(blob) {
 
 async function make(doc) {
   const blob = await api(`/api/documents/${doc.id}/file`, { blob: true });
-  const canvas = await (doc.mime === 'application/pdf' ? drawPdf(blob) : drawImage(blob));
+  const canvas = await (doc.mime === 'application/pdf' ? drawPdf(blob, doc.page) : drawImage(blob));
   const jpeg = await new Promise((r) => { canvas.toBlob(r, 'image/jpeg', 0.75); });
   await api(`/api/documents/${doc.id}/thumb`, { method: 'PUT', body: jpeg, headers: { 'content-type': 'image/jpeg' } });
 }

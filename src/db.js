@@ -140,3 +140,11 @@ if (!docCols.includes('lab')) {
   db.exec('ALTER TABLE documents ADD COLUMN lab TEXT');
   db.exec('UPDATE documents SET lab = (SELECT lab FROM measurements m WHERE m.document_id = documents.id AND lab IS NOT NULL LIMIT 1)');
 }
+
+// Nachrüsten: Sammel-Export. origin = 'ornament', page = Seite des Befunds in der gemeinsamen Datei.
+if (!docCols.includes('origin')) db.exec('ALTER TABLE documents ADD COLUMN origin TEXT');
+if (!docCols.includes('page')) db.exec('ALTER TABLE documents ADD COLUMN page INTEGER');
+// Woher der Referenzbereich stammt, wenn er nicht vom Labor kommt
+if (!db.prepare('PRAGMA table_info(measurements)').all().some((c) => c.name === 'ref_source')) {
+  db.exec('ALTER TABLE measurements ADD COLUMN ref_source TEXT');
+}

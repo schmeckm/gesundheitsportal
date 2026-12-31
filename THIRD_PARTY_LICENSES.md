@@ -131,6 +131,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [tunnel-agent](https://www.npmjs.com/package/tunnel-agent) | 0.6.0 | Apache-2.0 |
 | [type-is](https://www.npmjs.com/package/type-is) | 1.6.18 | MIT |
 | [typedarray](https://www.npmjs.com/package/typedarray) | 0.0.6 | MIT |
+| [unpdf](https://www.npmjs.com/package/unpdf) (enthält PDF.js, Apache-2.0) | 3.1.1 | MIT |
 | [unpipe](https://www.npmjs.com/package/unpipe) | 1.0.0 | MIT |
 | [util-deprecate](https://www.npmjs.com/package/util-deprecate) | 1.0.2 | MIT |
 | [utils-merge](https://www.npmjs.com/package/utils-merge) | 1.0.1 | MIT |

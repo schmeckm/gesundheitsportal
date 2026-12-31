@@ -35,7 +35,10 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Einen oder mehrere Befunde (PDF, JPG, PNG) auf einmal hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt.
 - Befunde aus Gmail holen: Das Portal sucht passende Anhänge, importiert wird nur, was du ankreuzt.
 - Erkannte Werte neben dem Original prüfen, korrigieren, streichen oder ergänzen. Erst nach der Bestätigung zählen sie im Verlauf, in Auswertungen und beim Dr. Assistant.
-- Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, markiert die Prüfansicht die schon vorhandenen Werte.
+- Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, streicht die Prüfansicht die schon vorhandenen Werte.
+- PDF-Export «Übersicht der Biomarker» aus der App Ornament hochladen: Das Portal liest alle Befunde darin ohne KI ein und zeigt eine Vorschau. Die Referenzbereiche sind als «Ornament» gekennzeichnet, weil sie nicht vom Labor stammen.
+- Mehrere Befunde vom selben Tag: Gleiche Werte zählen nur einmal, auch bei anderer Einheit. Neue kommen dazu, abweichende Ergebnisse zeigt die Prüfansicht zur Entscheidung.
+- Wechselt ein Labor die Einheit (etwa mg/dl und mmol/l), rechnet der Verlauf auf die Einheit der neuesten Messung um. Gespeichert bleibt der Originalwert.
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Dokumentenliste mit Vorschaubild, Filter und Sortierung. Ein Befund zeigt Angaben, Ergebnisse und Original, alles lässt sich nachträglich korrigieren.
 - Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.

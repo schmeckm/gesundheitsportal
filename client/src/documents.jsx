@@ -244,7 +244,7 @@ export function BefundDetail({ id, onChange, onClose }) {
           </div>
         )}
 
-        {doc && tab === 'original' && <div className="review-original"><Original id={id} mime={doc.mime} /></div>}
+        {doc && tab === 'original' && <div className="review-original"><Original id={id} mime={doc.mime} page={doc.page} /></div>}
         {doc && tab === 'werte' && (
           <>
             {!vals.length && <p className="muted">{doc.status === 'done' ? 'Keine Werte in diesem Dokument' : 'Hier wurde noch nichts erkannt. In der Liste kannst du den Befund nochmal einlesen.'}</p>}

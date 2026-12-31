@@ -20,6 +20,10 @@ const pointColor = (p) => ({ in: C.line, out: C.out })[status(p)] || C.plain;
 const lineColor = (points) => (points.some(status) ? C.line : C.plain);
 
 function refText(p) {
+  return bounds(p) + (p.ref_source ? ` (${p.ref_source})` : '');
+}
+
+function bounds(p) {
   if (p.ref_low != null && p.ref_high != null) return `${num(p.ref_low)} bis ${num(p.ref_high)}`;
   if (p.ref_low != null) return `ab ${num(p.ref_low)}`;
   if (p.ref_high != null) return `bis ${num(p.ref_high)}`;
@@ -166,7 +170,7 @@ function TrendChart({ s, points, step, events, min, max }) {
                 const p = points[i.dataIndex];
                 const value = `${step === 'day' ? '' : 'Ø '}${valueText(p, fmt)} ${s.unit}`;
                 if (s.daily || s.derived) return value;
-                return [`${value}${p.out ? ' (ausserhalb)' : ''}`, `Referenz: ${refText(p)}`, ...(p.lab ? [p.lab] : [])];
+                return [`${value}${p.out ? ' (ausserhalb)' : ''}`, `Referenz: ${refText(p)}`, ...(p.original ? [`Im Befund: ${p.original}`] : []), ...(p.lab ? [p.lab] : [])];
               },
             },
           },
@@ -192,7 +196,7 @@ function TrendChart({ s, points, step, events, min, max }) {
         <div className="table-wrap"><table>
           <thead><tr><th>Datum</th><th>Wert</th>{withRef && <><th>Referenz</th><th>Quelle</th></>}</tr></thead>
           <tbody>{[...points].reverse().map((p, i) => (
-            <tr key={i}><td>{stepLabel[step](p.day)}</td><td>{valueText(p, fmt)}{p.out ? ' ◆' : ''}</td>{withRef && <><td>{refText(p)}</td><td>{p.lab || '–'}</td></>}</tr>
+            <tr key={i}><td>{stepLabel[step](p.day)}</td><td>{valueText(p, fmt)}{p.out ? ' ◆' : ''}{p.original && <span className="muted"> (Befund: {p.original})</span>}</td>{withRef && <><td>{refText(p)}</td><td>{p.lab || '–'}</td></>}</tr>
           ))}</tbody>
         </table></div>
       </details>

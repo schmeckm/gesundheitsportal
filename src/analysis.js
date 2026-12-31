@@ -1,4 +1,5 @@
 import { db } from './db.js';
+import { unify } from './units.js';
 import { pearson, dailyCorrelations, DAILY_PARAMETERS, WINDOW_DAYS } from './correlation.js';
 
 // Der Code rechnet, Claude erklärt. Diese Datei liefert nur Zahlen.
@@ -28,6 +29,13 @@ function refStatus(v, lo, hi) {
   return 'im Referenzbereich';
 }
 
+// Punkte { d, v, unit } in der Einheit des neuesten. Nicht umrechenbare fallen weg.
+function sameUnit(parameter, pts) {
+  const rows = unify(pts.map((p) => ({ measured_on: p.d, value: p.v, unit: p.unit })), parameter);
+  const unit = rows.reduce((a, r) => (!a || r.measured_on >= a.measured_on ? r : a), null)?.unit || '';
+  return rows.filter((r) => (r.unit || '') === unit).map((r) => ({ d: r.measured_on, v: r.value }));
+}
+
 function labParameters() {
   return db.prepare(`SELECT DISTINCT parameter FROM measurements WHERE source != 'apple' ORDER BY parameter`).all().map((r) => r.parameter);
 }
@@ -45,6 +53,8 @@ export function buildSummary() {
       .all(p);
     if (!pts.length) return null;
     const last = pts[pts.length - 1];
+    // Veränderung nur zwischen Werten in derselben Einheit, notfalls umgerechnet
+    const same = sameUnit(p, pts);
     return {
       parameter: p,
       unit: last.unit,
@@ -52,9 +62,9 @@ export function buildSummary() {
       letzter_wert: last.v,
       letztes_datum: last.d,
       referenz: refStatus(last.v, last.ref_low, last.ref_high),
-      verlauf: pts.length >= 2
-        ? { von: pts[0].d, bis: last.d, erster: pts[0].v, letzter: last.v,
-            aenderung_prozent: pts[0].v ? round(((last.v - pts[0].v) / Math.abs(pts[0].v)) * 100) : null }
+      verlauf: same.length >= 2
+        ? { von: same[0].d, bis: last.d, erster: same[0].v, letzter: last.v,
+            aenderung_prozent: same[0].v ? round(((last.v - same[0].v) / Math.abs(same[0].v)) * 100) : null }
         : null,
     };
   }).filter(Boolean);
@@ -82,10 +92,10 @@ export function buildSummary() {
   // Korrelation: Laborwert gegen Apple-Mittel der 7 Tage davor
   const korrelationen = [];
   for (const lab of labs) {
-    const labPts = db
-      .prepare(`SELECT measured_on AS d, value AS v FROM measurements
+    const labPts = sameUnit(lab.parameter, db
+      .prepare(`SELECT measured_on AS d, value AS v, unit FROM measurements
                 WHERE parameter = ? AND source != 'apple' AND value IS NOT NULL AND measured_on GLOB '[0-9][0-9][0-9][0-9]-*'`)
-      .all(lab.parameter);
+      .all(lab.parameter));
     for (const a of apple) {
       const xs = [], ys = [];
       for (const pt of labPts) {

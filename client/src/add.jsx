@@ -11,7 +11,7 @@ const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // ---- Seite «Hinzufügen» ----
-export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview }) {
+export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onOrnament }) {
   const [open, setOpen] = useState(null); // { form, … }
   const [more, setMore] = useState(false);
   const [saved, setSaved] = useState('');
@@ -74,7 +74,7 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview }) {
       {open?.form === 'einnahme' && <Sheet wide onClose={close}><Einnahme onSaved={onSaved} refreshKey={refresh} /></Sheet>}
       {open?.form === 'labor' && <Sheet onClose={close}><ManuellWert onSaved={onSaved} /></Sheet>}
       {open?.form === 'befund' && (
-        <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onReview={(id) => { close(); onReview(id); }} />
+        <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onReview={(id) => { close(); onReview(id); }} onOrnament={() => { close(); onOrnament(); }} />
       )}
     </main>
   );

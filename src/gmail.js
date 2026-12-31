@@ -281,8 +281,8 @@ export function gmailRoutes(app, storeAndRead) {
     const partId = String(req.body?.part_id || '');
     if (!/^[\w-]+$/.test(messageId) || !/^[\d.]*$/.test(partId)) throw new GmailError(400, 'Keine gültige Auswahl');
     const file = await download(req.user, messageId, partId);
-    await storeAndRead(file, res);
-    db.prepare('INSERT OR REPLACE INTO gmail_imports (message_id, part_id, document_id) SELECT ?, ?, id FROM documents WHERE fingerprint = ? LIMIT 1')
-      .run(messageId, partId, fingerprint(file.buffer));
+    const ornamentId = await storeAndRead(file, res); // nur bei einem Ornament-Export, dort hat jeder Befund einen eigenen Fingerabdruck
+    db.prepare('INSERT OR REPLACE INTO gmail_imports (message_id, part_id, document_id) SELECT ?, ?, id FROM documents WHERE id = ? OR fingerprint = ? LIMIT 1')
+      .run(messageId, partId, Number.isInteger(ornamentId) ? ornamentId : null, fingerprint(file.buffer));
   }));
 }
