@@ -13,7 +13,7 @@
   :root summary { padding-block: 12px; line-height: 20px; }
   :root a.link { padding-block: 14px; } /* grössere Fläche, ohne die Zeile zu dehnen */
   :root input[type=file]:not(.sr-only) { min-height: 44px; padding-block: 10px; }
-  :root .check input { width: 20px; height: 20px; accent-color: #0f766e; }
+  :root .check input { width: 20px; height: 20px; accent-color: var(--teal-text); }
 
   .chat { height: auto; min-height: 120px; max-height: 60vh; }
   .doc-side { padding: 4px; }

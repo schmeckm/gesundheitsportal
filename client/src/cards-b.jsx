@@ -7,6 +7,7 @@ import { layoutTimeline, groupDots } from './timeline.js';
 import Figure, { REGION_LABEL } from './Figure.jsx';
 import { Card, chartOpts } from './cards-a.jsx';
 import { DokumentListe, BefundDetail } from './documents.jsx';
+import { themed } from './theme.js';
 
 export { Koerper } from './body-map.jsx';
 export { Erinnerungen } from './reminders.jsx';
@@ -57,12 +58,13 @@ export function Checkin({ onSaved, refreshKey }) {
   const chartData = {
     labels: asc.map((r) => fmtDate(r.day).slice(0, 6)),
     datasets: [
-      { label: 'Energie', data: asc.map((r) => r.energie), borderColor: '#14b8a6', spanGaps: true },
-      { label: 'Stimmung', data: asc.map((r) => r.stimmung), borderColor: '#8b5cf6', spanGaps: true },
-      { label: 'Schlaf', data: asc.map((r) => r.schlaf), borderColor: '#f59e0b', spanGaps: true },
+      { label: 'Energie', data: asc.map((r) => r.energie), borderColor: themed('teal'), spanGaps: true },
+      { label: 'Stimmung', data: asc.map((r) => r.stimmung), borderColor: themed('violet'), spanGaps: true },
+      { label: 'Schlaf', data: asc.map((r) => r.schlaf), borderColor: themed('amber'), spanGaps: true },
     ],
   };
-  const scale = { ...chartOpts, scales: { ...chartOpts.scales, y: { ...chartOpts.scales.y, min: 1, max: 5 } } };
+  const scale = chartOpts();
+  Object.assign(scale.scales.y, { min: 1, max: 5 });
 
   const scaleSelect = (key, label) => (
     <label className="field">
@@ -120,11 +122,11 @@ export function Checkin({ onSaved, refreshKey }) {
 
 // ---- Zeitachse ----
 const LANES = [
-  ['historie', 'Historie', '#334155'],
-  ['befund', 'Befunde', '#6366f1'],
-  ['einnahme', 'Medikamente', '#14b8a6'],
-  ['checkin', 'Check-ins', '#f59e0b'],
-  ['symptom', 'Symptome', '#e11d48'],
+  ['historie', 'Historie', 'var(--slate)'],
+  ['befund', 'Befunde', 'var(--indigo)'],
+  ['einnahme', 'Medikamente', 'var(--teal)'],
+  ['checkin', 'Check-ins', 'var(--amber)'],
+  ['symptom', 'Symptome', 'var(--pink)'],
 ];
 
 export function Zeitachse() {

@@ -14,7 +14,7 @@ function canvasFor(w, h) {
   canvas.width = WIDTH;
   canvas.height = Math.max(1, Math.min(HEIGHT, Math.round(h * scale))); // lange Seiten: nur der obere Teil
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = 'white';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   return { canvas, ctx, scale };
 }

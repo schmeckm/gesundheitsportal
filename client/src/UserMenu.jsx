@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, KeyRound, LogOut, User } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut, Moon, Sun, User } from 'lucide-react';
 import { post } from './api.js';
 
-// Benutzermenü oben rechts: Passwort ändern und Abmelden
-export default function UserMenu({ username, onLogout }) {
+// Benutzermenü oben rechts: Passwort ändern, hell oder dunkel, Abmelden
+export default function UserMenu({ username, onLogout, theme, onTheme }) {
   const [open, setOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const wrap = useRef(null);
@@ -38,6 +38,7 @@ export default function UserMenu({ username, onLogout }) {
       {open && (
         <div className="usermenu-list">
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
+          <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}

@@ -1,7 +1,7 @@
 /* Überblick: Diagnosen und Empfehlungen */
 .ov h3 { font-size: 16px; color: var(--text); margin: 0 0 8px; }
 .ov section + section { margin-top: 24px; }
-.dx-list { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.dx-list { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
 .dx-list li + li { border-top: 1px solid var(--line); }
 .dx-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px;
@@ -11,26 +11,26 @@
 .dx-row:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 .dx-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dx-status { display: block; font-size: 13px; font-weight: 600; }
-.dx-status.bestaetigt { color: #0f766e; }
-.dx-status.verdacht { color: #b45309; }
+.dx-status.bestaetigt { color: var(--teal-text); }
+.dx-status.verdacht { color: var(--warn); }
 .dx-status.frueher { color: var(--muted); }
-.dx-form { padding: 14px; background: var(--bg); border-radius: 14px; }
+.dx-form { padding: 14px; background: var(--bg); border-radius: var(--r-l); }
 .dx-list .dx-form { border-radius: 0; }
 .dx-form .field { margin: 0; }
 .dx-form .field.grow { flex: 1 1 220px; }
 .dx-form .field .input { width: 100%; }
 .ov .tabs { justify-content: flex-start; }
 .ov .tab { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; }
-.rec { border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.rec { border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; }
 .rec + .rec { margin-top: 10px; }
 .rec h4 { margin: 0 0 6px; font-size: 15px; }
 .rec p { margin: 0; line-height: 1.5; font-size: 14px; }
 .rec-basis { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--muted); }
-.rec-basis span { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; overflow-wrap: anywhere; }
-.rec-note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
+.rec-basis span { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-xs); padding: 3px 8px; overflow-wrap: anywhere; }
+.rec-note { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: var(--r-s); padding: 8px 10px; font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
 .send { font-size: 13px; line-height: 1.5; margin-top: 14px; }
 .send p { margin: 0 0 6px; }
-.send summary { cursor: pointer; color: #0f766e; padding: 4px 0; }
+.send summary { cursor: pointer; color: var(--teal-text); padding: 4px 0; }
 .send ul { margin: 4px 0 8px; padding-left: 20px; max-height: 220px; overflow: auto; overflow-wrap: anywhere; }
 .dx-form .field.date { width: 170px; }
 .dx-form > .field, .dx-form > p { margin: 10px 0; }

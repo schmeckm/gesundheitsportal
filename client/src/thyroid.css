@@ -2,13 +2,13 @@
 .thy-top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .thy-top .hint { margin: 0; }
 .thy-values { display: grid; gap: 12px; margin: 14px 0 10px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
-.thy-value { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.thy-value { border: 1px solid var(--line); border-radius: var(--r-l); padding: 12px 14px; }
 .thy-value h3 { margin: 0 0 4px; font-size: 15px; color: var(--text); }
 .thy-value > div + div { margin-top: 12px; }
 .thy-num { font-size: 20px; font-weight: 600; }
 /* Mitte = Referenzbereich, links und rechts davon ausserhalb. Bewusst ohne Ampelfarben. */
-.thy-bar { position: relative; height: 10px; margin: 12px 0 8px; border-radius: 5px; background: linear-gradient(90deg, #eef0f6 16.67%, #c7d2fe 16.67% 83.33%, #eef0f6 83.33%); }
-.thy-bar i { position: absolute; top: -3px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #312e81; }
+.thy-bar { position: relative; height: 10px; margin: 12px 0 8px; border-radius: 5px; background: linear-gradient(90deg, var(--grid) 16.67%, var(--indigo-soft) 16.67% 83.33%, var(--grid) 83.33%); }
+.thy-bar i { position: absolute; top: -3px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--indigo-deep); }
 .thy-title { margin: 20px 0 4px; font-size: 15px; color: var(--text); }
 .thy-title + p { margin: 0; }
 .thy-note { margin: 10px 0 0; line-height: 1.5; }

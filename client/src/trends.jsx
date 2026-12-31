@@ -4,6 +4,7 @@ import { ChartLine, ChevronDown, Search, Star } from 'lucide-react';
 import { api, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { DAY_MS, RANGES, bands, groupSeries, headline, seriesKey, status, toMs, visiblePoints, yRange } from './overview.js';
+import { themed } from './theme.js';
 
 const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 });
 // Mittelwerte gerundet: grosse Zahlen ohne, kleine mit einer Nachkommastelle
@@ -13,7 +14,17 @@ const whenText = (at) => (at.length > 10 ? `${fmtDate(at)}, ${at.slice(11)} Uhr`
 // Blutdruck hat zwei Werte: oben/unten
 const valueText = (p, fmt = num) => (p.value2 == null ? fmt(p.value) : `${fmt(p.value)}/${fmt(p.value2)}`);
 const stepLabel = { day: whenText, week: (d) => `Woche ab ${fmtDate(d)}`, month: monthName };
-const C = { line: '#0f766e', band: '#14b8a62e', bandEdge: '#14b8a680', out: '#b45309', plain: '#64748b', event: '#8b5cf6', text: '#6b7490', grid: '#eef0f6' };
+// Erst beim Zeichnen lesen, damit hell und dunkel ohne Neuladen wechseln
+const C = {
+  get line() { return themed('teal-text'); },
+  get band() { return themed('band'); },
+  get bandEdge() { return themed('band-edge'); },
+  get out() { return themed('warn'); },
+  get plain() { return themed('neutral'); },
+  get event() { return themed('violet'); },
+  get text() { return themed('muted'); },
+  get grid() { return themed('grid'); },
+};
 
 // Grün heisst im Bereich. Ohne bekannten Referenzbereich bleiben Punkt und Linie deshalb neutral grau.
 const pointColor = (p) => ({ in: C.line, out: C.out })[status(p)] || C.plain;
@@ -109,7 +120,7 @@ const eventPlugin = {
       else labels.push(group = { first: px, last: px, from: e.nr, to: e.nr });
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#6d28d9';
+    ctx.fillStyle = themed('violet-text');
     for (const g of labels) ctx.fillText(g.from === g.to ? g.from : `${g.from}–${g.to}`, (g.first + g.last) / 2, a.top - 5);
     ctx.restore();
   },
@@ -134,7 +145,7 @@ function TrendChart({ s, points, step, events, min, max }) {
           pointHitRadius: 14,
           pointStyle: points.map((p) => (p.out ? 'rectRot' : 'circle')),
           pointBackgroundColor: points.map(pointColor),
-          pointBorderColor: '#fff',
+          pointBorderColor: themed('surface'),
           pointBorderWidth: 1.5,
         })),
       },
@@ -220,10 +231,10 @@ function Mini({ points, min, max }) {
       {(last.value2 == null ? ['value'] : ['value', 'value2']).map((f) => (
         <polyline key={f} points={points.map((p) => `${x(toMs(p.day)).toFixed(1)},${y(p[f]).toFixed(1)}`).join(' ')} fill="none" stroke={lineColor(points)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       ))}
-      {last.value2 != null && <circle cx={lx} cy={y(last.value2)} r="4.5" fill={pointColor(last)} stroke="#fff" />}
+      {last.value2 != null && <circle cx={lx} cy={y(last.value2)} r="4.5" fill={pointColor(last)} stroke="var(--surface)" />}
       {last.out
-        ? <rect x={lx - 4} y={ly - 4} width="8" height="8" fill={C.out} stroke="#fff" transform={`rotate(45 ${lx} ${ly})`} />
-        : <circle cx={lx} cy={ly} r="4.5" fill={pointColor(last)} stroke="#fff" />}
+        ? <rect x={lx - 4} y={ly - 4} width="8" height="8" fill={C.out} stroke="var(--surface)" transform={`rotate(45 ${lx} ${ly})`} />
+        : <circle cx={lx} cy={ly} r="4.5" fill={pointColor(last)} stroke="var(--surface)" />}
     </svg>
   );
 }

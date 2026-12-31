@@ -3,10 +3,11 @@ import { Line } from 'react-chartjs-2';
 import { HeartPulse } from 'lucide-react';
 import { api, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
+import { themed } from './theme.js';
 
 const DAY_MS = 86400000;
-const MANUAL = '#0d9488';
-const OTHER = '#8b5cf6'; // unterer Blutdruckwert oder Apple Health
+const MANUAL = 'teal-text';
+const OTHER = 'violet'; // unterer Blutdruckwert oder Apple Health
 const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 1 });
 const RANGES = [[30, '30 Tage'], [90, '3 Monate'], [365, '1 Jahr'], [0, 'Alles']];
 
@@ -53,14 +54,14 @@ function VitalChart({ c, min, max }) {
       datasets: series.map((s) => ({
         label: s.label,
         data: s.points.map((p) => ({ x: toMs(p.at), y: p.value, at: p.at, extra: p.extra })),
-        borderColor: s.color,
-        backgroundColor: s.color,
+        borderColor: themed(s.color),
+        backgroundColor: themed(s.color),
         borderWidth: 2,
         pointRadius: s.points.length > 60 ? 0 : 4,
         pointHoverRadius: 6,
         pointHitRadius: 14,
         pointStyle: s.color === OTHER ? 'rect' : 'circle',
-        pointBorderColor: '#fff',
+        pointBorderColor: themed('surface'),
         pointBorderWidth: 1.5,
       })),
     },
@@ -74,12 +75,12 @@ function VitalChart({ c, min, max }) {
           type: 'linear', min, max,
           afterBuildTicks: (axis) => { axis.ticks = ticks(min, max, axis.width || 300); },
           ticks: {
-            color: '#6b7490', maxRotation: 0, autoSkip: false, font: { size: 11 },
+            color: themed('muted'), maxRotation: 0, autoSkip: false, font: { size: 11 },
             callback: (ms) => { const [y, m, d] = new Date(ms).toISOString().slice(0, 10).split('-'); return long ? `${m}/${y.slice(2)}` : `${d}.${m}.`; },
           },
-          grid: { color: '#eef0f6' },
+          grid: { color: themed('grid') },
         },
-        y: { grace: '12%', ticks: { color: '#6b7490', maxTicksLimit: 5, font: { size: 11 }, callback: num }, grid: { color: '#eef0f6' } },
+        y: { grace: '12%', ticks: { color: themed('muted'), maxTicksLimit: 5, font: { size: 11 }, callback: num }, grid: { color: themed('grid') } },
       },
       plugins: {
         legend: { display: false },
@@ -112,7 +113,7 @@ function VitalChart({ c, min, max }) {
       {last && (
         <>
           <div className="trend-legend small muted">
-            {series.map((s) => <span key={s.label}><i className={s.color === OTHER ? 'key-square' : 'key-dot'} style={{ background: s.color }} /> {s.label}</span>)}
+            {series.map((s) => <span key={s.label}><i className={s.color === OTHER ? 'key-square' : 'key-dot'} style={{ background: `var(--${s.color})` }} /> {s.label}</span>)}
           </div>
           <div className="trend-chart">
             <Line data={data} options={options} role="img" aria-label={`Verlauf ${c.name}, ${rows.length} Messungen, zuletzt ${text(last)} ${c.unit}`} />
