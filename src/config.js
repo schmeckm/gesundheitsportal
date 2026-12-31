@@ -13,6 +13,12 @@ export function days(name, fallback) {
 export const LAB_REMINDER_DAYS = days('LAB_REMINDER_DAYS', 90);
 export const TSH_REMINDER_DAYS = days('TSH_REMINDER_DAYS', 180);
 
+// Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt.
+export const IMPORT_TOKEN = (process.env.IMPORT_TOKEN || '').trim();
+if (IMPORT_TOKEN && !/^[\w.~+/=-]{32,}$/.test(IMPORT_TOKEN)) {
+  errors.push('IMPORT_TOKEN braucht mindestens 32 Zeichen, ohne Leer- und Sonderzeichen. Neu erzeugen mit: openssl rand -hex 32');
+}
+
 // userCount: Anzahl bereits angelegter Benutzer. Beim ersten Start braucht es APP_USER und APP_PASSWORD.
 export function checkConfig(userCount) {
   const out = [...errors];

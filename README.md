@@ -47,8 +47,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.
 - Erklärung zum ausgewählten Wert: fester Text mit Quelle (bisher TSH, freies T4, TPO-Antikörper), dazu auf Klick eine persönliche Einordnung durch den Dr. Assistant.
 - Übersicht aller Werte mit Mini-Verlauf, Favoriten, Suche und wählbarem Zeitraum. Antippen öffnet den grossen Verlauf mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln. Apple-Tageswerte erscheinen als Durchschnitt und ohne Ampelpunkt, weil dafür kein Referenzbereich hinterlegt ist. Von Hand erfasste Vitalwerte sind enthalten, Blutdruck als Wertepaar. Der BMI wird aus Gewicht und Grösse im Profil berechnet.
-- Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
-- Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV) und mit Laborwerten, mit Anzahl der Tage und Belastbarkeit.
+- Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte, dazu Energie und Nährstoffe aus einer Ernährungs-App wie Yazio. Mit eigenem Schlüssel auch automatisch vom iPhone.
+- Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV), mit der Ernährung und mit Laborwerten, jeweils mit Anzahl der Tage, Belastbarkeit und Unsicherheitsbereich.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht, Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
 - Verlauf der Vitalwerte. Von Hand erfasste Werte und Apple Health bleiben als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
 - Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
@@ -127,6 +127,7 @@ Wichtige Werte:
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
+- `IMPORT_TOKEN`: Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt, siehe [Automatisch vom iPhone](#automatisch-vom-iphone).
 - `COOKIE_SECURE`: auf `false` lassen, solange kein HTTPS davor liegt.
 
 **5. Starten**
@@ -249,9 +250,34 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 | --- | --- |
 | Ruhepuls, HRV, Gewicht | Mittel aller Messungen des Tages |
 | Schritte, aktive Energie | Tagessumme. Pro Stunde zählt nur das Gerät mit dem höchsten Wert, damit iPhone und Watch nicht doppelt zählen. Kleine Abweichungen zur Health-App sind möglich. |
+| Energie, Eiweiss, Kohlenhydrate, Zucker, Ballaststoffe, Fett (Ernährung) | Tagessumme aller Einträge. Schreiben mehrere Ernährungs-Apps in Apple Health, zählt pro Tag und Nährwert nur die mit der höchsten Summe. Tage ohne Eintrag fehlen, sie zählen nicht als 0. |
 | Schlaf | Geschlafene Stunden von 18 bis 18 Uhr, dem Tag des Aufwachens zugeordnet. Zeit im Bett und Wachphasen zählen nicht. Pro Nacht zählt eine Quelle, bevorzugt die mit Schlafphasen. |
 
-Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API.
+Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API. Ernährungswerte gehen dabei nicht mit, auch nicht bei den Empfehlungen. Nur wenn du bei einem Ernährungswert selbst auf «Meine Messungen erklären» klickst, gehen dessen Monatsmittel hinaus.
+
+### Ernährung aus Yazio
+
+Yazio schreibt Energie und Nährstoffe in Apple Health, wenn du es erlaubst: auf dem iPhone unter Einstellungen, Apps, Health, Datenzugriff & Geräte, Yazio alle Schalter einschalten ([Anleitung von Yazio](https://help.yazio.com/hc/en-us/articles/360018833998-YAZIO-and-Apple-Health)). Danach sind die Werte im Export der Health-App enthalten und kommen mit demselben Upload ins Portal. Trägst du an einem Tag nur einen Teil der Mahlzeiten ein, ist die Tagessumme zu tief, das kann das Portal nicht erkennen.
+
+### Automatisch vom iPhone
+
+Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale erreicht. Auf dem iPhone braucht es Tailscale und die App [Health Auto Export](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/), deren Automationen kostenpflichtig sind. Dieser Weg ist mit nachgestellten Daten nach der Anleitung der App getestet, noch nicht mit einem echten iPhone.
+
+1. Schlüssel erzeugen mit `openssl rand -hex 32`, in der `.env` als `IMPORT_TOKEN` eintragen und mit `docker compose up -d` neu starten.
+2. In Health Auto Export eine Automation vom Typ «REST API» anlegen:
+
+| Einstellung | Wert |
+| --- | --- |
+| URL | `http://<BIND_ADDRESS>:<PORT>/api/import/apple` |
+| HTTP Headers | Name `Authorization`, Wert `Bearer <IMPORT_TOKEN>` |
+| Data Type, Format | Health Metrics, JSON |
+| Summarize Data, Time Grouping | ein, Day |
+| Date Range | Default (gestern und heute). «Since Last Sync» lehnt das Portal ab, weil damit halbe Tage ganze überschreiben würden. |
+| Health Metrics | Sleep Analysis, Resting Heart Rate, Heart Rate Variability (SDNN), Step Count, Weight & Body Mass, Active Energy, Dietary Energy, Protein, Carbohydrates, Dietary Sugar, Fiber, Total Fat |
+
+3. Einmal von Hand auslösen. In der Karte «Apple Health importieren» steht danach, wann zuletzt Daten ankamen.
+
+iOS lässt die App nur bei entsperrtem iPhone auf die Gesundheitsdaten zugreifen, der Zeitpunkt schwankt deshalb. Frühere Tage holst du einmal mit dem Datei-Upload nach. Der Schlüssel kann nur Tageswerte schreiben, nichts lesen. Zum Sperren `IMPORT_TOKEN` leeren und neu starten.
 
 ### Wie die Zusammenhänge berechnet werden
 
@@ -260,9 +286,11 @@ Die Karte «Zusammenhänge» rechnet nur auf dem eigenen Server, dafür geht nic
 - Zeitraum sind die letzten 12 Monate mit Daten. Der letzte Tag zählt nicht, weil er beim Export meist noch nicht zu Ende ist.
 - Verglichen wird, wie stark ein Tag vom Mittel der 29 Tage rundherum abweicht. So gelten zwei langsame Veränderungen, etwa über die Jahreszeit, nicht als Zusammenhang.
 - Geprüft werden der gleiche Tag und der Folgetag, ab 30 gemeinsamen Tagen (Rangkorrelation nach Spearman).
-- Weil viele Vergleiche leicht Zufallstreffer liefern, ist die Schwelle über alle Vergleiche zusammen verschärft (Holm, 5 %). Angezeigt wird nur, was diese Schwelle schafft.
+- Ernährungswerte werden mit Schlaf, Bewegung, Gewicht, Ruhepuls und HRV verglichen, aber nicht untereinander: Wer mehr isst, nimmt von allem mehr auf.
+- Weil viele Vergleiche leicht Zufallstreffer liefern, ist die Schwelle verschärft (Holm, 5 %), je einmal über alle Vergleiche mit und ohne Ernährung. Angezeigt wird nur, was diese Schwelle schafft.
 - Belastbarkeit «hoch» heisst: mindestens 90 Tage, Schwelle 1 % und gleiche Richtung in beiden Hälften des Zeitraums. Sonst steht «mittel».
 - Der genannte Unterschied vergleicht das Drittel der Tage mit den höchsten Werten mit dem Drittel mit den tiefsten.
+- Zu jedem r steht der 95-%-Bereich. Er zeigt, wie unsicher der Wert ist, und wird breiter, wenn es wenige Tage sind oder sich aufeinanderfolgende Tage ähneln.
 - Laborwerte werden mit dem Apple-Mittel der Woche davor verglichen, ab 5 Messungen.
 
 Ein Zusammenhang ist keine Ursache. Wochenende, Krankheit oder Stress können hinter beiden Werten stecken.
@@ -367,6 +395,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
+- Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.
 - Telegram ist freiwillig. Die Nachrichten liegen auf Servern von Telegram und nennen deshalb weder Werte noch Bezeichnungen, bei Terminen nur Tag und Uhrzeit.
 - Die `.env` gehört nie ins Git-Repository.
 - Der Knopf „Empfehlungen erstellen“ schickt die eingetragenen Diagnosen, den letzten Stand aller Laborwerte und die Apple-Health-Durchschnitte der letzten 30 Tage an die Anthropic-API. Die vollständige Liste steht vor dem Klick im Portal. Medikamente, Check-ins, Labor und Praxis gehen dabei nicht mit. Gespeichert wird nur die letzte Fassung.
@@ -378,14 +407,14 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
 - Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
-- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export (beides bisher nur mit erfundenen Daten).
+- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export oder automatisch vom iPhone (alles bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 
 - Erklärtexte ärztlich gegenlesen lassen, danach Texte für Ferritin, Vitamin D und B12
 - Körperkarte mit Organstatus (Schilddrüse zuerst)
 - SPINA-GT und SPINA-GD, nach Prüfung der Quelle
-- Apple-Health-Daten automatisch vom iPhone übernehmen, dazu Yazio-Daten
+- Automatischen Apple-Import mit einem echten iPhone ausprobieren, sobald das Portal auf einem Server läuft
 
 ## Lizenz
 
