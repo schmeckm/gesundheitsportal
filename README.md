@@ -37,10 +37,15 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Dokumentenliste mit Vorschaubild, Filter und Sortierung. Ein Befund zeigt Angaben, Ergebnisse und Original, alles lässt sich nachträglich korrigieren.
 - Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.
-- Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
+- Erklärung zum ausgewählten Wert: fester Text mit Quelle (bisher TSH, freies T4, TPO-Antikörper), dazu auf Klick eine persönliche Einordnung durch den Dr. Assistant.
+- Übersicht aller Werte mit Mini-Verlauf, Favoriten, Suche und wählbarem Zeitraum. Antippen öffnet den grossen Verlauf mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln. Apple-Tageswerte erscheinen als Durchschnitt und ohne Ampelpunkt, weil dafür kein Referenzbereich hinterlegt ist. Der BMI wird aus Gewicht und Grösse im Profil berechnet.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
+- Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV) und mit Laborwerten, mit Anzahl der Tage und Belastbarkeit.
+- Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht, Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
+- Verlauf der Vitalwerte. Von Hand erfasste Werte und Apple Health bleiben als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
+- Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Die Zuordnung steht in `src/organs.js`.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 
@@ -62,7 +67,7 @@ Du brauchst:
 - einen Hetzner-Server mit Ubuntu (oder einem anderen Linux mit Docker)
 - ein Tailscale-Konto, Tailscale auf dem Server und auf deinen Geräten
 - einen Anthropic-API-Schlüssel für die Befund-Erkennung und den Dr. Assistant
-- optional: einen Telegram-Bot für Wochenhinweise und ein restic-Repository für Backups
+- optional: einen Telegram-Bot für Wochenhinweise, ein zweites Laufwerk oder einen Cloud-Speicher für Backups
 
 ## Installation auf dem Server
 
@@ -108,6 +113,7 @@ Wichtige Werte:
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
+- `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
 - `COOKIE_SECURE`: auf `false` lassen, solange kein HTTPS davor liegt.
 
 **5. Starten**
@@ -132,36 +138,49 @@ Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten.
 
 ## Backup
 
-Das Backup läuft mit restic und ist ein eigener Dienst, den du von Hand startest.
+Das Backup läuft automatisch als eigener Dienst neben dem Portal. Er sichert Datenbank und Scans alle 24 Stunden, ohne das Portal anzuhalten. War der Rechner aus, holt er das Backup nach dem nächsten Start nach. Aufbewahrt werden 14 tägliche und 8 wöchentliche Stände.
 
-`RESTIC_REPOSITORY` und `RESTIC_PASSWORD` stehen in der `.env`. Bewahre das Passwort auch ausserhalb des Servers auf, sonst ist das Backup wertlos.
+Einmal pro Woche holt der Dienst das letzte Backup probeweise zurück und prüft, ob die Datenbank in Ordnung ist und sich jeder Scan entschlüsseln lässt. Schlägt etwas fehl oder ist das letzte Backup älter als drei Tage, steht das im Portal bei den Erinnerungen. Ist Telegram eingerichtet, kommt bei einem Fehler auch dort ein Hinweis.
 
-**Einmalig: Repository anlegen**
+**Einrichten**
 
-```bash
-docker compose run --rm backup "restic init"
-```
+1. In der `.env` ein `RESTIC_PASSWORD` eintragen, am besten ein langes, zufälliges. Damit wird das Backup verschlüsselt.
+2. `BACKUP_DIR` auf einen Ordner setzen, unter Windows mit Schrägstrichen: `BACKUP_DIR=D:/Gesundheitsportal-Backup`. Ohne Eintrag ist es der Ordner `backup` im Projekt.
+3. Starten: `docker compose up -d --build`. Das erste Backup folgt nach wenigen Sekunden.
 
-**Backup erstellen**
+Mit `docker compose logs backup` siehst du, ob es geklappt hat. Dort steht dann «Backup erstellt.» und «Geprüft: Datenbank in Ordnung».
 
-Das Portal kurz anhalten, damit die Datenbank vollständig gesichert wird:
+> **Zwei Schlüssel ausserhalb des Rechners aufbewahren,** zum Beispiel im Passwort-Manager. Ohne `RESTIC_PASSWORD` lässt sich das Backup gar nicht öffnen. Ohne `APP_ENCRYPTION_KEY` bekommst du zwar die Werte zurück, aber die Scans sind nicht lesbar. Die `.env` selbst ist nicht im Backup enthalten.
 
-```bash
-docker compose stop portal
-docker compose run --rm backup
-docker compose start portal
-```
+**Wohin mit dem Backup?** Ein Ordner auf derselben Festplatte hilft nicht, wenn die Festplatte kaputtgeht. Besser ist ein externes Laufwerk oder ein Ordner, den OneDrive oder ein ähnlicher Dienst abgleicht. Der Inhalt ist verschlüsselt. Für einen S3-Speicher trägst du statt `BACKUP_DIR` die Adresse als `RESTIC_REPOSITORY` ein, dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`. Nach einem Wechsel des Ziels beginnt dort ein neues Backup, das alte bleibt liegen.
 
-**Wiederherstellung testen**
+Auf einem Linux-Server muss der Zielordner dem Benutzer des Containers gehören, zum Beispiel: `mkdir -p backup && sudo chown 1000:1000 backup`.
 
-Vor dem ersten echten Befund einmal ausführen. Der Befehl schreibt in den Ordner `restore` und ändert die laufenden Daten nicht:
+**Von Hand auslösen**
 
 ```bash
-mkdir -p restore
-docker compose run --rm -v "$PWD/restore:/restore" backup "restic restore latest --target /restore && ls -la /restore/data"
+docker compose exec backup node src/backup.js jetzt     # sofort sichern und prüfen
+docker compose exec backup node src/backup.js pruefen   # letztes Backup nur prüfen
+docker compose exec backup node src/backup.js liste     # vorhandene Stände anzeigen
 ```
 
-Im Ordner `restore/data` liegen danach `health.db` (mit zwei Begleitdateien) und `scans`. Lösche ihn nach der Prüfung wieder, er enthält deine Daten.
+**Wiederherstellen**
+
+Auf einem neuen Rechner zuerst das Projekt holen, die `.env` mit denselben Schlüsseln anlegen und `BACKUP_DIR` auf den Ordner mit dem Backup setzen. Dann:
+
+```bash
+docker compose stop
+docker compose run --rm backup wiederherstellen
+docker compose up -d
+```
+
+Ohne weitere Angabe kommt der neueste Stand zurück, für einen älteren hängst du die Kennung aus der Liste an. Es gilt wieder das Portal-Passwort von damals. Der Befehl prüft das Backup, bevor er etwas ersetzt. Sind einzelne Scans nicht lesbar, bricht er ab. Mit `--trotzdem` holt er die übrigen Daten dennoch zurück.
+
+Die bisherigen Daten bleiben im Datenverzeichnis unter `vor-wiederherstellung-…` liegen. Ist alles in Ordnung, löschst du sie so:
+
+```bash
+docker compose exec portal sh -c "rm -r /data/vor-wiederherstellung-*"
+```
 
 ## Apple-Health-Daten importieren
 
@@ -179,6 +198,20 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 
 Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API.
 
+### Wie die Zusammenhänge berechnet werden
+
+Die Karte «Zusammenhänge» rechnet nur auf dem eigenen Server, dafür geht nichts an die Anthropic-API.
+
+- Zeitraum sind die letzten 12 Monate mit Daten. Der letzte Tag zählt nicht, weil er beim Export meist noch nicht zu Ende ist.
+- Verglichen wird, wie stark ein Tag vom Mittel der 29 Tage rundherum abweicht. So gelten zwei langsame Veränderungen, etwa über die Jahreszeit, nicht als Zusammenhang.
+- Geprüft werden der gleiche Tag und der Folgetag, ab 30 gemeinsamen Tagen (Rangkorrelation nach Spearman).
+- Weil viele Vergleiche leicht Zufallstreffer liefern, ist die Schwelle über alle Vergleiche zusammen verschärft (Holm, 5 %). Angezeigt wird nur, was diese Schwelle schafft.
+- Belastbarkeit «hoch» heisst: mindestens 90 Tage, Schwelle 1 % und gleiche Richtung in beiden Hälften des Zeitraums. Sonst steht «mittel».
+- Der genannte Unterschied vergleicht das Drittel der Tage mit den höchsten Werten mit dem Drittel mit den tiefsten.
+- Laborwerte werden mit dem Apple-Mittel der Woche davor verglichen, ab 5 Messungen.
+
+Ein Zusammenhang ist keine Ursache. Wochenende, Krankheit oder Stress können hinter beiden Werten stecken.
+
 ## Lokal ausprobieren
 
 ### Mit Docker Desktop unter Windows
@@ -193,7 +226,7 @@ docker run --rm node:22-alpine node -e "console.log(require('crypto').randomByte
 notepad .env
 ```
 
-Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER` und `APP_PASSWORD`. `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
+Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER` und `APP_PASSWORD`. Für das automatische Backup kommen `RESTIC_PASSWORD` und `BACKUP_DIR` dazu, siehe [Backup](#backup). `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
 
 ```powershell
 docker compose up -d --build
@@ -221,7 +254,7 @@ Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. 
 ## Entwicklung
 
 ```bash
-npm test                        # Tests des Servers
+npm test                        # Tests des Servers (der Backup-Test braucht restic auf dem Rechner)
 cd client && npm test           # Tests der Oberfläche
 cd client && npm run dev        # Oberfläche mit automatischem Neuladen
 ```
@@ -244,6 +277,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
 - Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
+- Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Die `.env` gehört nie ins Git-Repository.
 - Die Erklärtexte zu Laborwerten sind Entwürfe und müssen von einer Ärztin oder einem Arzt gegengelesen werden.
 - Die Hinweise im Portal sind Forschungskennzahlen und Anhaltspunkte, keine Diagnose.
@@ -251,12 +285,13 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 ## Status
 
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
-- Mit Testdaten geprüft: Backup und Wiederherstellung.
+- Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
+- Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
 - Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import mit einem echten Export (bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 
-- Schilddrüsen-Erklärtexte einbinden, danach Blutbild-Texte
+- Erklärtexte ärztlich gegenlesen lassen, danach Texte für Ferritin, Vitamin D und B12
 - Körperkarte mit Organstatus (Schilddrüse zuerst)
 - Jostel-TSH-Index mit Hinweis, die Formeln für SPINA-GT und GD folgen nach Prüfung der Quelle
 - Apple-Health-Daten automatisch vom iPhone übernehmen, dazu Yazio-Daten

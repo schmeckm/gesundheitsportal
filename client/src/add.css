@@ -1,0 +1,62 @@
+[hidden] { display: none !important; }
+
+/* Seitenwechsel: oben auf dem Desktop, unten auf dem Handy */
+.pages { display: flex; gap: 4px; margin-left: auto; }
+.pages a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 12px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
+.pages a[aria-current] { color: #0f766e; background: #ecfdf5; }
+@media (max-width: 700px) {
+  .pages { position: fixed; inset: auto 0 0; z-index: 10; margin: 0; gap: 0; background: #fff; border-top: 1px solid var(--line); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
+  .pages a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; padding: 5px; }
+  #root { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* Seite Hinzufügen */
+.add { max-width: 760px; margin: auto; padding: 20px 16px 40px; }
+.add-title { font-size: 28px; letter-spacing: 0; text-transform: none; color: var(--text); margin: 0; }
+.add-day { margin: 4px 0 26px; }
+/* Über der Leiste unten, damit die Meldung auch nach dem Scrollen zu sehen ist */
+.add-saved { position: fixed; width: max-content; max-width: calc(100vw - 32px); left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 11; margin: 0; padding: 12px 18px; border-radius: 14px; background: #115e59; color: #fff; font-weight: 600; font-size: 14px; box-shadow: 0 8px 24px #0f172a40; }
+.add-section { margin-bottom: 26px; }
+.add-section h3 { font-size: 14px; color: var(--text); margin: 0 0 10px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; }
+.tile {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 12px 16px; cursor: pointer;
+  font: inherit; font-size: 15px; color: var(--text); background: #fff; border: 1px solid var(--line); border-radius: 16px;
+}
+.tile:hover { border-color: #cbd5e1; }
+.tile:focus-visible, .tile:has(:focus-visible) { outline: 2px solid #0f766e; outline-offset: 2px; }
+.tile svg { flex: none; }
+.meal .tile svg { color: #c2410c; }
+.vital .tile svg { color: #4338ca; }
+.feel .tile svg { color: #0f766e; }
+.lab .tile svg { color: #334155; }
+
+.entry { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+.entry > svg { flex: none; }
+.entry .icon-btn { min-width: 44px; min-height: 44px; }
+.entry-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 0; font: inherit; font-size: 14px; color: var(--text); text-align: left; background: none; border: 0; cursor: pointer; overflow-wrap: anywhere; }
+.entry ~ .btn { margin-top: 12px; }
+
+/* Eingabe */
+.sheet .card { border: 0; box-shadow: none; padding: 0; }
+.sheet .card > h2 { padding-right: 44px; min-height: 28px; }
+.sheet .card h3 { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+.sheet-close { position: absolute; top: 10px; right: 10px; z-index: 1; min-width: 44px; min-height: 44px; }
+.sheet .input { max-width: 100%; font-size: 16px; } /* unter 16px zoomt iOS beim Antippen */
+.sheet .field .input { width: 100%; }
+.sheet .input.big { font-size: 22px; font-weight: 600; }
+.sheet textarea { resize: vertical; }
+.dialog.sheet-wide { width: min(980px, calc(100vw - 32px)); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
+.choice { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.choice legend { font-size: 13px; color: var(--muted); padding: 0 0 6px; }
+.choice .tab { min-height: 44px; padding: 8px 16px; font-size: 14px; }
+.sheet-save { width: 100%; justify-content: center; min-height: 48px; }
+.chosen { flex: 1 0 100%; overflow-wrap: anywhere; font-weight: 600; }
+@media (max-width: 700px) {
+  .dialog.sheet { width: 100%; max-width: none; margin: auto 0 0; max-height: 92dvh; border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+
+/* Vitalwerte */
+.vital-range { justify-content: flex-start; }
+.key-square { width: 9px; height: 9px; }

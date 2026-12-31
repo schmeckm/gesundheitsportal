@@ -1,23 +1,10 @@
 import { db } from './db.js';
+import { pearson, dailyCorrelations, DAILY_PARAMETERS, WINDOW_DAYS } from './correlation.js';
 
 // Der Code rechnet, Claude erklärt. Diese Datei liefert nur Zahlen.
 const MIN_PAIRS = 5; // darunter keine Korrelation, nur Anzahl
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const round = (x) => (x == null ? null : Math.round(x * 100) / 100);
-
-function pearson(xs, ys) {
-  const n = xs.length;
-  if (n < 3) return null;
-  const mx = xs.reduce((a, b) => a + b, 0) / n;
-  const my = ys.reduce((a, b) => a + b, 0) / n;
-  let sxy = 0, sxx = 0, syy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = xs[i] - mx, dy = ys[i] - my;
-    sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
-  }
-  if (sxx === 0 || syy === 0) return null;
-  return sxy / Math.sqrt(sxx * syy);
-}
 
 function mean(list) {
   return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
@@ -125,4 +112,16 @@ export function buildSummary() {
     apple_verlauf_60_tage: apple,
     korrelationen,
   };
+}
+
+// Für die Karte «Zusammenhänge»: Apple-Tageswerte untereinander und Laborwerte gegen Apple
+export function buildCorrelations() {
+  const marks = DAILY_PARAMETERS.map(() => '?').join(',');
+  // Etwas mehr als der Zeitraum, damit auch die ersten Tage ein Mittel der Tage davor haben
+  const rows = db.prepare(`
+    SELECT measured_on AS day, parameter, value, unit FROM measurements
+    WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${marks})
+      AND measured_on >= date((SELECT MAX(measured_on) FROM measurements WHERE source = 'apple'), ?)
+  `).all(...DAILY_PARAMETERS, `-${WINDOW_DAYS + 30} day`);
+  return { taeglich: dailyCorrelations(rows), labor: buildSummary().korrelationen, labor_min: MIN_PAIRS };
 }

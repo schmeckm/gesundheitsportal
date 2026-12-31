@@ -7,7 +7,7 @@ COPY client/ ./
 RUN npm run build
 
 # Stufe 2: Laufzeit-Image mit Express-Server
-FROM node:22-alpine
+FROM node:22-alpine AS portal
 WORKDIR /app
 
 # Build-Werkzeuge für better-sqlite3, falls kein Prebuild passt
@@ -27,3 +27,11 @@ USER node
 ENV NODE_ENV=production DB_PATH=/data/health.db SCAN_DIR=/data/scans
 EXPOSE 3000
 CMD ["node", "src/server.js"]
+
+# Stufe 3: dasselbe Image mit restic, für den Backup-Dienst
+FROM restic/restic:0.20.0 AS restic
+
+FROM portal AS backup
+COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+ENTRYPOINT ["node", "src/backup.js"]
+CMD []
