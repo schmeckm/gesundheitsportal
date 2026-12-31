@@ -58,6 +58,11 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
   <h2>Zeitachse</h2>
   <div id="zeitachse"></div>
 
+  <section id="historie" hidden>
+    <h2>Krankheitshistorie</h2>
+    <div id="historie-liste"></div>
+  </section>
+
   <h2>Medikamente</h2>
   <div id="medikamente"></div>
 
@@ -75,6 +80,7 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const datum = (d) => {
+  if (/^\d{4}(-\d{2})?$/.test(d)) return d.split('-').reverse().join('.'); // nur Jahr oder Monat bekannt
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return esc(d || 'ohne Datum');
   const [y, m, t] = d.split('-');
   return `${t}.${m}.${y}`;
@@ -96,6 +102,13 @@ async function load() {
           </div>
         </div>`).join('')
     : '<div class="leer">Noch keine Einträge.</div>';
+
+  if (c.historie.length) {
+    document.getElementById('historie').hidden = false;
+    document.getElementById('historie-liste').innerHTML = `<table><tr><th>Art</th><th>Bezeichnung</th><th>Beginn</th><th>Ende</th><th>Quelle</th></tr>
+      ${c.historie.map((h) => `<tr><td>${esc(h.art)}</td><td>${esc(h.name)}${h.status ? ` (${esc(h.status)})` : ''}${h.notiz ? `<div class="meta">${esc(h.notiz)}</div>` : ''}</td><td>${esc(h.beginn || '–')}</td><td>${esc(h.ende || '–')}</td><td>${esc(h.quelle || 'selbst eingetragen')}</td></tr>`).join('')}
+     </table>`;
+  }
 
   document.getElementById('medikamente').innerHTML = c.medikamente.length
     ? `<table><tr><th>Präparat</th><th>Seit</th><th>Bis</th><th>Einnahmen</th><th>Ø Verträglichkeit</th></tr>

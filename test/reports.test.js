@@ -11,8 +11,8 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const LETTER = {
   doc_date: '2020-01-31', provider: 'Praxis Muster', doc_type: 'Arztbrief', notes: 'Testzusammenfassung', findings: ['Testauffälligkeit'], values: [],
   diagnoses: [
-    { name: 'Testdiagnose A', status: 'verdacht', since_year: null, quote: 'V. a. Testdiagnose A' },
-    { name: 'Testdiagnose B', status: 'bestaetigt', since_year: 2018, quote: 'Eine andere Zeile' },
+    { name: 'Testdiagnose A', status: 'verdacht', begin: null, quote: 'V. a. Testdiagnose A' },
+    { name: 'Testdiagnose B', status: 'bestaetigt', begin: 2018, quote: 'Eine andere Zeile' },
     { name: 'Testdiagnose C', status: 'vielleicht', quote: 'Testdiagnose C' },
     null, { name: '' },
   ],
@@ -110,7 +110,7 @@ test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. 
   answer({ ...LETTER, doc_date: '2020-06-01', doc_type: 'Laborbefund', checkups: [], diagnoses: [{ ...LETTER.diagnoses[0], name: 'testdiagnose a', status: 'bestaetigt' }], medications: [{ name: 'Testpräparat', dose: null, status: 'abgesetzt', quote: 'Testpräparat abgesetzt' }] });
   await uploadFile('Brief 2');
   const second = (await get('/api/documents/2/review')).draft;
-  assert.deepEqual(second.suggestions.map((s) => s.known), ['Verdacht', '10 mg 1-0-0, aktuell']);
+  assert.deepEqual(second.suggestions.map((s) => s.known[s.kind]), ['Verdacht', '10 mg 1-0-0, aktuell']);
   second.suggestions.forEach((s) => { s.take = true; });
   assert.equal((await call('POST', '/api/documents/2/confirm', second)).status, 200);
   assert.deepEqual((await get('/api/overview')).diagnoses.map((d) => [d.name, d.status, d.document_id]), [['Testdiagnose A', 'bestaetigt', 2]]);

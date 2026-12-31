@@ -1,6 +1,7 @@
 // Prüfansicht: Erkannte Werte liegen als Entwurf beim Befund und kommen erst nach der Bestätigung
 // in die Tabelle measurements. Reine Funktionen ohne Datenbank, damit sie sich leicht testen lassen.
 import { isDay } from './trends.js';
+import { parsePartial, formatPartial, rangeProblems } from './partial-date.js';
 
 const MAX_VALUES = 500;
 const DOC_TYPES = ['Laborbefund', 'Attest', 'Arztbrief', 'Sonstiges'];
@@ -17,8 +18,9 @@ export function parseNumber(x) {
 // Vorschläge aus Arztberichten. take: null = noch nicht entschieden, true = übernehmen, false = weglassen.
 // due: null = aus der Frist berechnen (macht die Prüfansicht), '' = ohne Termin
 const MAX_SUGGESTIONS = 100;
-const KINDS = ['diagnose', 'medikament', 'kontrolle'];
-const STATUS_OF = { diagnose: ['bestaetigt', 'verdacht', 'frueher'], medikament: ['aktuell', 'abgesetzt'], kontrolle: [] };
+const HISTORY = ['diagnose', 'eingriff', 'ereignis'];
+const KINDS = [...HISTORY, 'medikament', 'kontrolle'];
+const STATUS_OF = { diagnose: ['bestaetigt', 'verdacht', 'frueher'], medikament: ['aktuell', 'abgesetzt'], eingriff: [], ereignis: [], kontrolle: [] };
 const UNITS = ['tage', 'wochen', 'monate', 'jahre'];
 
 function cleanSuggestion(kind, s) {
@@ -28,7 +30,9 @@ function cleanSuggestion(kind, s) {
     name: text(s.name, 120).replace(/\s+/g, ' '),
     quote: text(s.quote, 400),
     status: STATUS_OF[kind].includes(s.status) ? s.status : '',
-    since_year: kind === 'diagnose' ? text(s.since_year, 4) : '',
+    // Beginn und Ende stehen so da, wie man sie eintippt. since_year stammt aus Entwürfen von vor dem Update.
+    begin: HISTORY.includes(kind) ? text(s.begin ?? s.since_year, 20) : '',
+    end: HISTORY.includes(kind) ? text(s.end, 20) : '',
     dose: kind === 'medikament' ? text(s.dose, 200) : '',
     after: kind === 'kontrolle' && Number.isInteger(n) && n > 0 && n <= 1000 && UNITS.includes(s.after.unit) ? { n, unit: s.after.unit } : null,
     due: kind === 'kontrolle' && s.due != null ? text(s.due, 10) : null,
@@ -37,9 +41,11 @@ function cleanSuggestion(kind, s) {
 }
 
 function suggestionsFromExtraction(ex) {
+  const partial = (x) => formatPartial(parsePartial(x) || '');
   const of = (kind, xs) => list(xs).filter((x) => x && typeof x === 'object' && text(x.name, 120))
-    .map((x) => cleanSuggestion(kind, { ...x, take: null, due: day(x.due) || null }));
-  return [...of('diagnose', ex?.diagnoses), ...of('medikament', ex?.medications), ...of('kontrolle', ex?.checkups)].slice(0, MAX_SUGGESTIONS);
+    .map((x) => cleanSuggestion(kind, { ...x, take: null, due: day(x.due) || null, begin: partial(x.begin), end: partial(x.end) }));
+  const events = (kind) => of(kind, list(ex?.events).filter((x) => (x?.kind === 'eingriff' ? 'eingriff' : 'ereignis') === kind));
+  return [...of('diagnose', ex?.diagnoses), ...events('eingriff'), ...events('ereignis'), ...of('medikament', ex?.medications), ...of('kontrolle', ex?.checkups)].slice(0, MAX_SUGGESTIONS);
 }
 
 // Antwort der Erkennung in den Entwurf übersetzen, den die Prüfansicht zeigt
@@ -124,9 +130,9 @@ export function findProblems(draft, today) {
     if (!s.take) return;
     if (!s.name) bad('name', 'Name fehlt');
     if (STATUS_OF[s.kind].length && !s.status) bad('status', 'Bitte einen Status wählen');
-    if (s.since_year && !(/^\d{4}$/.test(s.since_year) && s.since_year >= '1900' && s.since_year <= today.slice(0, 4))) bad('since_year', 'Jahr ist ungültig');
+    if (HISTORY.includes(s.kind)) for (const p of rangeProblems(s.begin, s.end, today)) bad(p.field, p.text);
     if (s.due && !isDay(s.due)) bad('due', 'Datum ist ungültig');
-    const key = `${s.kind} ${s.name.toLowerCase()} ${s.due || ''}`;
+    const key = `${s.kind} ${s.name.toLowerCase()} ${s.due || ''}${s.kind === 'diagnose' ? '' : parsePartial(s.begin) || ''}`;
     if (s.name && taken.has(key)) bad('name', 'Ist oben schon zum Übernehmen gewählt');
     taken.add(key);
   });

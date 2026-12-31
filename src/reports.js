@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from './db.js';
-import { DIAGNOSIS_STATUS, listDiagnoses } from './diagnoses.js';
+import { DIAGNOSIS_STATUS, HISTORY_KIND, findHistory, historyChanges, insertHistory, updateHistory } from './diagnoses.js';
+import { parsePartial, formatPartial, isBefore, compatible } from './partial-date.js';
 
 // Arztberichte: Diagnosen, Medikamente und empfohlene Kontrollen, die in der Prüfansicht einzeln bestätigt wurden.
 // Der Verweis (Bericht, Datum, Textstelle) bleibt auch stehen, wenn der Bericht später gelöscht wird.
@@ -41,16 +42,34 @@ export const listMedications = () => db.prepare("SELECT * FROM medications ORDER
 const listCheckups = () => db.prepare('SELECT * FROM checkups ORDER BY done_on IS NOT NULL, due_on IS NULL, due_on, id').all();
 
 // Für die Prüfansicht: Steht der Name wirklich in der Textstelle, und gibt es den Eintrag schon?
+// known nach Art, weil sich die Zuordnung in der Prüfansicht noch ändern lässt
 export function annotate(suggestions) {
-  const lists = {
-    diagnose: listDiagnoses().map((d) => ({ ...d, text: `${DIAGNOSIS_STATUS[d.status]}${d.since_year ? `, seit ${d.since_year}` : ''}` })),
-    medikament: listMedications().map((m) => ({ ...m, text: [m.dose, m.status].filter(Boolean).join(', ') })),
-    kontrolle: listCheckups().map((c) => ({ ...c, text: c.done_on ? 'erledigt' : c.due_on ? `fällig am ${deDay(c.due_on)}` : 'offen' })),
+  const meds = listMedications();
+  const checkups = listCheckups();
+  const history = (kind, s) => {
+    const d = findHistory({ kind, name: s.name, begin_on: parsePartial(s.begin) });
+    if (!d) return null;
+    return [DIAGNOSIS_STATUS[d.status], d.begin_on && `${kind === 'diagnose' ? 'seit ' : ''}${formatPartial(d.begin_on)}`, d.end_on && `bis ${formatPartial(d.end_on)}`].filter(Boolean).join(', ') || 'ohne Datum';
   };
   return suggestions.map((s) => {
-    const old = lists[s.kind].find((x) => same(x.name, s.name));
-    return { ...s, literal: !!norm(s.name) && ` ${norm(s.quote)} `.includes(` ${norm(s.name)} `), known: old ? old.text : null };
+    const med = meds.find((m) => same(m.name, s.name));
+    const check = checkups.find((c) => same(c.name, s.name));
+    const known = {
+      ...Object.fromEntries(Object.keys(HISTORY_KIND).map((kind) => [kind, history(kind, s)])),
+      medikament: med ? [med.dose, med.status].filter(Boolean).join(', ') : null,
+      kontrolle: check ? (check.done_on ? 'erledigt' : check.due_on ? `fällig am ${deDay(check.due_on)}` : 'offen') : null,
+    };
+    return { ...s, literal: !!norm(s.name) && ` ${norm(s.quote)} `.includes(` ${norm(s.name)} `), known };
   });
+}
+
+// Eintrag aus dem Bericht mit dem vorhandenen zusammenführen. Der Bericht gilt, genauere Angaben bleiben stehen.
+export function mergeHistory(old, next) {
+  const finer = (a, b) => (a && b && compatible(a, b) && a.length > b.length ? a : b || a);
+  const out = { ...next, name: old.name, note: old.note, begin_on: finer(old.begin_on, next.begin_on), end_on: finer(old.end_on, next.end_on) };
+  if (next.status && next.status !== 'frueher') out.end_on = null; // besteht laut Bericht wieder
+  if (out.begin_on && out.end_on && isBefore(out.end_on, out.begin_on)) Object.assign(out, { begin_on: next.begin_on, end_on: next.end_on });
+  return out;
 }
 
 // Läuft in der Transaktion der Bestätigung. Nur Einträge mit take = true kommen hier an.
@@ -60,18 +79,21 @@ export function applySuggestions(docId, draft, log) {
   let count = 0;
   for (const s of draft.suggestions.filter((x) => x.take)) {
     count++;
-    if (s.kind === 'diagnose') {
-      const since = s.since_year ? Number(s.since_year) : null;
-      const old = listDiagnoses().find((d) => same(d.name, s.name));
+    if (Object.hasOwn(HISTORY_KIND, s.kind)) {
+      const end = parsePartial(s.end) || null;
+      const [document_id, source_label, source_day] = src;
+      const entry = {
+        kind: s.kind, name: s.name, status: s.kind !== 'diagnose' ? '' : end ? 'frueher' : s.status, begin_on: parsePartial(s.begin) || null, end_on: end, note: null,
+        document_id, source_label, source_day, quote: s.quote,
+      };
+      const old = findHistory(entry);
       if (old) {
-        db.prepare('UPDATE diagnoses SET status = ?, since_year = COALESCE(?, since_year), document_id = ?, source_label = ?, source_day = ?, quote = ? WHERE id = ?')
-          .run(s.status, since, ...src, s.quote, old.id);
-        if (old.status !== s.status) log.run('diagnosis', old.id, old.name, 'Status', DIAGNOSIS_STATUS[old.status], DIAGNOSIS_STATUS[s.status]);
-        if (since && old.since_year !== since) log.run('diagnosis', old.id, old.name, 'seit', old.since_year, String(since));
+        const merged = mergeHistory(old, entry);
+        updateHistory(old.id, merged);
+        for (const [field, a, b] of historyChanges(old, merged)) log.run('diagnosis', old.id, old.name, field, a, b);
       } else {
-        const id = db.prepare('INSERT INTO diagnoses (name, status, since_year, document_id, source_label, source_day, quote) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(s.name, s.status, since, ...src, s.quote).lastInsertRowid;
-        log.run('diagnosis', id, s.name, 'neu', null, `${DIAGNOSIS_STATUS[s.status]} (${from})`);
+        const what = s.kind === 'diagnose' ? DIAGNOSIS_STATUS[entry.status] : HISTORY_KIND[s.kind];
+        log.run('diagnosis', insertHistory(entry), s.name, 'neu', null, `${what} (${from})`);
       }
     } else if (s.kind === 'medikament') {
       const old = listMedications().find((m) => same(m.name, s.name));
