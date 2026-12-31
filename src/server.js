@@ -11,9 +11,10 @@ import { db } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
-import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
+import { draftFromExtraction, cleanDraft, findProblems, toMeasurements, parseNumber } from './review.js';
 import { cleanEntry, entryText } from './entries.js';
-import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries } from './trends.js';
+import { mergeOriginals } from './export-pdf.js';
+import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
 import { notify } from './notify.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -22,6 +23,7 @@ import { bodyView } from './body.js';
 import { findKnowledge } from './knowledge/index.js';
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
+import { gmailRoutes } from './gmail.js';
 
 const app = express();
 
@@ -200,8 +202,8 @@ async function readDocument(docId, buffer, mime, res) {
   }
 }
 
-app.post('/api/documents', receiveFile, async (req, res) => {
-  const { buffer, mimetype, originalname } = req.file;
+// Datei ablegen und auslesen, egal ob hochgeladen oder aus Gmail
+async function storeAndRead({ buffer, mimetype, originalname }, res) {
   let docId;
   try {
     const print = fingerprint(buffer);
@@ -226,9 +228,13 @@ app.post('/api/documents', receiveFile, async (req, res) => {
     return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
   }
   await readDocument(docId, buffer, mimetype, res);
-});
+}
 
-const readScan = (doc) => decrypt(fs.readFileSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`)));
+app.post('/api/documents', receiveFile, (req, res) => storeAndRead(req.file, res));
+gmailRoutes(app, storeAndRead);
+
+const scanPath = (doc) => doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`);
+const readScan = (doc) => decrypt(fs.readFileSync(scanPath(doc)));
 
 // Gescheitertes Einlesen wiederholen, ohne die Datei nochmal hochzuladen
 app.post('/api/documents/:id/read', async (req, res) => {
@@ -315,8 +321,8 @@ app.post('/api/documents/:id/confirm', express.json({ limit: '1mb' }), (req, res
     }
     for (const r of removed) log.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
     const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
-    db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
-      .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.notes, JSON.stringify(findings), doc.id);
+    db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, lab = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
+      .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.lab || null, draft.notes, JSON.stringify(findings), doc.id);
     log.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null, rows.length === 1 ? '1 Wert' : `${rows.length} Werte`);
   })();
 
@@ -332,12 +338,96 @@ app.post('/api/documents/:id/confirm', express.json({ limit: '1mb' }), (req, res
 app.get('/api/documents', (req, res) => {
   res.json(
     db.prepare(`
-      SELECT id, filename, doc_date, provider, doc_type, status,
-             CASE WHEN status = 'review' THEN json_array_length(draft, '$.values')
-                  ELSE (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) END AS value_count
+      SELECT id, filename, mime, doc_date, provider, doc_type, status, created_at, thumb IS NOT NULL AS has_thumb,
+             CASE WHEN status = 'review' THEN (SELECT COUNT(*) FROM json_each(draft, '$.values') WHERE NOT json_extract(value, '$.removed'))
+                  ELSE (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) END AS value_count,
+             CASE WHEN status = 'review' THEN (SELECT json_extract(value, '$.parameter') FROM json_each(draft, '$.values') WHERE NOT json_extract(value, '$.removed') LIMIT 1)
+                  ELSE (SELECT parameter FROM measurements m WHERE m.document_id = documents.id ORDER BY m.id LIMIT 1) END AS first_parameter
       FROM documents ORDER BY doc_date DESC, id DESC
     `).all(),
   );
+});
+
+// ---- Vorschaubild: zeichnet der Browser einmal aus dem Original, hier liegt es verschlüsselt ----
+app.get('/api/documents/:id/thumb', (req, res) => {
+  const row = db.prepare('SELECT thumb FROM documents WHERE id = ?').get(req.params.id);
+  if (!row?.thumb) return res.status(404).json({ error: 'Kein Vorschaubild' });
+  try {
+    const image = decrypt(row.thumb);
+    res.set({ 'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+    res.send(image);
+  } catch {
+    res.status(500).json({ error: 'Das Vorschaubild ist nicht lesbar.' });
+  }
+});
+
+app.put('/api/documents/:id/thumb', express.raw({ type: 'image/jpeg', limit: '200kb' }), (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: 'Kein JPEG' });
+  const { changes } = db.prepare('UPDATE documents SET thumb = ? WHERE id = ?').run(encrypt(buf), req.params.id);
+  if (!changes) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  res.json({ ok: true });
+});
+
+// ---- Originale als ein PDF: { "ids": [3, 1] }, Reihenfolge wie angegeben ----
+const EXPORT_MAX_MB = 150; // alles liegt dabei im Arbeitsspeicher
+app.post('/api/documents/export', express.json({ limit: '20kb' }), async (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  try {
+    const docs = ids.map((id) => db.prepare('SELECT id, stored_path FROM documents WHERE id = ?').get(id)).filter(Boolean);
+    if (!docs.length) return res.status(404).json({ error: 'Befund nicht gefunden' });
+    const bytes = docs.reduce((n, d) => n + (fs.statSync(scanPath(d), { throwIfNoEntry: false })?.size || 0), 0);
+    if (bytes > EXPORT_MAX_MB * 1024 * 1024) {
+      return res.status(413).json({ error: `Die Auswahl ist grösser als ${EXPORT_MAX_MB} MB. Bitte auf mehrere PDFs aufteilen.` });
+    }
+    const { pdf, failed } = await mergeOriginals(docs.map((d) => ({ id: d.id, read: () => readScan(d) })));
+    if (failed.length) return res.status(422).json({ error: 'Nicht alle Befunde lassen sich in ein PDF übernehmen.', failed });
+    res.set({ 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="Befunde.pdf"', 'cache-control': 'private, no-store' });
+    res.send(pdf);
+  } catch (err) {
+    console.error('PDF nicht erstellt:', err.code || err.message);
+    res.status(500).json({ error: 'Das PDF konnte nicht erstellt werden.' });
+  }
+});
+
+// ---- Detailansicht: Angaben zum Befund lesen und korrigieren ----
+const docDetail = (id) => db.prepare('SELECT id, filename, mime, status, created_at, doc_date, provider, doc_type, lab, notes, findings FROM documents WHERE id = ?').get(id);
+
+app.get('/api/documents/:id', (req, res) => {
+  const doc = docDetail(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  res.json({ ...doc, findings: parseList(doc.findings) });
+});
+
+const DOC_LABEL = { doc_date: 'Datum', provider: 'Praxis', doc_type: 'Art', lab: 'Labor', notes: 'Notizen' };
+app.patch('/api/documents/:id', express.json({ limit: '20kb' }), (req, res) => {
+  const doc = docDetail(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  if (doc.status !== 'done') return res.status(409).json({ error: 'Dieser Befund ist noch nicht übernommen.' });
+  const next = cleanDraft({ ...doc, ...req.body });
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+  const [problem] = findProblems({ doc_date: next.doc_date, values: [] }, today);
+  if (problem) return res.status(400).json({ error: problem.text });
+
+  const fields = Object.keys(DOC_LABEL).filter((f) => f in (req.body || {}) && (next[f] || null) !== (doc[f] || null));
+  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
+  db.transaction(() => {
+    for (const f of fields) {
+      // f stammt aus der festen Liste DOC_LABEL, daher sicher interpoliert
+      db.prepare(`UPDATE documents SET ${f} = ? WHERE id = ?`).run(next[f] || null, doc.id);
+      log.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, DOC_LABEL[f], doc[f] || null, next[f] || null);
+    }
+    if (fields.includes('lab')) db.prepare('UPDATE measurements SET lab = ? WHERE document_id = ?').run(next.lab || null, doc.id);
+    // Wie in der Prüfansicht: Werte mit dem bisherigen Befunddatum ziehen mit
+    if (fields.includes('doc_date') && doc.doc_date && next.doc_date) {
+      for (const m of db.prepare('SELECT id, parameter FROM measurements WHERE document_id = ? AND measured_on = ?').all(doc.id, doc.doc_date)) {
+        db.prepare('UPDATE measurements SET measured_on = ? WHERE id = ?').run(next.doc_date, m.id);
+        log.run('measurement', m.id, m.parameter, 'measured_on', doc.doc_date, next.doc_date);
+      }
+    }
+  })();
+  res.json({ changed: fields.length });
 });
 
 // ---- Löschen, einzeln oder mehrere auf einmal: { "ids": [1, 2] } ----
@@ -357,7 +447,7 @@ const deleteDocument = db.transaction((doc) => {
   db.prepare('DELETE FROM documents WHERE id = ?').run(doc.id);
   logDelete.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, `${values} Werte`);
   // Zuletzt die Datei: Schlägt das fehl, wird die Transaktion zurückgerollt und der Befund bleibt sichtbar
-  fs.rmSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`), { force: true });
+  fs.rmSync(scanPath(doc), { force: true });
   return values;
 });
 
@@ -470,7 +560,6 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
           text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}\n\nFrage: ${message}`,
         },
       ],
-      maxTokens: 1500,
     });
     res.json({ reply });
   } catch (err) {
@@ -501,7 +590,6 @@ app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
     const reply = await callClaude({
       system: COACH_PROMPT,
       content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
-      maxTokens: 1500,
     });
     res.json({ reply });
   } catch (err) {
@@ -710,26 +798,30 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
   const changes = {};
   for (const f of EDITABLE) {
     if (!(f in (req.body || {}))) continue;
-    let v = req.body[f];
-    if (v === '' || v === null) {
-      v = null;
-    } else if (f === 'unit' || f === 'measured_on') {
-      v = String(v).slice(0, 40);
+    const text = String(req.body[f] ?? '').trim().slice(0, f === 'value' ? 200 : 40);
+    if (f === 'value') {
+      // Auch Text wie "negativ" oder "< 0,5" ist ein Wert. Der alte Text darf neben einer neuen Zahl nicht stehen bleiben.
+      if (!text) return res.status(400).json({ error: 'Wert fehlt' });
+      if (text === current.value_text) continue;
+      const n = parseNumber(text);
+      Object.assign(changes, { value: n, value_text: n == null ? text : null });
+    } else if (f === 'unit') {
+      changes.unit = text || null;
+    } else if (f === 'measured_on') {
+      if (!isDay(text)) return res.status(400).json({ error: 'Datum fehlt oder ist ungültig' });
+      changes.measured_on = text;
     } else {
-      v = Number(String(v).replace(',', '.'));
-      if (!Number.isFinite(v)) return res.status(400).json({ error: `${f} ist keine Zahl` });
+      changes[f] = parseNumber(text);
+      if (text && changes[f] == null) return res.status(400).json({ error: `${REVIEW_LABEL[f]} ist keine Zahl` });
     }
-    if (f === 'measured_on' && v !== null && !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-      return res.status(400).json({ error: 'Datum bitte als JJJJ-MM-TT' });
-    }
-    if (v !== current[f]) changes[f] = v;
   }
+  for (const f of Object.keys(changes)) if (changes[f] === current[f]) delete changes[f];
 
   if (!Object.keys(changes).length) return res.json({ changed: 0 });
 
   db.transaction(() => {
     for (const [field, v] of Object.entries(changes)) {
-      // field stammt aus der festen Liste EDITABLE, daher sicher interpoliert
+      // field stammt aus der festen Liste EDITABLE oder ist value_text, daher sicher interpoliert
       db.prepare(`UPDATE measurements SET ${field} = ? WHERE id = ?`).run(v, current.id);
       db.prepare(`
         INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source)
@@ -1040,6 +1132,8 @@ function weeklyTick() {
 setInterval(weeklyTick, 60 * 60 * 1000);
 
 // ---- Statische Oberfläche: gebaute React-App (dist) und Druckseite (public) ----
+// Rücksprung von der Google-Anmeldung, die Oberfläche übernimmt den Code aus der Adresse
+app.get('/gmail', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }).sendFile(path.resolve('dist/index.html')));
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 

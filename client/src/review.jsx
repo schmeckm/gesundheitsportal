@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
+import { Upload, Mail, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { LoeschDialog, docName, werte } from './cards-b.jsx';
@@ -10,7 +10,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 
 // ---- Befunde hochladen und Liste der noch nicht geprüften ----
 // initialFiles und onBusy: für die Seite «Hinzufügen», wo die Dateien schon gewählt sind
-export function Befund({ refreshKey, onDone, onReview, initialFiles = [], onBusy }) {
+export function Befund({ refreshKey, onDone, onReview, onGmail, initialFiles = [], onBusy }) {
   const [files, setFiles] = useState(initialFiles);
   const [items, setItems] = useState([]); // { name, state, text }
   const [busy, setBusy] = useState(false);
@@ -64,6 +64,7 @@ export function Befund({ refreshKey, onDone, onReview, initialFiles = [], onBusy
           ? <span className="small chosen">{files.map((f) => f.name).join(', ')}</span>
           : <input ref={input} type="file" multiple aria-label="Befunde auswählen" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => { setFiles([...e.target.files]); setItems([]); }} />}
         <button className="btn primary" onClick={upload} disabled={!files.length || busy}>{files.length > 1 ? `${files.length} Befunde einlesen` : 'Einlesen'}</button>
+        {onGmail && <button className="btn" onClick={onGmail} disabled={busy}><Mail size={15} /> Aus Gmail importieren</button>}
       </div>
       <div role="status">
         {items.length > 0 && (
@@ -94,6 +95,25 @@ const toNumber = (s) => (isNumber(s) ? Number(s.trim().replace(',', '.')) : null
 function outside(v) {
   const [x, lo, hi] = [v.value, v.ref_low, v.ref_high].map(toNumber);
   return x != null && ((lo != null && x < lo) || (hi != null && x > hi));
+}
+
+// ---- Original mit Zoom, auch für die Detailansicht. Ohne mime lädt der Befund noch. ----
+export function Original({ id, mime }) {
+  const [zoom, setZoom] = useState(false);
+  const src = `/api/documents/${id}/file`;
+  return (
+    <>
+      <div className="review-tools">
+        {mime && mime !== 'application/pdf' && (
+          <button className="btn" onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoom ? 'Ganze Breite' : 'Vergrössern'}</button>
+        )}
+        <a className="btn" href={src} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
+      </div>
+      {mime && (mime === 'application/pdf'
+        ? <iframe src={src} title="Original des Befunds" />
+        : <div className="review-image"><img src={src} alt="Original des Befunds" className={zoom ? 'zoom' : ''} /></div>)}
+    </>
+  );
 }
 
 // ---- Prüfansicht über alle offenen Befunde, beginnend mit startId ----
@@ -128,7 +148,6 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [problems, setProblems] = useState([]);
-  const [zoom, setZoom] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [names, setNames] = useState([]);
 
@@ -193,7 +212,6 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
   const problemOf = (row, field) => problems.find((p) => p.row === row && p.field === field);
   const kept = draft ? draft.values.filter((v) => !v.removed).length : 0;
   const known = draft ? draft.values.filter((v) => v.known && !v.removed).length : 0;
-  const src = `/api/documents/${id}/file`;
 
   return (
     <dialog ref={ref} className="dialog review" aria-labelledby="pruef-titel" onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); later(); } }}>
@@ -216,15 +234,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
 
       <div className="review-body">
         <section className="review-original" aria-label="Original">
-          <div className="review-tools">
-            {doc && doc.mime !== 'application/pdf' && (
-              <button className="btn" onClick={() => setZoom(!zoom)}>{zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />} {zoom ? 'Ganze Breite' : 'Vergrössern'}</button>
-            )}
-            <a className="btn" href={src} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
-          </div>
-          {doc && (doc.mime === 'application/pdf'
-            ? <iframe src={src} title="Original des Befunds" />
-            : <div className="review-image"><img src={src} alt="Original des Befunds" className={zoom ? 'zoom' : ''} /></div>)}
+          <Original id={id} mime={doc?.mime} />
         </section>
 
         <section className="review-values" aria-label="Erkannte Werte">
