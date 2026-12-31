@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+
+const PORT = 4067;
+const URL_ = `http://127.0.0.1:${PORT}`;
+
+// Personen und Werte sind erfunden
+test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-konto-'));
+  const f = (n, text = '') => { fs.writeFileSync(path.join(dir, n), text); return path.join(dir, n); };
+  const env = {
+    PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'anna', APP_PASSWORD: 'passwort-anna', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+    IMPORT_TOKEN: 'x'.repeat(32), TELEGRAM_BOT_TOKEN: '1:test', TELEGRAM_CHAT_ID: '1', ANTHROPIC_API_KEY: 'test', MOCK_MODE: f('mode', 'ok'), MOCK_LOG: f('log'), MOCK_REPLY: f('reply', JSON.stringify({ doc_type: 'Laborbefund', doc_date: '2020-01-01', values: [] })),
+  };
+  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  let db;
+  t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  db = new Database(env.DB_PATH);
+
+  const call = async (cookie, method, p, body, headers = {}) => {
+    const r = await fetch(URL_ + p, { method, headers: { cookie, ...(body && { 'content-type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) });
+    return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], body: await r.json() };
+  };
+  const login = (username, password) => call('', 'POST', '/api/login', { username, password });
+  const anna = (await login('anna', 'passwort-anna')).cookie;
+
+  // Anlegen
+  for (const username of ['', 'x', 'mit leer', '<b>', 'x'.repeat(41)]) assert.equal((await call(anna, 'POST', '/api/accounts', { username })).status, 400, username);
+  assert.equal((await call(anna, 'POST', '/api/accounts', { username: 'ANNA' })).status, 409);
+  const made = (await call(anna, 'POST', '/api/accounts', { username: 'berta' })).body;
+  assert.match(made.password, /^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
+  assert.ok(!fs.readFileSync(env.DB_PATH).includes(made.password) && !JSON.stringify(db.prepare('SELECT * FROM audit_log').all()).includes(made.password));
+
+  // Mit dem Startpasswort geht nur der Passwortwechsel
+  let r = await login('berta', made.password);
+  let berta = r.cookie;
+  assert.deepEqual(r.body, { username: 'berta', person: 2, owner: false, must_change: true });
+  assert.equal((await call(berta, 'GET', '/api/documents')).status, 403);
+  assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: made.password })).status, 400);
+  assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: 'passwort-berta' })).status, 200);
+  assert.deepEqual((await call(berta, 'GET', '/api/documents')).body, []);
+
+  // Konten verwaltet nur Anna, und nur mit ihrem Passwort. Ihr eigenes Konto ist geschützt.
+  assert.equal((await call(berta, 'GET', '/api/accounts')).status, 403);
+  assert.equal((await call(berta, 'POST', '/api/accounts', { username: 'carla' })).status, 403);
+  assert.equal((await call(berta, 'POST', '/api/accounts/1/delete', { password: 'passwort-berta' })).status, 403);
+  assert.equal((await call(anna, 'POST', '/api/accounts/2/delete', { password: 'falsch' })).status, 403);
+  assert.equal((await call(anna, 'POST', '/api/accounts/1/delete', { password: 'passwort-anna' })).status, 404);
+
+  // Telegram, Import-Schlüssel und Backup gehören Anna. Bertas auffälliger Wert meldet sich nicht in Annas Chat.
+  const high = { parameter: 'Testwert', value: '9', ref_high: '5', measured_on: '2020-01-01' };
+  await call(berta, 'POST', '/api/values', high);
+  assert.deepEqual((await call(berta, 'GET', '/api/telegram')).body, { available: false });
+  assert.equal((await call(berta, 'POST', '/api/telegram/test', {})).status, 403);
+  assert.equal((await call(berta, 'GET', '/api/import/apple')).body.active, false);
+  assert.doesNotMatch(JSON.stringify((await call(berta, 'GET', '/api/reminders')).body), /Backup/);
+  assert.equal(fs.readFileSync(env.MOCK_LOG, 'utf8'), '');
+  await call(anna, 'POST', '/api/values', high);
+  for (let i = 0; i < 30 && !fs.readFileSync(env.MOCK_LOG, 'utf8'); i++) await new Promise((x) => setTimeout(x, 50));
+  assert.equal(fs.readFileSync(env.MOCK_LOG, 'utf8').trim().split('\n').length, 1);
+
+  // Eine noch offene Seite von Anna schreibt nicht in Bertas Akte
+  assert.equal((await call(berta, 'POST', '/api/questions', { text: 'x' }, { 'x-person': '1' })).status, 401);
+  assert.equal((await call(berta, 'POST', '/api/questions', { text: 'x' }, { 'x-person': '2' })).status, 200);
+
+  // Zurücksetzen: überall abgemeldet, Daten bleiben
+  const reset = (await call(anna, 'POST', '/api/accounts/2/reset', { password: 'passwort-anna' })).body;
+  assert.equal((await call(berta, 'GET', '/api/me')).status, 401);
+  assert.equal((await login('berta', 'passwort-berta')).status, 401);
+  berta = (await login('berta', reset.password)).cookie;
+  await call(berta, 'POST', '/api/password', { current: reset.password, next: 'passwort-berta' });
+  assert.equal((await call(berta, 'GET', '/api/questions')).body.length, 1);
+
+  // Löschen: Konto, Daten und Scans von Berta sind weg, Annas bleiben
+  for (const cookie of [anna, berta]) {
+    const fd = new FormData();
+    fd.append('file', new Blob(['%PDF-1.4 Testbefund'], { type: 'application/pdf' }), 'test.pdf');
+    assert.equal((await fetch(`${URL_}/api/documents`, { method: 'POST', headers: { cookie }, body: fd })).status, 200);
+  }
+  assert.equal(fs.readdirSync(env.SCAN_DIR).length, 2);
+  r = await call(anna, 'POST', '/api/accounts/2/delete', { password: 'passwort-anna' });
+  assert.deepEqual([r.body.accounts.map((a) => a.username), r.body.left], [['anna'], 0]);
+  assert.equal((await call(berta, 'GET', '/api/me')).status, 401);
+  assert.deepEqual(fs.readdirSync(env.SCAN_DIR), ['1.enc']);
+  for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+    if (db.prepare(`PRAGMA table_info(${name})`).all().some((c) => c.name === 'person_id')) assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${name} WHERE person_id IS NOT 1`).get().n, 0, name);
+  }
+  assert.equal((await call(anna, 'GET', '/api/documents')).body.length, 1);
+
+  // Dieselbe Kennung wird nie wieder vergeben
+  await call(anna, 'POST', '/api/accounts', { username: 'berta' });
+  assert.equal(db.prepare("SELECT person_id FROM users WHERE username = 'berta'").get().person_id, 3);
+});

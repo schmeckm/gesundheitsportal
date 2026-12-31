@@ -174,7 +174,7 @@ function Telegram() {
     setBusy(false);
   }
 
-  if (!t) return null;
+  if (!t || t.available === false) return null;
   return (
     <details className="rem-more" open={!!t.lastError || undefined}>
       <summary>Hinweise über Telegram: {t.lastError ? 'letzter Versand fehlgeschlagen' : t.configured ? 'eingerichtet' : 'nicht eingerichtet'}</summary>

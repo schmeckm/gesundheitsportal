@@ -1,0 +1,12 @@
+.dialog.accounts { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.accounts-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.accounts-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.accounts-list { list-style: none; margin: 12px 0; padding: 0; border-top: 1px solid var(--line); }
+.accounts-list li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.accounts-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
+.accounts-actions { display: flex; align-items: center; gap: 6px; }
+.accounts-ask { margin-top: 8px; padding: 12px; background: var(--bg); border-radius: var(--r-s); }
+.accounts-ask .field .input { width: 100%; }
+.accounts-new { margin: 10px 0; padding: 12px; background: var(--bg); border-radius: var(--r-s); }
+.accounts-new p { margin: 0; }
+.accounts-new code { display: block; margin: 8px 0; font-size: 18px; user-select: all; overflow-wrap: anywhere; }

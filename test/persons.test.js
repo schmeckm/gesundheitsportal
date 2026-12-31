@@ -109,7 +109,7 @@ test('Bestehende Datenbank: nichts geht verloren, alles gehört der ersten Perso
   let srv = await start(t, dir, {}, PORT);
   check();
   const url = `http://127.0.0.1:${PORT}`;
-  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test' });
+  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', person: 1, owner: true, must_change: false });
   const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   assert.equal(login.status, 200);
   await srv.stop();
