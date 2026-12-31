@@ -27,6 +27,12 @@ CREATE TABLE IF NOT EXISTS checkups (
 );
 `);
 
+// Nachrüsten: fester Termin mit Uhrzeit und Notiz. reminded_for = Termin, für den der Telegram-Hinweis schon raus ist.
+const checkupCols = db.prepare('PRAGMA table_info(checkups)').all().map((c) => c.name);
+for (const col of ['due_time', 'note', 'reminded_for']) {
+  if (!checkupCols.includes(col)) db.exec(`ALTER TABLE checkups ADD COLUMN ${col} TEXT`);
+}
+
 const MED_STATUS = { aktuell: 'aktuell', abgesetzt: 'abgesetzt' };
 const REMIND_DAYS = 14; // so früh vor dem Termin erscheint eine Kontrolle bei den Erinnerungen
 const CHAT_REPORTS = 20;
@@ -38,7 +44,7 @@ const same = (a, b) => norm(a) === norm(b);
 const sourceText = (r) => `${r.source_label || 'Bericht'}${r.source_day ? ` vom ${deDay(r.source_day)}` : ''}`;
 
 export const listMedications = () => db.prepare("SELECT * FROM medications ORDER BY status = 'abgesetzt', name COLLATE NOCASE").all();
-const listCheckups = () => db.prepare('SELECT * FROM checkups ORDER BY done_on IS NOT NULL, due_on IS NULL, due_on, id').all();
+export const listCheckups = () => db.prepare('SELECT * FROM checkups ORDER BY done_on IS NOT NULL, due_on IS NULL, due_on, due_time, id').all();
 
 // Für die Prüfansicht: Steht der Name wirklich in der Textstelle, und gibt es den Eintrag schon?
 export function annotate(suggestions) {
@@ -98,7 +104,12 @@ export function checkupReminders() {
   const limit = db.prepare('SELECT date(?, ?) AS d').get(today(), `+${REMIND_DAYS} day`).d;
   return listCheckups()
     .filter((c) => !c.done_on && c.due_on && c.due_on <= limit)
-    .map((c) => `${c.name}: ${c.due_on < today() ? 'war fällig' : 'fällig'} am ${deDay(c.due_on)} (${sourceText(c)}).`);
+    .map((c) => {
+      const past = c.due_on < today();
+      const planned = c.due_time || !c.source_label; // fester Termin statt Frist aus einem Bericht
+      const when = `${deDay(c.due_on)}${c.due_time ? ` um ${c.due_time} Uhr` : ''}`;
+      return `${c.name}: ${planned ? (past ? 'Termin war' : 'Termin') : (past ? 'war fällig' : 'fällig')} am ${when}${c.source_label ? ` (${sourceText(c)})` : ''}.`;
+    });
 }
 
 // Genau das geht bei jeder Frage an den Dr. Assistant mit. Laborbefunde fehlen, deren Werte gehen schon als Zahlen mit.
@@ -114,7 +125,7 @@ export function chatReports() {
 
 export const reportsRouter = express.Router();
 const json = express.json({ limit: '1kb' });
-const items = () => ({ medications: listMedications(), checkups: listCheckups() });
+export const items = () => ({ medications: listMedications(), checkups: listCheckups() });
 const logChange = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
 
 reportsRouter.get('/chat/reports', (req, res) => res.json(chatReports()));

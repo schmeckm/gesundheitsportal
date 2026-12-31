@@ -86,7 +86,7 @@ export default function App() {
         <Profil />
         <Auswertung />
         <ManuellWert onSaved={bump} />
-        <Erinnerungen key={'e' + refresh} />
+        <Erinnerungen refreshKey={refresh} onChange={bump} />
         <Koerper key={'b' + refresh} />
         <Checkin onSaved={bump} refreshKey={refresh} />
         <Zeitachse key={'z' + refresh} />
