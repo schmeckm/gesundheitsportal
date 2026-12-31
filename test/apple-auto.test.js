@@ -74,6 +74,7 @@ test('Server: gesperrt ohne Schlüssel, 401 bei falschem, Schlüssel öffnet son
   const cookie = await login();
   const get = async (p) => (await fetch(url + p, { headers: { cookie } })).json();
   assert.deepEqual(await get('/api/import/apple'), { active: true, last: null });
+  assert.deepEqual((await get('/api/nutrition')).days, []);
   assert.equal((await send({})).status, 401);
   assert.equal((await send({ authorization: `Bearer ${'b2'.repeat(32)}` })).status, 401);
   assert.equal((await fetch(`${url}/api/values?parameter=Schritte`, { headers: auth })).status, 401);
@@ -85,6 +86,10 @@ test('Server: gesperrt ohne Schlüssel, 401 bei falschem, Schlüssel öffnet son
   for (let i = 0; i < 2; i++) assert.deepEqual(await (await send(auth)).json(), { imported: 2, ignored: 0, skipped: [] });
   assert.deepEqual((await get('/api/values?parameter=Schritte')).map((v) => [v.value, v.unit]), [[4321, 'Schritte']]);
   assert.ok((await get('/api/import/apple')).last);
+  const food = await get('/api/nutrition');
+  assert.deepEqual(food.days, [{ day: '2026-03-01', values: { 'Energie (Ernährung)': 2100 } }]);
+  assert.deepEqual(food.names[3], { name: 'Zucker (Ernährung)', label: 'davon Zucker', unit: 'g' });
+  assert.equal((await fetch(`${url}/api/nutrition`, { headers: auth })).status, 401);
   for (const secret of [TOKEN, 'b2b2', '4711', '4321']) assert.ok(!log.includes(secret), 'nicht im Log');
 });
 

@@ -1,0 +1,8 @@
+/* Karte «Ernährung» */
+.food-day { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.food { font-size: 15px; }
+.food :is(th, td) { padding: 8px 4px; }
+.food :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+.food thead th { font-size: 13px; }
+.food tbody tr { border-top: 1px solid var(--line); }
+.food tbody th { color: var(--text); font-weight: 400; }

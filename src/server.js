@@ -36,6 +36,7 @@ import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from '
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { parseLive, validToken } from './apple-auto.js';
+import { NUTRITION_PARAMETERS, nutritionDays } from './nutrition.js';
 import { gmailRoutes } from './gmail.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
@@ -1239,6 +1240,16 @@ app.get('/api/vitals', (req, res) => {
       ORDER BY measured_on
     `).all(),
   });
+});
+
+// Nährwerte pro Tag für die Karte «Ernährung»
+app.get('/api/nutrition', (req, res) => {
+  const names = [...NUTRITION_PARAMETERS];
+  res.json(nutritionDays(db.prepare(`
+    SELECT measured_on AS day, parameter, value FROM measurements
+    WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${names.map(() => '?').join(',')})
+    ORDER BY measured_on
+  `).all(...names)));
 });
 
 // ---- Vorsorge-Erinnerungen (aus dem Laborverlauf abgeleitet) ----

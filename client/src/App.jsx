@@ -11,6 +11,7 @@ import { GmailImport, cameFromGoogle } from './gmail.jsx';
 import { OrnamentVorschau } from './ornament.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Zusammenhaenge } from './correlations.jsx';
+import { Ernaehrung } from './nutrition.jsx';
 import { Schilddruese } from './thyroid.jsx';
 import { Hinzufuegen } from './add.jsx';
 import { Vitalwerte } from './vitals.jsx';
@@ -99,6 +100,7 @@ export default function App() {
           <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />
           <Verlaeufe key={'t' + refresh} />
           <Schilddruese refreshKey={refresh} onChange={bump} />
+          <Ernaehrung key={'n' + refresh} />
           <Zusammenhaenge key={'k' + refresh} />
           <Vitalwerte key={'w' + refresh} />
           <Einnahme onSaved={bump} refreshKey={refresh} />
