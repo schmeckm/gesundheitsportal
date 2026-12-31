@@ -203,7 +203,7 @@ export function AppleHealth({ onDone }) {
 }
 
 // ---- Medikament: Einnahme und Auswertung ----
-export function Einnahme({ onSaved }) {
+export function Einnahme({ onSaved, refreshKey }) {
   const [catalog, setCatalog] = useState([]);
   const [med, setMed] = useState('');
   const [slot, setSlot] = useState('morgens');
@@ -222,8 +222,8 @@ export function Einnahme({ onSaved }) {
 
   useEffect(() => {
     api('/api/catalog').then(setCatalog).catch(() => {});
-    reload();
   }, []);
+  useEffect(reload, [refreshKey]);
 
   async function save() {
     try {

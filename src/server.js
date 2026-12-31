@@ -12,6 +12,7 @@ import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from 
 import { extractDocument, callClaude } from './extract.js';
 import { buildSeries, buildEvents } from './trends.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
+import { cleanEntry, entryText } from './entries.js';
 import { notify } from './notify.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -791,6 +792,71 @@ app.post('/api/values', express.json({ limit: '5kb' }), (req, res) => {
   res.json({ id: info.lastInsertRowid });
 });
 
+// ---- Schnelles Erfassen: Mahlzeiten, Vitalwerte und Symptome ----
+const ENTRY_COLS = 'id, kind, name, at, value, value2, unit, context, note';
+const zurichToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+
+app.get('/api/entries', (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 10, 1), 500);
+  res.json({
+    entries: db.prepare(`SELECT ${ENTRY_COLS} FROM entries ORDER BY at DESC, id DESC LIMIT ?`).all(limit),
+    total: db.prepare('SELECT COUNT(*) AS n FROM entries').get().n,
+  });
+});
+
+app.post('/api/entries', express.json({ limit: '5kb' }), (req, res) => {
+  const { entry, error } = cleanEntry(req.body, zurichToday());
+  if (error) return res.status(400).json({ error });
+  const id = db
+    .prepare('INSERT INTO entries (kind, name, at, value, value2, unit, context, note) VALUES (@kind, @name, @at, @value, @value2, @unit, @context, @note)')
+    .run(entry).lastInsertRowid;
+  res.json({ id: Number(id) });
+});
+
+app.put('/api/entries/:id', express.json({ limit: '5kb' }), (req, res) => {
+  const old = db.prepare(`SELECT ${ENTRY_COLS} FROM entries WHERE id = ?`).get(req.params.id);
+  if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
+  // Art und Name bleiben, sonst würde aus einem Gewicht ein Blutdruck
+  const { entry, error } = cleanEntry({ ...req.body, kind: old.kind, name: old.name }, zurichToday());
+  if (error) return res.status(400).json({ error });
+  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('entry', ?, ?, ?, ?, ?, 'manuell')");
+  db.transaction(() => {
+    db.prepare('UPDATE entries SET at = @at, value = @value, value2 = @value2, unit = @unit, context = @context, note = @note WHERE id = @id').run({ ...entry, id: old.id });
+    const pairs = [['Zeit', old.at, entry.at], ['Wert', entryText(old), entryText(entry)]];
+    if (old.kind !== 'mahlzeit') pairs.push(['Notiz', old.note, entry.note]);
+    for (const [field, from, to] of pairs) if (from !== to) log.run(old.id, old.name, field, from, to);
+  })();
+  res.json({ id: old.id });
+});
+
+app.post('/api/entries/delete', express.json({ limit: '20kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  let deleted = 0;
+  db.transaction(() => {
+    for (const id of ids) {
+      const e = db.prepare(`SELECT ${ENTRY_COLS} FROM entries WHERE id = ?`).get(id);
+      if (!e) continue;
+      db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+      logDelete.run('entry', id, e.name, entryText(e));
+      deleted++;
+    }
+  })();
+  res.json({ deleted });
+});
+
+// Verlauf der Vitalwerte. Apple-Tageswerte kommen getrennt mit, damit die Quelle erkennbar bleibt.
+app.get('/api/vitals', (req, res) => {
+  res.json({
+    manual: db.prepare("SELECT name, at, value, value2, unit, context FROM entries WHERE kind = 'vital' ORDER BY at, id").all(),
+    apple: db.prepare(`
+      SELECT parameter, measured_on AS day, value, unit FROM measurements
+      WHERE source = 'apple' AND parameter IN ('Gewicht', 'Ruhepuls') AND value IS NOT NULL
+      ORDER BY measured_on
+    `).all(),
+  });
+});
+
 // ---- Vorsorge-Erinnerungen (aus dem Laborverlauf abgeleitet) ----
 
 function daysSince(day) {
@@ -818,7 +884,7 @@ function reminders() {
 
 app.get('/api/reminders', (req, res) => res.json(reminders()));
 
-// ---- Zeitachse: Befunde, Einnahmen und Check-ins nach Datum ----
+// ---- Zeitachse: Befunde, Einnahmen, Check-ins und Symptome nach Datum ----
 app.get('/api/timeline', (req, res) => {
   const befunde = db
     .prepare("SELECT COALESCE(doc_date, substr(created_at, 1, 10)) AS day, doc_type, provider FROM documents WHERE status = 'done' ORDER BY day DESC LIMIT 300")
@@ -832,7 +898,11 @@ app.get('/api/timeline', (req, res) => {
     .prepare('SELECT day, energie, stimmung FROM checkins ORDER BY day DESC LIMIT 500')
     .all()
     .map((r) => ({ lane: 'checkin', day: r.day, label: `Energie ${r.energie ?? '–'} · Stimmung ${r.stimmung ?? '–'}` }));
-  res.json([...befunde, ...einnahmen, ...checkins].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
+  const symptome = db
+    .prepare("SELECT name, at, value FROM entries WHERE kind = 'symptom' ORDER BY at DESC LIMIT 500")
+    .all()
+    .map((r) => ({ lane: 'symptom', day: r.at.slice(0, 10), label: `${r.name} · ${entryText({ ...r, kind: 'symptom' })}` }));
+  res.json([...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
 // ---- Chronologie für den Ausdruck: Zeitachse, Medikamente und Ausreißer ----
