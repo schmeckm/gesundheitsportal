@@ -3,8 +3,8 @@
 .gmail-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
 .gmail-points, .gmail-steps { padding-left: 20px; line-height: 1.5; font-size: 14px; }
 .gmail-points li + li, .gmail-steps li + li { margin-top: 8px; }
-.gmail-steps code { display: block; width: fit-content; margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: var(--bg); user-select: all; overflow-wrap: anywhere; }
-.gmail .link { color: #0f766e; }
+.gmail-steps code { display: block; width: fit-content; margin-top: 4px; padding: 6px 10px; border-radius: var(--r-xs); background: var(--bg); user-select: all; overflow-wrap: anywhere; }
+.gmail .link { color: var(--teal-text); }
 .gmail .field .input { width: 100%; }
 .gmail-account { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .gmail-list { list-style: none; margin: 12px 0; padding: 0; }
@@ -12,12 +12,12 @@
 .gmail-list label { display: flex; gap: 12px; padding: 12px 0; cursor: pointer; }
 .gmail-list label.off { cursor: default; }
 .gmail-list label.off b { color: var(--muted); }
-.gmail-list input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #0f766e; }
+.gmail-list input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--teal-text); }
 .gmail-file { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .gmail-state { color: var(--muted); font-weight: 600; }
-.gmail-state.done { color: #0f766e; }
-.gmail-state.dup { color: #92400e; }
-.gmail-state.error { color: #b91c1c; }
+.gmail-state.done { color: var(--teal-text); }
+.gmail-state.dup { color: var(--warn-text); }
+.gmail-state.error { color: var(--danger); }
 /* Knopf bleibt bei langer Liste sichtbar */
-.gmail-foot { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 10px 20px 20px; background: #fff; border-top: 1px solid var(--line); }
+.gmail-foot { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 10px 20px 20px; background: var(--surface); border-top: 1px solid var(--line); }
 .gmail-foot p { margin: 0; }

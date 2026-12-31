@@ -127,10 +127,10 @@ export default function Figure({ sex, view, selected, onToggle }) {
       <defs>
         <clipPath id="sil">{clip}</clipPath>
       </defs>
-      <g fill="#e4e9f3">{clip}</g>
+      <g fill="var(--figure)">{clip}</g>
       <g clipPath="url(#sil)">{regions}</g>
-      <g fill="none" stroke="#9aa6bf" strokeWidth="1.2">{clip}</g>
-      <g fill="none" stroke="#b8c2d6" strokeWidth="1" pointerEvents="none">{lines}</g>
+      <g fill="none" stroke="var(--figure-line)" strokeWidth="1.2">{clip}</g>
+      <g fill="none" stroke="var(--figure-detail)" strokeWidth="1" pointerEvents="none">{lines}</g>
     </svg>
   );
 }

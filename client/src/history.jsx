@@ -121,7 +121,7 @@ export function Historie({ title, items, kind, empty, add, onChange }) {
                         <span className={`dx-status ${d.status || 'frueher'}`}>{[label, period(d)].filter(Boolean).join(' · ')}</span>
                         {d.note && <span className="dx-note">{d.note}</span>}
                       </span>
-                      <ChevronRight size={18} color="#6b7490" />
+                      <ChevronRight size={18} color="var(--muted)" />
                     </button>
                     <Quelle item={d} />
                   </>

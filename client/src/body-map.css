@@ -1,28 +1,28 @@
 /* Körperkarte mit Organ-Ringen */
-.gruen { --light: #16a34a; --tint: #86cfa0; }
-.gelb { --light: #d97706; --tint: #f0b968; }
-.rot { --light: #a8507a; --tint: #dda6be; }
-.grau { --light: #a3abbf; --tint: #ccd2df; }
+.gruen { --light: var(--state-good); --tint: var(--state-good-tint); }
+.gelb { --light: var(--state-warn); --tint: var(--state-warn-tint); }
+.rot { --light: var(--state-low); --tint: var(--state-low-tint); }
+.grau { --light: var(--state-none); --tint: var(--state-none-tint); }
 
 .bodymap-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
 @media (min-width: 800px) { .bodymap-wrap { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 36px; justify-content: center; align-items: center; } }
 .bodymap { position: relative; width: 100%; max-width: 440px; aspect-ratio: 100 / 184; container-type: inline-size; }
 @media (max-width: 420px) { .bodymap { width: calc(100% + 24px); margin-inline: -12px; } }
-.silhouette { position: absolute; inset: 0; width: 100%; height: 100%; fill: #e4e9f3; }
+.silhouette { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--figure); }
 
 .organ {
   position: absolute; width: 33%; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0 7%;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  border: 0; border-radius: 50%; background: #fff; color: var(--text); font: inherit; line-height: 1.2; text-align: center;
-  box-shadow: 0 2px 10px #0f172a1f; cursor: pointer;
+  border: 0; border-radius: 50%; background: var(--surface); color: var(--text); font: inherit; line-height: 1.2; text-align: center;
+  box-shadow: 0 2px 10px rgb(var(--shade) / 12%); cursor: pointer;
 }
-.organ:hover { box-shadow: 0 4px 16px #0f172a38; }
+.organ:hover { box-shadow: 0 4px 16px rgb(var(--shade) / 22%); }
 .organ:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .organ-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .organ-ring circle { fill: none; stroke-width: 5; }
-.organ-ring .track { stroke: #e6e9f2; }
+.organ-ring .track { stroke: var(--line); }
 .organ-ring .arc { stroke: var(--light); }
-.organ.grau .track { stroke: #cbd2df; stroke-dasharray: 3 4; }
+.organ.grau .track { stroke: var(--line-strong); stroke-dasharray: 3 4; }
 .organ-icon { width: 6cqw; height: 6cqw; fill: var(--tint); margin-bottom: 1px; }
 .organ-name { font-weight: 650; font-size: clamp(10.5px, 3.4cqw, 15px); }
 .organ-age { color: var(--muted); font-size: clamp(10px, 3cqw, 13px); white-space: nowrap; }
@@ -49,5 +49,5 @@
 .organ-value { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
 .organ-value > :last-child { flex: none; max-width: 50%; text-align: right; }
 .verdict { font-weight: 600; }
-.verdict.ok { color: #15803d; }
-.verdict.off { color: #b45309; }
+.verdict.ok { color: var(--good); }
+.verdict.off { color: var(--warn); }

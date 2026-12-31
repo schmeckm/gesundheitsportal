@@ -28,7 +28,7 @@ async function shrink(file) {
   c.width = Math.round(bmp.width * scale);
   c.height = Math.round(bmp.height * scale);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff'; // durchsichtige PNG würden sonst schwarz
+  ctx.fillStyle = 'white'; // durchsichtige PNG würden sonst schwarz
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();

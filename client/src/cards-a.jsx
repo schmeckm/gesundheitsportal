@@ -4,6 +4,7 @@ import { MessageCircle, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Ac
 import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
 import { Explanation } from './explanation.jsx';
+import { themed } from './theme.js';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -82,15 +83,15 @@ export function Verlauf() {
   const datasets = [{
     label: unit ? `${param} (${unit})` : param,
     data: rows.map((r) => r.value),
-    borderColor: '#14b8a6',
-    backgroundColor: '#14b8a622',
+    borderColor: themed('teal'),
+    backgroundColor: themed('band'),
     fill: true,
     tension: 0.35,
     pointRadius: rows.length > 60 ? 0 : 4,
-    pointBackgroundColor: '#8b5cf6',
+    pointBackgroundColor: themed('violet'),
   }];
-  if (hasLo) datasets.push({ label: 'Ref. min', data: rows.map((r) => r.ref_low), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
-  if (hasHi) datasets.push({ label: 'Ref. max', data: rows.map((r) => r.ref_high), borderColor: '#94a3b8', borderDash: [6, 6], pointRadius: 0 });
+  if (hasLo) datasets.push({ label: 'Ref. min', data: rows.map((r) => r.ref_low), borderColor: themed('ref'), borderDash: [6, 6], pointRadius: 0 });
+  if (hasHi) datasets.push({ label: 'Ref. max', data: rows.map((r) => r.ref_high), borderColor: themed('ref'), borderDash: [6, 6], pointRadius: 0 });
 
   return (
     <Card title="Verlauf" icon={<Activity size={16} />}>
@@ -98,7 +99,7 @@ export function Verlauf() {
         {params.map((p) => <option key={p}>{p}</option>)}
       </select>
       <div className="chart-box">
-        {rows.length ? <Line data={{ labels, datasets }} options={chartOpts} /> : <p className="muted">Noch keine Werte</p>}
+        {rows.length ? <Line data={{ labels, datasets }} options={chartOpts()} /> : <p className="muted">Noch keine Werte</p>}
       </div>
       {note && <p className="muted small">{note}</p>}
       {other > 0 && <p className="muted small">{other === 1 ? '1 Messung' : `${other} Messungen`} in anderer Einheit {other === 1 ? 'steht' : 'stehen'} nur unter «Alle Werte».</p>}
@@ -107,14 +108,14 @@ export function Verlauf() {
   );
 }
 
-export const chartOpts = {
+export const chartOpts = () => ({
   maintainAspectRatio: false,
-  plugins: { legend: { labels: { color: '#6b7490' } } },
+  plugins: { legend: { labels: { color: themed('muted') } } },
   scales: {
-    x: { ticks: { color: '#6b7490' }, grid: { color: '#e6e9f2' } },
-    y: { ticks: { color: '#6b7490' }, grid: { color: '#e6e9f2' } },
+    x: { ticks: { color: themed('muted') }, grid: { color: themed('line') } },
+    y: { ticks: { color: themed('muted') }, grid: { color: themed('line') } },
   },
-};
+});
 
 // ---- Dr. Assistant ----
 export function Chat({ refreshKey }) {

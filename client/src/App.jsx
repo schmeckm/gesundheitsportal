@@ -13,6 +13,7 @@ import { Zusammenhaenge } from './correlations.jsx';
 import { Schilddruese } from './thyroid.jsx';
 import { Hinzufuegen } from './add.jsx';
 import { Vitalwerte } from './vitals.jsx';
+import { applyTheme, savedTheme } from './theme.js';
 import { Gesamtstatus } from './status.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
@@ -29,6 +30,7 @@ export default function App() {
   const [review, setReview] = useState(null); // Befund, mit dem die Prüfung beginnt
   const [gmail, setGmail] = useState(cameFromGoogle); // nach der Google-Anmeldung gleich wieder offen
   const [ornament, setOrnament] = useState(false); // Vorschau eines Ornament-Exports
+  const [theme, setTheme] = useState(savedTheme);
   const [view, setView] = useState(() => { try { return localStorage.getItem('ansicht') === 'einzelheiten' ? 'einzelheiten' : 'ueberblick'; } catch { return 'ueberblick'; } });
   const pickView = (v) => { setView(v); try { localStorage.setItem('ansicht', v); } catch {} };
   const docsKey = `${refresh}-${docs}`;
@@ -70,7 +72,7 @@ export default function App() {
             <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><Icon size={20} /> {label}</a>
           ))}
         </nav>
-        <UserMenu username={user.username} onLogout={logout} />
+        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} username={user.username} onLogout={logout} />
       </header>
 
       {page === 'hinzufuegen' && <Hinzufuegen refresh={refresh} docsKey={docsKey} onSaved={bump} onDocs={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />}
@@ -86,7 +88,8 @@ export default function App() {
           <Arzttermin />
           <Auswertung />
         </div>
-        <div className="grid" hidden={view !== 'einzelheiten'}>
+        {/* key: Diagramme übernehmen Farben nur beim Aufbau */}
+        <div key={theme} className="grid" hidden={view !== 'einzelheiten'}>
           <Verlauf key={'v' + refresh} />
           <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />
           <Verlaeufe key={'t' + refresh} />

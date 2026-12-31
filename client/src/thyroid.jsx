@@ -7,6 +7,7 @@ import { LoeschDialog } from './cards-b.jsx';
 import { Sheet } from './add.jsx';
 import { SchilddruesenForm } from './thyroid-form.jsx';
 import './thyroid.css';
+import { themed } from './theme.js';
 
 const KINDS = [['tsh', 'TSH'], ['ft3', 'fT3'], ['ft4', 'fT4']];
 const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 });
@@ -44,19 +45,19 @@ function Chart({ lines, low, high, format, label }) {
     const pad = Math.max((hi - lo) * 0.04, 5 * 86400000);
     const min = lo - pad;
     const max = hi + pad;
-    const edge = (y) => ({ data: [{ x: min, y }, { x: max, y }], borderColor: '#94a3b8', borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0 });
+    const edge = (y) => ({ data: [{ x: min, y }, { x: max, y }], borderColor: themed('ref'), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0 });
     return {
       data: {
         datasets: [
-          ...lines.map((l) => ({ label: l.label, data: l.points, borderColor: l.color, backgroundColor: l.color, borderWidth: 2, pointStyle: l.shape || 'circle', pointRadius: 4, pointHitRadius: 14 })),
+          ...lines.map((l) => ({ label: l.label, data: l.points, borderColor: themed(l.color), backgroundColor: themed(l.color), borderWidth: 2, pointStyle: l.shape || 'circle', pointRadius: 4, pointHitRadius: 14 })),
           edge(low), edge(high),
         ],
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         scales: {
-          x: { type: 'linear', min, max, afterBuildTicks: (axis) => { axis.ticks = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => ({ value: min + f * (max - min) })); }, ticks: { color: '#6b7490', maxRotation: 0, autoSkip: false, font: { size: 11 }, callback: (ms) => { const [y, m] = new Date(ms).toISOString().split('-'); return `${m}/${y.slice(2)}`; } }, grid: { color: '#eef0f6' } },
-          y: { ticks: { color: '#6b7490', maxTicksLimit: 5, font: { size: 11 } }, grid: { color: '#eef0f6' } },
+          x: { type: 'linear', min, max, afterBuildTicks: (axis) => { axis.ticks = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => ({ value: min + f * (max - min) })); }, ticks: { color: themed('muted'), maxRotation: 0, autoSkip: false, font: { size: 11 }, callback: (ms) => { const [y, m] = new Date(ms).toISOString().split('-'); return `${m}/${y.slice(2)}`; } }, grid: { color: themed('grid') } },
+          y: { ticks: { color: themed('muted'), maxTicksLimit: 5, font: { size: 11 } }, grid: { color: themed('grid') } },
         },
         plugins: {
           legend: { display: false },
@@ -71,8 +72,8 @@ function Chart({ lines, low, high, format, label }) {
   return <div className="trend-chart"><Line data={data} options={options} role="img" aria-label={label} /></div>;
 }
 
-const FT3 = '#c2410c';
-const FT4 = '#4338ca';
+const FT3 = 'orange';
+const FT4 = 'indigo';
 
 // ---- Schilddrüse: letzte Werte mit Lage im Referenzbereich, darunter der Jostel-TSH-Index ----
 export function Schilddruese({ refreshKey, onChange }) {
@@ -89,7 +90,7 @@ export function Schilddruese({ refreshKey, onChange }) {
     const points = (get) => all.filter((t) => get(t) != null).map((t) => ({ x: toMs(t.day), y: get(t) }));
     return {
       withIndex: (d?.tage || []).filter((t) => t.index != null),
-      indexLines: [{ label: 'Index', color: '#334155', points: points((t) => t.index) }],
+      indexLines: [{ label: 'Index', color: 'slate', points: points((t) => t.index) }],
       lageLines: [
         { label: 'fT3', color: FT3, shape: 'rect', points: points((t) => t.lage.ft3) },
         { label: 'fT4', color: FT4, points: points((t) => t.lage.ft4) },
@@ -136,7 +137,7 @@ export function Schilddruese({ refreshKey, onChange }) {
           {lageLines.some((l) => l.points.length > 1) && (
             <>
               <div className="trend-legend small muted">
-                {lageLines.map((l) => <span key={l.label}><i className={l.shape === 'rect' ? 'key-square' : 'key-dot'} style={{ background: l.color }} /> {l.label}, Lage in %</span>)}
+                {lageLines.map((l) => <span key={l.label}><i className={l.shape === 'rect' ? 'key-square' : 'key-dot'} style={{ background: `var(--${l.color})` }} /> {l.label}, Lage in %</span>)}
               </div>
               <Chart lines={lageLines} low={0} high={100} format={pct} label="Verlauf der Lage von fT3 und fT4 im Referenzbereich" />
             </>
