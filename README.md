@@ -1,19 +1,50 @@
 # Gesundheitsportal
 
-Ein persönliches, selbst gehostetes Gesundheitsportal. Befunde hochladen, Laborwerte als Verlauf sehen, Medikamente und Check-ins erfassen und den Dr. Assistant fragen.
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-14b8a6.svg)](LICENSE)
+![Node.js 22.9+](https://img.shields.io/badge/Node.js-22.9%2B-339933.svg)
+![Status: in Entwicklung](https://img.shields.io/badge/Status-in%20Entwicklung-f59e0b.svg)
+
+Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde hochladen, Laborwerte als Verlauf sehen, Medikamente und Check-ins erfassen und den Dr. Assistant fragen.
+
+> **Kein Medizinprodukt.** Das Portal stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Automatisch erkannte Werte können falsch sein und müssen mit dem Originalbefund verglichen werden.
 
 ![Körperansicht im Portal](docs/koerper.png)
 
 *Die Körperansicht aus dem Portal. Die Zeichnung ist selbst gemacht, keine lizenzierte Anatomie-Vorlage.*
 
+## Inhalt
+
+- [Was das Portal kann](#was-das-portal-kann)
+- [Technik](#technik)
+- [Vorbereitung](#vorbereitung)
+- [Installation auf dem Server](#installation-auf-dem-server)
+- [Backup](#backup)
+- [Lokal ausprobieren](#lokal-ausprobieren)
+- [Entwicklung](#entwicklung)
+- [Hinweise zu Sicherheit und Datenschutz](#hinweise-zu-sicherheit-und-datenschutz)
+- [Status](#status)
+- [Nächste Schritte](#nächste-schritte)
+- [Lizenz](#lizenz)
+
 ## Was das Portal kann
 
 - Befunde (PDF, JPG, PNG) hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt und können von Hand korrigiert werden.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
-- Medikamente und Einnahmezeiten erfassen, zum Beispiel L-Thyroxin morgens oder abends.
+- Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Zeitachse aller Ereignisse und eine druckbare Chronologie für Arzttermine.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
+
+## Technik
+
+| Bereich | Eingesetzt |
+| --- | --- |
+| Server | Node.js, Express |
+| Datenbank | SQLite (better-sqlite3) |
+| Oberfläche | React, Chart.js, gebaut mit Vite |
+| Befund-Erkennung und Dr. Assistant | Anthropic-API |
+| Betrieb | Docker Compose, Zugriff über Tailscale |
+| Backup | restic |
 
 ## Vorbereitung
 
@@ -46,11 +77,11 @@ Danach hat der Server eine Adresse im Tailscale-Netz (`tailscale ip -4`). Diese 
 **3. Projekt holen**
 
 ```bash
-git clone <dein-repo> gesundheitsportal
+git clone https://github.com/schmeckm/gesundheitsportal.git
 cd gesundheitsportal
 ```
 
-Alternativ die Zip entpacken, die du von mir bekommen hast.
+Ist das Repository privat, verlangt Git dabei eine Anmeldung mit einem GitHub-Konto, das Zugriff hat.
 
 **4. Einstellungen ausfüllen**
 
@@ -135,10 +166,30 @@ npm start
 
 Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. Im Browser `http://localhost:3000` öffnen.
 
+## Entwicklung
+
+```bash
+npm test                        # Tests des Servers
+cd client && npm run dev        # Oberfläche mit automatischem Neuladen
+```
+
+Für `npm run dev` muss der Server parallel auf Port 3000 laufen.
+
+| Ordner | Inhalt |
+| --- | --- |
+| `src/` | Server: API, Datenbank, Befund-Erkennung, Auswertung |
+| `client/` | Oberfläche (React) |
+| `public/` | Druckbare Chronologie |
+| `test/` | Automatische Tests |
+| `docs/` | Bilder für diese Anleitung |
+
+Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Tickets oder Screenshots. Für Tests nur erfundene Werte verwenden.
+
 ## Hinweise zu Sicherheit und Datenschutz
 
-- Das Portal ist nur über Tailscale erreichbar, es ist kein Port ins offene Internet geöffnet.
-- Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
+- Mit der Tailscale-Adresse als `BIND_ADDRESS` ist das Portal nur im VPN erreichbar, es ist kein Port ins offene Internet geöffnet.
+- Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
+- Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
 - Die `.env` gehört nie ins Git-Repository.
 - Die Erklärtexte zu Laborwerten sind Entwürfe und müssen von einer Ärztin oder einem Arzt gegengelesen werden.
@@ -156,3 +207,18 @@ Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. 
 - Körperkarte mit Organstatus (Schilddrüse zuerst)
 - Jostel-TSH-Index mit Hinweis, die Formeln für SPINA-GT und GD folgen nach Prüfung der Quelle
 - Apple-Health-Import (Schlaf, Puls, HRV) und Yazio-Daten
+
+## Lizenz
+
+Dieses Projekt steht unter der [MIT-Lizenz](LICENSE). Du darfst den Code nutzen, ändern und weitergeben, auch kommerziell, solange der Copyright-Hinweis und der Lizenztext erhalten bleiben. Die Software kommt ohne Gewähr.
+
+Die verwendeten Pakete behalten ihre eigenen Lizenzen. Die wichtigsten:
+
+| Paket | Lizenz |
+| --- | --- |
+| Express, multer, better-sqlite3 | MIT |
+| bcryptjs | BSD-3-Clause |
+| React, Chart.js, react-chartjs-2 | MIT |
+| lucide-react (Symbole) | ISC |
+
+Die vollständige Liste steht in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Docker, Tailscale, restic, Telegram und die Anthropic-API sind eigenständige Produkte und Dienste mit eigenen Bedingungen und nicht Teil dieses Projekts.

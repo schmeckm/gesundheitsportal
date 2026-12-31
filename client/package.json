@@ -9,7 +9,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "chart.js": "^4.6.4",
     "lucide-react": "^1.96.0",
