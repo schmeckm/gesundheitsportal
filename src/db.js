@@ -119,3 +119,17 @@ if (!docCols.includes('findings')) db.exec('ALTER TABLE documents ADD COLUMN fin
 for (const col of ['extraction', 'draft', 'fingerprint']) {
   if (!docCols.includes(col)) db.exec(`ALTER TABLE documents ADD COLUMN ${col} TEXT`);
 }
+
+// Gmail-Import: data = verschlüsselte Zugangsdaten. gmail_imports merkt sich, welcher Anhang schon im Portal ist.
+db.exec(`
+CREATE TABLE IF NOT EXISTS gmail_account (
+  username TEXT PRIMARY KEY,
+  data BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gmail_imports (
+  message_id TEXT NOT NULL,
+  part_id TEXT NOT NULL,
+  document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  PRIMARY KEY (message_id, part_id)
+);
+`);
