@@ -1,5 +1,7 @@
 // Verläufe aller Laborwerte: eine Reihe pro Wert und Einheit, dazu Ereignisse aus den Einnahmen.
 // Reine Funktionen ohne Datenbank, damit sie sich mit erfundenen Werten testen lassen.
+import { unify } from './units.js';
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isDay(s) {
@@ -12,6 +14,7 @@ const inRange = (r) => !((r.ref_low != null && r.value < r.ref_low) || (r.ref_hi
 
 // rows: { measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab }
 export function buildSeries(rows) {
+  const byName = new Map();
   const series = new Map();
   const undated = []; // Wert vorhanden, aber kein gültiges Datum
   const textual = []; // keine Zahl, zum Beispiel "negativ"
@@ -26,17 +29,31 @@ export function buildSeries(rows) {
       undated.push({ parameter: r.parameter, value: r.value, unit });
       continue;
     }
-    // Verschiedene Einheiten nie in einer Grafik mischen
-    const key = JSON.stringify([r.parameter, unit]);
-    if (!series.has(key)) series.set(key, { parameter: r.parameter, unit, points: [] });
-    series.get(key).points.push({
-      day: r.measured_on,
-      value: r.value,
-      ref_low: r.ref_low ?? null,
-      ref_high: r.ref_high ?? null,
-      lab: r.lab || null,
-      out: !inRange(r),
-    });
+    if (!byName.has(r.parameter)) byName.set(r.parameter, []);
+    byName.get(r.parameter).push({ ...r, unit, out: !inRange(r) });
+  }
+
+  // Verschiedene Einheiten nie in einer Grafik mischen: umrechnen, sonst eigene Reihe
+  for (const [parameter, all] of byName) {
+    for (let open = all; open.length;) {
+      const rowsNow = unify(open, parameter);
+      const { unit } = open.reduce((a, r) => (r.measured_on >= a.measured_on ? r : a));
+      series.set(JSON.stringify([parameter, unit]), {
+        parameter,
+        unit,
+        points: rowsNow.filter((r) => r.unit === unit).map((r) => ({
+          day: r.measured_on,
+          value: r.value,
+          ref_low: r.ref_low ?? null,
+          ref_high: r.ref_high ?? null,
+          lab: r.lab || null,
+          out: r.out,
+          ...(r.ref_source && { ref_source: r.ref_source }),
+          ...(r.original && { original: r.original }),
+        })),
+      });
+      open = open.filter((_, i) => rowsNow[i].unit !== unit);
+    }
   }
 
   const list = [...series.values()];
@@ -63,6 +80,26 @@ export function splitDaily(rows) {
     return { parameter, unit, daily: true, points };
   });
   return { daily: series.sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), rest };
+}
+
+// Von Hand erfasste Vitalwerte (Tabelle entries) in die Reihen einfügen. Jeder bleibt einzeln, mit Uhrzeit.
+// value2 ist der untere Blutdruckwert.
+export function addVitals(series, entries) {
+  const list = series.map((s) => ({ ...s }));
+  for (const e of entries) {
+    let s = list.find((x) => x.parameter === e.name && x.unit === e.unit);
+    if (!s) list.push(s = { parameter: e.name, unit: e.unit, points: [] });
+    s.points = [...s.points, {
+      day: e.at,
+      value: e.value,
+      ...(e.value2 != null && { value2: e.value2 }),
+      ref_low: null,
+      ref_high: null,
+      lab: e.context ? `Von Hand, ${e.context}` : 'Von Hand',
+      out: false,
+    }].sort((a, b) => a.day.localeCompare(b.day));
+  }
+  return list;
 }
 
 // BMI aus dem Gewicht in kg und der Grösse im Profil. Ohne Grösse gibt es keinen BMI.

@@ -20,6 +20,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Backup](#backup)
 - [Apple-Health-Daten importieren](#apple-health-daten-importieren)
+- [Befunde aus Gmail importieren](#befunde-aus-gmail-importieren)
 - [Lokal ausprobieren](#lokal-ausprobieren)
   - [Mit Docker Desktop unter Windows](#mit-docker-desktop-unter-windows)
   - [Ohne Docker](#ohne-docker)
@@ -32,12 +33,18 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 ## Was das Portal kann
 
 - Einen oder mehrere Befunde (PDF, JPG, PNG) auf einmal hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt.
+- Befunde aus Gmail holen: Das Portal sucht passende Anhänge, importiert wird nur, was du ankreuzt.
 - Erkannte Werte neben dem Original prüfen, korrigieren, streichen oder ergänzen. Erst nach der Bestätigung zählen sie im Verlauf, in Auswertungen und beim Dr. Assistant.
+- Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, streicht die Prüfansicht die schon vorhandenen Werte.
+- PDF-Export «Übersicht der Biomarker» aus der App Ornament hochladen: Das Portal liest alle Befunde darin ohne KI ein und zeigt eine Vorschau. Die Referenzbereiche sind als «Ornament» gekennzeichnet, weil sie nicht vom Labor stammen.
+- Mehrere Befunde vom selben Tag: Gleiche Werte zählen nur einmal, auch bei anderer Einheit. Neue kommen dazu, abweichende Ergebnisse zeigt die Prüfansicht zur Entscheidung.
+- Wechselt ein Labor die Einheit (etwa mg/dl und mmol/l), rechnet der Verlauf auf die Einheit der neuesten Messung um. Gespeichert bleibt der Originalwert.
 - Arztberichte: Das Portal schlägt Diagnosen, Medikamente und empfohlene Kontrollen aus dem Bericht vor, jeweils mit der Textstelle. Jeder Punkt wird einzeln übernommen oder weggelassen und behält den Verweis auf Bericht und Datum. Fällige Kontrollen erscheinen 14 Tage vorher bei den Erinnerungen.
-- Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, markiert die Prüfansicht die schon vorhandenen Werte.
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
+- Dokumentenliste mit Vorschaubild, Filter und Sortierung. Ein Befund zeigt Angaben, Ergebnisse und Original, alles lässt sich nachträglich korrigieren.
+- Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.
 - Erklärung zum ausgewählten Wert: fester Text mit Quelle (bisher TSH, freies T4, TPO-Antikörper), dazu auf Klick eine persönliche Einordnung durch den Dr. Assistant.
-- Übersicht aller Werte mit Mini-Verlauf, Favoriten, Suche und wählbarem Zeitraum. Antippen öffnet den grossen Verlauf mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln. Apple-Tageswerte erscheinen als Durchschnitt und ohne Ampelpunkt, weil dafür kein Referenzbereich hinterlegt ist. Der BMI wird aus Gewicht und Grösse im Profil berechnet.
+- Übersicht aller Werte mit Mini-Verlauf, Favoriten, Suche und wählbarem Zeitraum. Antippen öffnet den grossen Verlauf mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln. Apple-Tageswerte erscheinen als Durchschnitt und ohne Ampelpunkt, weil dafür kein Referenzbereich hinterlegt ist. Von Hand erfasste Vitalwerte sind enthalten, Blutdruck als Wertepaar. Der BMI wird aus Gewicht und Grösse im Profil berechnet.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte.
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV) und mit Laborwerten, mit Anzahl der Tage und Belastbarkeit.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht, Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
@@ -212,6 +219,38 @@ Die Karte «Zusammenhänge» rechnet nur auf dem eigenen Server, dafür geht nic
 
 Ein Zusammenhang ist keine Ursache. Wochenende, Krankheit oder Stress können hinter beiden Werten stecken.
 
+## Befunde aus Gmail importieren
+
+Das Portal liest dein Postfach nur und kann nichts senden, ändern oder löschen. Dafür brauchst du einmalig einen eigenen Zugang bei Google.
+
+**1. Zugang bei Google anlegen**
+
+1. Im Portal unter «Befunde hochladen» auf «Aus Gmail importieren» klicken. Das Fenster offen lassen, dort steht die Adresse für Schritt 4.
+2. Den [persönlichen Modus](https://console.cloud.google.com/auth/overview/personal?clientType=web) öffnen und mit dem Google-Konto anmelden, in dem die Befunde liegen. Nur dieses Konto kann sich später verbinden.
+3. Ein neues Projekt anlegen. Ein Projekt, das schon auf «Extern» oder «Intern» steht, lässt sich nicht umstellen.
+4. Anwendungstyp «Webanwendung» wählen, den Haken für KI-Agenten entfernen und als autorisierte Weiterleitungs-URI die Adresse aus dem Portal eintragen, zum Beispiel `http://localhost:3001/gmail`. Sie muss genau übereinstimmen.
+5. Client-ID und Clientschlüssel ins Portal kopieren und speichern. Google zeigt den Schlüssel nur einmal.
+6. Im selben Projekt die [Gmail-API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) aktivieren.
+
+**2. Verbinden und importieren**
+
+«Mit Google verbinden» klicken und den Lesezugriff erlauben. Danach erscheint die Liste der gefundenen Anhänge. Ankreuzen, importieren und die Werte wie beim Hochladen prüfen. Fehlt ein Befund, hilft der Name des Labors oder der Praxis als Suchbegriff.
+
+**Gut zu wissen**
+
+- Google kennt keinen Lesezugriff nur für Befunde, die Erlaubnis gilt für das ganze Postfach. Das Portal fragt nur Absender, Betreff, Datum und Anhänge der Treffer ab, nicht den Mailtext.
+- Clientschlüssel und Anmeldung liegen mit dem `APP_ENCRYPTION_KEY` verschlüsselt in der Datenbank.
+- «Trennen» löscht die Anmeldung im Portal und widerruft sie bei Google. Nach einer Änderung des Google-Passworts oder sechs Monaten ohne Nutzung musst du neu verbinden.
+- Der persönliche Modus hat keine Ablauffrist. Bei einem Projekt vom Typ «Extern» im Testmodus endet die Anmeldung nach sieben Tagen.
+
+**Portal auf einem Server:** Google erlaubt die Anmeldung nur über `https` oder `localhost`, nicht über die Tailscale-IP. Zum Verbinden reicht einmal ein SSH-Tunnel vom eigenen Rechner, danach geht der Import von jedem Gerät:
+
+```bash
+ssh -L 3001:<BIND_ADDRESS>:<PORT> <benutzer>@<server>
+```
+
+Dann `http://localhost:3001` öffnen und verbinden. Port 3001 muss dafür auf dem Rechner frei sein.
+
 ## Lokal ausprobieren
 
 ### Mit Docker Desktop unter Windows
@@ -279,6 +318,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
+- Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Die `.env` gehört nie ins Git-Repository.
 - Der Knopf „Empfehlungen erstellen“ schickt die eingetragenen Diagnosen, den letzten Stand aller Laborwerte und die Apple-Health-Durchschnitte der letzten 30 Tage an die Anthropic-API. Die vollständige Liste steht vor dem Klick im Portal. Medikamente, Check-ins, Labor und Praxis gehen dabei nicht mit. Gespeichert wird nur die letzte Fassung.
 - Die Erklärtexte zu Laborwerten sind Entwürfe und müssen von einer Ärztin oder einem Arzt gegengelesen werden.
@@ -289,7 +329,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
 - Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
-- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Apple-Health-Import mit einem echten Export (bisher nur mit erfundenen Daten).
+- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export (beides bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 

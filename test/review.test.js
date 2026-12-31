@@ -128,6 +128,23 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
   fs.writeFileSync(reply, '{"values": [');
   assert.equal((await uploadFile('Datei 3')).status, 500);
   assert.equal((await call('POST', '/api/documents/3/read')).status, 500);
+
+  // Am Limit abgeschnitten: Beim Befund ein klarer Fehler, auch wenn der Rest lesbar wäre
+  fs.writeFileSync(reply, `ABGESCHNITTEN${JSON.stringify(EXTRACTION)}`);
+  const cut = await call('POST', '/api/documents/3/read');
+  assert.equal(cut.status, 500);
+  assert.match(cut.body.error, /abgeschnitten/);
+  assert.equal((await call('GET', '/api/documents')).body.find((d) => d.id === 3).status, 'error');
+  // Dr. Assistant und Erklärung zeigen den lesbaren Teil mit Hinweis, eine leere Antwort ist ein Fehler
+  for (const [p, body] of [['/api/chat', { message: 'Test' }], ['/api/explain', { parameter: 'Testwert A' }]]) {
+    fs.writeFileSync(reply, 'ABGESCHNITTENErster Teil');
+    assert.match((await call('POST', p, body)).body.reply, /^Erster Teil\n\n.*bricht hier ab/);
+    for (const empty of ['ABGESCHNITTEN', '']) {
+      fs.writeFileSync(reply, empty);
+      const r = await call('POST', p, body);
+      assert.deepEqual([r.status, /^Die Antwort war/.test(r.body.error)], [500, true]);
+    }
+  }
   fs.writeFileSync(reply, JSON.stringify(EXTRACTION));
   assert.deepEqual((await uploadFile('Datei 3')).body, { id: 3, status: 'review', values: 4, suggestions: 0 });
   assert.equal((await call('POST', '/api/documents/3/read')).status, 409);

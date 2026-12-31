@@ -10,6 +10,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 
 | Paket | Version | Lizenz |
 | --- | --- | --- |
+| [@cantoo/pdf-lib](https://www.npmjs.com/package/@cantoo/pdf-lib) | 2.11.1 | MIT |
 | [accepts](https://www.npmjs.com/package/accepts) | 1.3.9 | MIT |
 | [append-field](https://www.npmjs.com/package/append-field) | 1.0.0 | MIT |
 | [array-flatten](https://www.npmjs.com/package/array-flatten) | 1.1.1 | MIT |
@@ -32,6 +33,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [cookie](https://www.npmjs.com/package/cookie) | 0.7.2 | MIT |
 | [cookie-signature](https://www.npmjs.com/package/cookie-signature) | 1.0.7 | MIT |
 | [core-util-is](https://www.npmjs.com/package/core-util-is) | 1.0.3 | MIT |
+| [culori](https://www.npmjs.com/package/culori) | 4.0.2 | MIT |
 | [debug](https://www.npmjs.com/package/debug) | 2.6.9 | MIT |
 | [decompress-response](https://www.npmjs.com/package/decompress-response) | 6.0.0 | MIT |
 | [deep-extend](https://www.npmjs.com/package/deep-extend) | 0.6.0 | MIT |
@@ -49,6 +51,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [etag](https://www.npmjs.com/package/etag) | 1.8.1 | MIT |
 | [expand-template](https://www.npmjs.com/package/expand-template) | 2.0.3 | (MIT OR WTFPL) |
 | [express](https://www.npmjs.com/package/express) | 4.22.3 | MIT |
+| [fflate](https://www.npmjs.com/package/fflate) | 0.8.4 | MIT |
 | [file-uri-to-path](https://www.npmjs.com/package/file-uri-to-path) | 1.0.0 | MIT |
 | [finalhandler](https://www.npmjs.com/package/finalhandler) | 1.3.2 | MIT |
 | [forwarded](https://www.npmjs.com/package/forwarded) | 0.2.0 | MIT |
@@ -61,6 +64,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [gopd](https://www.npmjs.com/package/gopd) | 1.2.0 | MIT |
 | [has-symbols](https://www.npmjs.com/package/has-symbols) | 1.1.0 | MIT |
 | [hasown](https://www.npmjs.com/package/hasown) | 2.0.4 | MIT |
+| [html-entities](https://www.npmjs.com/package/html-entities) | 2.6.3 | MIT |
 | [http-errors](https://www.npmjs.com/package/http-errors) | 2.0.1 | MIT |
 | [iconv-lite](https://www.npmjs.com/package/iconv-lite) | 0.4.24 | MIT |
 | [ieee754](https://www.npmjs.com/package/ieee754) | 1.2.1 | BSD-3-Clause |
@@ -85,6 +89,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [napi-build-utils](https://www.npmjs.com/package/napi-build-utils) | 2.0.0 | MIT |
 | [negotiator](https://www.npmjs.com/package/negotiator) | 0.6.5 | MIT |
 | [node-abi](https://www.npmjs.com/package/node-abi) | 3.107.0 | MIT |
+| [node-html-better-parser](https://www.npmjs.com/package/node-html-better-parser) | 1.6.0 | MIT |
 | [object-assign](https://www.npmjs.com/package/object-assign) | 4.1.1 | MIT |
 | [object-inspect](https://www.npmjs.com/package/object-inspect) | 1.14.0 | MIT |
 | [on-finished](https://www.npmjs.com/package/on-finished) | 2.4.2 | MIT |
@@ -122,9 +127,11 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [tar-fs](https://www.npmjs.com/package/tar-fs) | 2.1.6 | MIT |
 | [tar-stream](https://www.npmjs.com/package/tar-stream) | 2.2.0 | MIT |
 | [toidentifier](https://www.npmjs.com/package/toidentifier) | 1.0.1 | MIT |
+| [tslib](https://www.npmjs.com/package/tslib) | 2.9.1 | 0BSD |
 | [tunnel-agent](https://www.npmjs.com/package/tunnel-agent) | 0.6.0 | Apache-2.0 |
 | [type-is](https://www.npmjs.com/package/type-is) | 1.6.18 | MIT |
 | [typedarray](https://www.npmjs.com/package/typedarray) | 0.0.6 | MIT |
+| [unpdf](https://www.npmjs.com/package/unpdf) (enthält PDF.js, Apache-2.0) | 3.1.1 | MIT |
 | [unpipe](https://www.npmjs.com/package/unpipe) | 1.0.0 | MIT |
 | [util-deprecate](https://www.npmjs.com/package/util-deprecate) | 1.0.2 | MIT |
 | [utils-merge](https://www.npmjs.com/package/utils-merge) | 1.0.1 | MIT |
@@ -141,10 +148,13 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [chart.js](https://www.npmjs.com/package/chart.js) | 4.6.4 | MIT |
 | [lucide-react](https://www.npmjs.com/package/lucide-react) | 1.96.0 | ISC |
 | [marked](https://www.npmjs.com/package/marked) | 18.4.5 | MIT |
+| [pdfjs-dist](https://www.npmjs.com/package/pdfjs-dist) | 6.5.438 | Apache-2.0 |
 | [react](https://www.npmjs.com/package/react) | 19.3.1 | MIT |
 | [react-chartjs-2](https://www.npmjs.com/package/react-chartjs-2) | 6.0.2 | MIT |
 | [react-dom](https://www.npmjs.com/package/react-dom) | 19.3.1 | MIT |
 | [scheduler](https://www.npmjs.com/package/scheduler) | 0.28.0 | MIT |
+
+`pdfjs-dist` bringt Decoder, Schriften und Farbprofile mit eigenen Lizenzen mit. Deren Texte liegen nach dem Bauen in `dist/pdfjs/`.
 
 ## Nur zum Bauen der Oberfläche
 
@@ -152,6 +162,18 @@ Diese Pakete, darunter Vite, werden nicht mit der Anwendung ausgeliefert.
 
 | Paket | Version | Lizenz |
 | --- | --- | --- |
+| [@napi-rs/canvas](https://www.npmjs.com/package/@napi-rs/canvas) | 1.2.1 | MIT |
+| [@napi-rs/canvas-android-arm64](https://www.npmjs.com/package/@napi-rs/canvas-android-arm64) | 1.2.1 | MIT |
+| [@napi-rs/canvas-darwin-arm64](https://www.npmjs.com/package/@napi-rs/canvas-darwin-arm64) | 1.2.1 | MIT |
+| [@napi-rs/canvas-darwin-x64](https://www.npmjs.com/package/@napi-rs/canvas-darwin-x64) | 1.2.1 | MIT |
+| [@napi-rs/canvas-linux-arm-gnueabihf](https://www.npmjs.com/package/@napi-rs/canvas-linux-arm-gnueabihf) | 1.2.1 | MIT |
+| [@napi-rs/canvas-linux-arm64-gnu](https://www.npmjs.com/package/@napi-rs/canvas-linux-arm64-gnu) | 1.2.1 | MIT |
+| [@napi-rs/canvas-linux-arm64-musl](https://www.npmjs.com/package/@napi-rs/canvas-linux-arm64-musl) | 1.2.1 | MIT |
+| [@napi-rs/canvas-linux-riscv64-gnu](https://www.npmjs.com/package/@napi-rs/canvas-linux-riscv64-gnu) | 1.2.1 | MIT |
+| [@napi-rs/canvas-linux-x64-gnu](https://www.npmjs.com/package/@napi-rs/canvas-linux-x64-gnu) | 1.2.1 | MIT |
+| [@napi-rs/canvas-linux-x64-musl](https://www.npmjs.com/package/@napi-rs/canvas-linux-x64-musl) | 1.2.1 | MIT |
+| [@napi-rs/canvas-win32-arm64-msvc](https://www.npmjs.com/package/@napi-rs/canvas-win32-arm64-msvc) | 1.2.1 | MIT |
+| [@napi-rs/canvas-win32-x64-msvc](https://www.npmjs.com/package/@napi-rs/canvas-win32-x64-msvc) | 1.2.1 | MIT |
 | [@oxc-project/types](https://www.npmjs.com/package/@oxc-project/types) | 0.164.0 | MIT |
 | [@rolldown/binding-android-arm-eabi](https://www.npmjs.com/package/@rolldown/binding-android-arm-eabi) | 1.6.0 | MIT |
 | [@rolldown/binding-android-arm64](https://www.npmjs.com/package/@rolldown/binding-android-arm64) | 1.6.0 | MIT |

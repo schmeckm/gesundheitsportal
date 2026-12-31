@@ -58,7 +58,11 @@ test('Erfassen, ändern, löschen und Verlauf', async (t) => {
   const v = await json('/api/vitals');
   assert.deepEqual(v.apple.map((a) => [a.parameter, a.value]), [['Gewicht', 70]]);
   assert.deepEqual(v.manual.map((m) => [m.name, m.value, m.value2]), [['Blutdruck', 120, 80], ['Gewicht', 71, null]]);
-  assert.deepEqual((await json('/api/trends')).series, [{ parameter: 'Gewicht', unit: 'kg', daily: true, points: [{ day: '2020-01-01', value: 70 }] }]); // nur der Apple-Wert
+  // Die Übersicht zeigt sie mit, ohne Referenzbereich und als «Von Hand» erkennbar
+  assert.deepEqual((await json('/api/trends')).series, [
+    { parameter: 'Blutdruck', unit: 'mmHg', points: [{ day: AT, value: 120, value2: 80, ref_low: null, ref_high: null, lab: 'Von Hand', out: false }] },
+    { parameter: 'Gewicht', unit: 'kg', daily: true, points: [{ day: '2020-01-01', value: 70 }, { day: AT.slice(0, 10), value: 71 }] },
+  ]);
   assert.deepEqual((await json('/api/reminders')).filter((r) => !/Backup/.test(r)), ['Noch keine Laborwerte erfasst.']);
   assert.deepEqual(await json('/api/timeline'), [{ lane: 'symptom', day: '2020-01-02', label: 'Übelkeit · stark' }]);
 

@@ -187,7 +187,6 @@ overviewRouter.post('/recommendations', async (req, res) => {
     const text = await callClaude({
       system: SYSTEM,
       content: [{ type: 'text', text: `${TASK}\n\nHeute: ${today}\nDaten (JSON):\n${JSON.stringify(input)}` }],
-      maxTokens: 16000, // Nachdenken zählt mit
       schema: SCHEMA,
     });
     let result;

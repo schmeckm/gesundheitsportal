@@ -1,6 +1,7 @@
 // Rechenregeln der Übersicht, ohne Oberfläche, damit sie sich testen lassen.
 export const DAY_MS = 86400000;
-export const toMs = (day) => Date.parse(`${day}T00:00:00Z`);
+// Tag oder Zeitpunkt (JJJJ-MM-TTThh:mm, Ortszeit wie eingegeben)
+export const toMs = (at) => Date.parse(at.length > 10 ? `${at}:00Z` : `${at}T00:00:00Z`);
 
 export const RANGES = [
   { id: '1m', label: 'Im letzten Monat', days: 31 },
@@ -10,7 +11,7 @@ export const RANGES = [
   { id: 'all', label: 'Gesamter Zeitraum', days: null },
 ];
 
-const VITAL = /^(blutdruck|puls|ruhepuls|herzfrequenz|hrv|blutsauerstoff|sauerstoffsättigung|körpertemperatur|gewicht|grösse|größe|bmi|schritte|schlaf|aktive energie)\b/i;
+const VITAL = /^(blutdruck|blutzucker|puls|ruhepuls|herzfrequenz|hrv|blutsauerstoff|sauerstoffsättigung|körpertemperatur|gewicht|grösse|größe|bmi|schritte|schlaf|aktive energie)\b/i;
 export const isVital = (s) => Boolean(s.daily || s.derived || VITAL.test(s.parameter));
 
 export const seriesKey = (s) => JSON.stringify([s.parameter, s.unit]);
@@ -51,7 +52,7 @@ export const status = (p) => (hasRef(p) ? (p.out ? 'out' : 'in') : null);
 
 // Gemeinsamer Wertebereich für Mini-Verlauf und grosse Grafik, Referenzbereich eingeschlossen
 export function yRange(points) {
-  const ys = points.flatMap((p) => [p.value, p.ref_low, p.ref_high]).filter((v) => v != null);
+  const ys = points.flatMap((p) => [p.value, p.value2, p.ref_low, p.ref_high]).filter((v) => v != null);
   const lo = Math.min(...ys);
   const hi = Math.max(...ys);
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.12;

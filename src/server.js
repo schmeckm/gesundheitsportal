@@ -11,10 +11,14 @@ import { db } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
-import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
+import { readOrnament, OrnamentError } from './ornament.js';
+import { markDuplicates, adoptNames } from './duplicates.js';
+import { unify } from './units.js';
+import { draftFromExtraction, cleanDraft, findProblems, toMeasurements, parseNumber } from './review.js';
 import { reportsRouter, annotate, applySuggestions, checkupReminders, chatReports, listMedications } from './reports.js';
 import { cleanEntry, entryText } from './entries.js';
-import { buildSeries, buildEvents, splitDaily, bmiSeries } from './trends.js';
+import { mergeOriginals } from './export-pdf.js';
+import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
 import { notify } from './notify.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -23,6 +27,7 @@ import { bodyView } from './body.js';
 import { findKnowledge } from './knowledge/index.js';
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
+import { gmailRoutes } from './gmail.js';
 
 const app = express();
 
@@ -188,7 +193,7 @@ function receiveFile(req, res, next) {
 // Kostet Guthaben: genau ein Aufruf der Anthropic-API. Das Ergebnis wartet danach auf die Prüfung.
 async function readDocument(docId, buffer, mime, res) {
   try {
-    const draft = draftFromExtraction(await extractDocument(buffer, mime));
+    const draft = adoptNames(draftFromExtraction(await extractDocument(buffer, mime)), labRows());
     const json = JSON.stringify(draft);
     const saved = db
       .prepare("UPDATE documents SET status = 'review', doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE id = ?")
@@ -201,8 +206,57 @@ async function readDocument(docId, buffer, mime, res) {
   }
 }
 
-app.post('/api/documents', receiveFile, async (req, res) => {
-  const { buffer, mimetype, originalname } = req.file;
+const labRows = () => db.prepare("SELECT measured_on, parameter, value, value_text, unit FROM measurements WHERE source != 'apple' ORDER BY measured_on DESC, id DESC").all();
+
+// Export aus Ornament: ein Eintrag je Befund, alle ohne API-Aufruf. Schon vorhandene Befunde werden übersprungen.
+function storeOrnament(reports, { buffer, mimetype, originalname }) {
+  const existing = labRows();
+  const files = [];
+  const out = { ornament: true, status: 'review', documents: 0, values: 0, skipped: 0 };
+  try {
+    db.transaction(() => {
+      for (const r of reports) {
+        const print = fingerprint(Buffer.from(r.content));
+        if (db.prepare('SELECT 1 FROM documents WHERE fingerprint = ?').get(print)) { out.skipped++; continue; }
+        const draft = adoptNames(r.draft, existing);
+        const json = JSON.stringify(draft);
+        const id = db.prepare(`
+          INSERT INTO documents (filename, mime, fingerprint, origin, page, status, doc_date, provider, doc_type, extraction, draft)
+          VALUES (?, ?, ?, 'ornament', ?, 'review', ?, ?, ?, ?, ?)
+        `).run(originalname, mimetype, print, r.page, draft.doc_date, draft.provider || null, draft.doc_type, json, json).lastInsertRowid;
+        // Eigene Kopie je Befund, damit jeder für sich gelöscht werden kann
+        const file = path.join(SCAN_DIR, `${id}.enc`);
+        files.push(file);
+        fs.writeFileSync(file, encrypt(buffer));
+        db.prepare('UPDATE documents SET stored_path = ? WHERE id = ?').run(file, id);
+        out.id ??= Number(id);
+        out.documents++;
+        out.values += draft.values.length;
+      }
+    })();
+  } catch (err) {
+    for (const f of files) fs.rmSync(f, { force: true });
+    throw err;
+  }
+  return out;
+}
+
+// Datei ablegen und auslesen, egal ob hochgeladen oder aus Gmail
+async function storeAndRead({ buffer, mimetype, originalname }, res) {
+  if (mimetype === 'application/pdf') {
+    try {
+      const reports = await readOrnament(buffer);
+      if (reports) {
+        const out = storeOrnament(reports, { buffer, mimetype, originalname });
+        res.json(out);
+        return out.id;
+      }
+    } catch (err) {
+      if (err instanceof OrnamentError) return res.status(422).json({ error: err.message });
+      console.error('Ornament-Export nicht gespeichert:', err.code || err.message);
+      return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
+    }
+  }
   let docId;
   try {
     const print = fingerprint(buffer);
@@ -227,9 +281,13 @@ app.post('/api/documents', receiveFile, async (req, res) => {
     return res.status(500).json({ error: 'Die Datei konnte nicht gespeichert werden.' });
   }
   await readDocument(docId, buffer, mimetype, res);
-});
+}
 
-const readScan = (doc) => decrypt(fs.readFileSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`)));
+app.post('/api/documents', receiveFile, (req, res) => storeAndRead(req.file, res));
+gmailRoutes(app, storeAndRead);
+
+const scanPath = (doc) => doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`);
+const readScan = (doc) => decrypt(fs.readFileSync(scanPath(doc)));
 
 // Gescheitertes Einlesen wiederholen, ohne die Datei nochmal hochzuladen
 app.post('/api/documents/:id/read', async (req, res) => {
@@ -261,7 +319,7 @@ app.get('/api/documents/:id/file', (req, res) => {
 
 // ---- Prüfansicht: Entwurf laden, zwischenspeichern, übernehmen ----
 function reviewDoc(req, res) {
-  const doc = db.prepare('SELECT id, filename, mime, status, extraction, draft FROM documents WHERE id = ?').get(req.params.id);
+  const doc = db.prepare('SELECT id, filename, mime, status, origin, page, extraction, draft FROM documents WHERE id = ?').get(req.params.id);
   if (!doc) res.status(404).json({ error: 'Befund nicht gefunden' });
   else if (doc.status !== 'review') res.status(409).json({ error: 'Dieser Befund wartet nicht auf eine Prüfung.' });
   else return doc;
@@ -271,17 +329,10 @@ function reviewDoc(req, res) {
 app.get('/api/documents/:id/review', (req, res) => {
   const doc = reviewDoc(req, res);
   if (!doc) return;
-  const draft = JSON.parse(doc.draft);
   // Derselbe Befund als anderes Foto hat einen anderen Fingerabdruck, aber dieselben Werte am selben Tag
-  const known = db.prepare("SELECT parameter, value, value_text FROM measurements WHERE measured_on = ? AND source != 'apple'");
-  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
-  for (const v of draft.values) {
-    const row = toMeasurements({ values: [{ ...v, removed: false }] }, { values: [] }).rows[0];
-    v.known = known.all(v.measured_on).some((k) => norm(k.parameter) === norm(row.parameter)
-      && (row.value == null ? k.value == null && norm(k.value_text) === norm(row.value_text) : k.value === row.value));
-  }
+  const draft = markDuplicates(JSON.parse(doc.draft), labRows());
   draft.suggestions = annotate(draft.suggestions || []); // Entwürfe von vor dem Update haben noch keine
-  res.json({ id: doc.id, filename: doc.filename, mime: doc.mime, draft });
+  res.json({ id: doc.id, filename: doc.filename, mime: doc.mime, page: doc.page, draft });
 });
 
 app.put('/api/documents/:id/review', express.json({ limit: '1mb' }), (req, res) => {
@@ -293,54 +344,196 @@ app.put('/api/documents/:id/review', express.json({ limit: '1mb' }), (req, res) 
 
 const REVIEW_LABEL = { parameter: 'Name', value: 'Wert', unit: 'Einheit', ref_low: 'Referenz von', ref_high: 'Referenz bis', measured_on: 'Datum' };
 
+const todayHere = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+const insertValue = db.prepare(`
+  INSERT INTO measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+const logReview = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'prüfung')");
+
+// Schreibt einen geprüften Entwurf in die Messwerte. Muss in einer Transaktion laufen.
+function saveReview(doc, checked) {
+  const draft = markDuplicates(checked, labRows());
+  const { rows, removed } = toMeasurements(draft, JSON.parse(doc.extraction));
+  for (const r of rows) {
+    const refSource = doc.origin === 'ornament' && r.refUnchanged && (r.ref_low != null || r.ref_high != null) ? 'Ornament' : null;
+    const id = insertValue.run(doc.id, r.measured_on, r.parameter, r.value, r.value_text, r.unit, r.ref_low, r.ref_high, draft.lab || null, refSource).lastInsertRowid;
+    if (r.added) logReview.run('measurement', id, r.parameter, 'neu', null, r.value == null ? r.value_text : String(r.value));
+    for (const c of r.changes) logReview.run('measurement', id, r.parameter, REVIEW_LABEL[c.field], c.from, c.to);
+  }
+  // Doppelte stehen gesammelt im Protokoll, einzeln wären es bei Sammel-Exporten hunderte Zeilen
+  const doubles = draft.values.filter((v) => v.removed && v.known).length;
+  const known = new Set(draft.values.filter((v) => v.known).map((v) => v.orig));
+  for (const r of removed) if (!known.has(r.orig)) logReview.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
+  const items = applySuggestions(doc.id, draft, logReview);
+  const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
+  db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, lab = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
+    .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.lab || null, draft.notes, JSON.stringify(findings), doc.id);
+  logReview.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null,
+    `${rows.length === 1 ? '1 Wert' : `${rows.length} Werte`}${doubles ? `, ${doubles} doppelt` : ''}${items ? `, ${items} aus dem Bericht` : ''}`);
+  return { values: rows.length, duplicates: doubles, alerts: rows.filter(outOfRange).length };
+}
+
+// Auffällige Werte: Benachrichtigung ohne Details. Scheitert sie, bleibt der Befund trotzdem übernommen.
+function notifyAlerts(alerts) {
+  if (!alerts) return;
+  notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.')
+    .catch((err) => console.error('Benachrichtigung fehlgeschlagen:', err.message));
+}
+
 app.post('/api/documents/:id/confirm', express.json({ limit: '1mb' }), (req, res) => {
   const doc = reviewDoc(req, res);
   if (!doc) return;
   const draft = cleanDraft(req.body);
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
-  const problems = findProblems(draft, today);
+  const problems = findProblems(draft, todayHere());
   if (problems.length) {
     return res.status(400).json({ error: problems.length === 1 ? 'Eine Angabe fehlt noch oder stimmt nicht.' : `${problems.length} Angaben fehlen noch oder stimmen nicht.`, problems });
   }
+  const saved = db.transaction(() => saveReview(doc, draft))();
+  notifyAlerts(saved.alerts);
+  res.json({ id: doc.id, ...saved });
+});
 
-  const { rows, removed } = toMeasurements(draft, JSON.parse(doc.extraction));
-  const insert = db.prepare(`
-    INSERT INTO measurements (document_id, measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'prüfung')");
-  db.transaction(() => {
-    for (const r of rows) {
-      const id = insert.run(doc.id, r.measured_on, r.parameter, r.value, r.value_text, r.unit, r.ref_low, r.ref_high, draft.lab || null).lastInsertRowid;
-      if (r.added) log.run('measurement', id, r.parameter, 'neu', null, r.value == null ? r.value_text : String(r.value));
-      for (const c of r.changes) log.run('measurement', id, r.parameter, REVIEW_LABEL[c.field], c.from, c.to);
-    }
-    for (const r of removed) log.run('measurement', null, r.parameter, 'gestrichen', r.value, null);
-    const items = applySuggestions(doc.id, draft, log);
-    const findings = draft.findings.filter((f) => !f.removed && f.text).map((f) => f.text);
-    db.prepare("UPDATE documents SET status = 'done', doc_date = ?, provider = ?, doc_type = ?, notes = ?, findings = ?, extraction = NULL, draft = NULL WHERE id = ?")
-      .run(draft.doc_date || null, draft.provider || null, draft.doc_type, draft.notes, JSON.stringify(findings), doc.id);
-    log.run('document', doc.id, `Befund ${draft.doc_date || 'ohne Datum'}`, 'geprüft', null, (rows.length === 1 ? '1 Wert' : `${rows.length} Werte`) + (items ? `, ${items} aus dem Bericht` : ''));
-  })();
+// ---- Ornament-Befunde gesammelt übernehmen ----
+// Älteste zuerst. Was Doppelte sind, hängt von den Befunden davor ab, deshalb nutzen Vorschau und Übernahme denselben Durchlauf.
+function runOrnament(ids) {
+  const docs = db.prepare("SELECT id, origin, page, extraction, draft FROM documents WHERE status = 'review' AND origin = 'ornament' ORDER BY doc_date, id")
+    .all().filter((d) => !ids || ids.includes(d.id));
+  return docs.map((doc) => {
+    const draft = markDuplicates(cleanDraft(JSON.parse(doc.draft)), labRows());
+    const kept = draft.values.filter((v) => !v.removed);
+    const open = kept.filter((v) => v.others.length).length;
+    const incomplete = !!draft.warning || findProblems(draft, todayHere()).length > 0;
+    const item = {
+      id: doc.id, doc_date: draft.doc_date, lab: draft.lab, values: kept.length, duplicates: draft.values.filter((v) => v.removed && v.known).length,
+      differing: open, warning: draft.warning, ready: !open && !incomplete,
+      rows: draft.values.map(({ parameter, value, unit, ref_low, ref_high, known, others, removed }) => ({ parameter, value, unit, ref_low, ref_high, known, others, removed })),
+    };
+    return item.ready ? { ...item, alerts: saveReview(doc, draft).alerts } : item;
+  });
+}
 
-  // Auffällige Werte: Benachrichtigung ohne Details. Scheitert sie, bleibt der Befund trotzdem übernommen.
-  const alerts = rows.filter(outOfRange).length;
-  if (alerts) {
-    notify('Gesundheitsportal: Neue Werte außerhalb des Referenzbereichs. Bitte Portal öffnen.')
-      .catch((err) => console.error('Benachrichtigung fehlgeschlagen:', err.message));
+const ROLLBACK = new Error('nur Vorschau');
+app.get('/api/ornament', (req, res) => {
+  let items;
+  try {
+    db.transaction(() => { items = runOrnament(); throw ROLLBACK; })();
+  } catch (err) {
+    if (err !== ROLLBACK) throw err;
   }
-  res.json({ id: doc.id, values: rows.length, alerts });
+  res.json(items.map(({ alerts, ...i }) => i));
+});
+
+// Befunde mit abweichenden Ergebnissen oder offenen Angaben bleiben zur Einzelprüfung liegen
+app.post('/api/ornament/confirm', express.json({ limit: '20kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  const items = db.transaction(() => runOrnament(ids))();
+  const done = items.filter((i) => i.ready);
+  const sum = (k) => done.reduce((a, i) => a + i[k], 0);
+  notifyAlerts(sum('alerts'));
+  res.json({ confirmed: done.length, values: sum('values'), duplicates: sum('duplicates'), left: items.length - done.length });
 });
 
 app.get('/api/documents', (req, res) => {
   res.json(
     db.prepare(`
-      SELECT id, filename, doc_date, provider, doc_type, status,
-             CASE WHEN status = 'review' THEN json_array_length(draft, '$.values')
-                  ELSE (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) END AS value_count
+      SELECT id, filename, mime, doc_date, provider, doc_type, status, created_at, origin, page, thumb IS NOT NULL AS has_thumb,
+             CASE WHEN status = 'review' THEN (SELECT COUNT(*) FROM json_each(draft, '$.values') WHERE NOT json_extract(value, '$.removed'))
+                  ELSE (SELECT COUNT(*) FROM measurements m WHERE m.document_id = documents.id) END AS value_count,
+             CASE WHEN status = 'review' THEN (SELECT json_extract(value, '$.parameter') FROM json_each(draft, '$.values') WHERE NOT json_extract(value, '$.removed') LIMIT 1)
+                  ELSE (SELECT parameter FROM measurements m WHERE m.document_id = documents.id ORDER BY m.id LIMIT 1) END AS first_parameter
       FROM documents ORDER BY doc_date DESC, id DESC
     `).all(),
   );
+});
+
+// ---- Vorschaubild: zeichnet der Browser einmal aus dem Original, hier liegt es verschlüsselt ----
+app.get('/api/documents/:id/thumb', (req, res) => {
+  const row = db.prepare('SELECT thumb FROM documents WHERE id = ?').get(req.params.id);
+  if (!row?.thumb) return res.status(404).json({ error: 'Kein Vorschaubild' });
+  try {
+    const image = decrypt(row.thumb);
+    res.set({ 'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+    res.send(image);
+  } catch {
+    res.status(500).json({ error: 'Das Vorschaubild ist nicht lesbar.' });
+  }
+});
+
+app.put('/api/documents/:id/thumb', express.raw({ type: 'image/jpeg', limit: '200kb' }), (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: 'Kein JPEG' });
+  const { changes } = db.prepare('UPDATE documents SET thumb = ? WHERE id = ?').run(encrypt(buf), req.params.id);
+  if (!changes) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  res.json({ ok: true });
+});
+
+// ---- Originale als ein PDF: { "ids": [3, 1] }, Reihenfolge wie angegeben ----
+const EXPORT_MAX_MB = 150; // alles liegt dabei im Arbeitsspeicher
+app.post('/api/documents/export', express.json({ limit: '20kb' }), async (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  try {
+    const seen = new Set();
+    const docs = ids.map((id) => db.prepare('SELECT id, stored_path, origin FROM documents WHERE id = ?').get(id)).filter((d) => {
+      // Befunde aus einem Ornament-Export teilen sich dieselbe Datei, sie gehört nur einmal ins PDF
+      if (d?.origin !== 'ornament') return d;
+      const print = fingerprint(readScan(d));
+      return !seen.has(print) && seen.add(print);
+    });
+    if (!docs.length) return res.status(404).json({ error: 'Befund nicht gefunden' });
+    const bytes = docs.reduce((n, d) => n + (fs.statSync(scanPath(d), { throwIfNoEntry: false })?.size || 0), 0);
+    if (bytes > EXPORT_MAX_MB * 1024 * 1024) {
+      return res.status(413).json({ error: `Die Auswahl ist grösser als ${EXPORT_MAX_MB} MB. Bitte auf mehrere PDFs aufteilen.` });
+    }
+    const { pdf, failed } = await mergeOriginals(docs.map((d) => ({ id: d.id, read: () => readScan(d) })));
+    if (failed.length) return res.status(422).json({ error: 'Nicht alle Befunde lassen sich in ein PDF übernehmen.', failed });
+    res.set({ 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="Befunde.pdf"', 'cache-control': 'private, no-store' });
+    res.send(pdf);
+  } catch (err) {
+    console.error('PDF nicht erstellt:', err.code || err.message);
+    res.status(500).json({ error: 'Das PDF konnte nicht erstellt werden.' });
+  }
+});
+
+// ---- Detailansicht: Angaben zum Befund lesen und korrigieren ----
+const docDetail = (id) => db.prepare('SELECT id, filename, mime, page, status, created_at, doc_date, provider, doc_type, lab, notes, findings FROM documents WHERE id = ?').get(id);
+
+app.get('/api/documents/:id', (req, res) => {
+  const doc = docDetail(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  res.json({ ...doc, findings: parseList(doc.findings) });
+});
+
+const DOC_LABEL = { doc_date: 'Datum', provider: 'Praxis', doc_type: 'Art', lab: 'Labor', notes: 'Notizen' };
+app.patch('/api/documents/:id', express.json({ limit: '20kb' }), (req, res) => {
+  const doc = docDetail(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  if (doc.status !== 'done') return res.status(409).json({ error: 'Dieser Befund ist noch nicht übernommen.' });
+  const next = cleanDraft({ ...doc, ...req.body });
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+  const [problem] = findProblems({ doc_date: next.doc_date, values: [] }, today);
+  if (problem) return res.status(400).json({ error: problem.text });
+
+  const fields = Object.keys(DOC_LABEL).filter((f) => f in (req.body || {}) && (next[f] || null) !== (doc[f] || null));
+  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
+  db.transaction(() => {
+    for (const f of fields) {
+      // f stammt aus der festen Liste DOC_LABEL, daher sicher interpoliert
+      db.prepare(`UPDATE documents SET ${f} = ? WHERE id = ?`).run(next[f] || null, doc.id);
+      log.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, DOC_LABEL[f], doc[f] || null, next[f] || null);
+    }
+    if (fields.includes('lab')) db.prepare('UPDATE measurements SET lab = ? WHERE document_id = ?').run(next.lab || null, doc.id);
+    // Wie in der Prüfansicht: Werte mit dem bisherigen Befunddatum ziehen mit
+    if (fields.includes('doc_date') && doc.doc_date && next.doc_date) {
+      for (const m of db.prepare('SELECT id, parameter FROM measurements WHERE document_id = ? AND measured_on = ?').all(doc.id, doc.doc_date)) {
+        db.prepare('UPDATE measurements SET measured_on = ? WHERE id = ?').run(next.doc_date, m.id);
+        log.run('measurement', m.id, m.parameter, 'measured_on', doc.doc_date, next.doc_date);
+      }
+    }
+  })();
+  res.json({ changed: fields.length });
 });
 
 // ---- Löschen, einzeln oder mehrere auf einmal: { "ids": [1, 2] } ----
@@ -360,7 +553,7 @@ const deleteDocument = db.transaction((doc) => {
   db.prepare('DELETE FROM documents WHERE id = ?').run(doc.id);
   logDelete.run('document', doc.id, `Befund ${doc.doc_date || 'ohne Datum'}`, `${values} Werte`);
   // Zuletzt die Datei: Schlägt das fehl, wird die Transaktion zurückgerollt und der Befund bleibt sichtbar
-  fs.rmSync(doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`), { force: true });
+  fs.rmSync(scanPath(doc), { force: true });
   return values;
 });
 
@@ -405,28 +598,34 @@ app.get('/api/parameters', (req, res) => {
 });
 
 app.get('/api/values', (req, res) => {
+  // Auf eine Einheit gebracht. Nicht umrechenbare Zeilen behalten ihre eigene, die Oberfläche blendet sie aus.
   res.json(
-    db
+    unify(db
       .prepare(`
         SELECT measured_on, value, value_text, unit, ref_low, ref_high
         FROM measurements
         WHERE parameter = ? AND value IS NOT NULL
         ORDER BY measured_on
       `)
-      .all(req.query.parameter || ''),
+      .all(req.query.parameter || ''), req.query.parameter),
   );
 });
 
 // Alle Werte auf einmal, dazu Dosisänderungen, neue Präparate und Favoriten
 app.get('/api/trends', (req, res) => {
   const rows = db
-    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, source FROM measurements')
+    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, source, ref_source FROM measurements')
     .all();
   const intakes = db.prepare('SELECT medication, dose, taken_at, slot FROM intakes').all();
   const height = db.prepare("SELECT value FROM profile WHERE key = 'height_cm'").get()?.value;
-  const { daily, rest } = splitDaily(rows);
+  const vitals = db.prepare("SELECT name, at, value, value2, unit, context FROM entries WHERE kind = 'vital' ORDER BY at, id").all();
+  // Gewicht zählt pro Tag, damit es ins Apple-Tagesmittel und in den BMI einfliesst
+  const isWeight = (v) => v.name === 'Gewicht';
+  const weights = vitals.filter(isWeight).map((v) => ({ measured_on: v.at.slice(0, 10), parameter: v.name, value: v.value, unit: v.unit, lab: 'Von Hand', source: 'manuell' }));
+  const { daily, rest } = splitDaily([...rows, ...weights]);
   const single = buildSeries(rest);
-  const series = [...daily, ...single.series];
+  const series = addVitals([...daily, ...single.series], vitals.filter((v) => !isWeight(v)))
+    .sort((a, b) => a.parameter.localeCompare(b.parameter, 'de'));
   const bmi = bmiSeries(series, height);
   res.json({
     ...single,
@@ -476,7 +675,6 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
           text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}${berichte}\n\nFrage: ${message}`,
         },
       ],
-      maxTokens: 1500,
     });
     res.json({ reply });
   } catch (err) {
@@ -507,7 +705,6 @@ app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
     const reply = await callClaude({
       system: COACH_PROMPT,
       content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
-      maxTokens: 1500,
     });
     res.json({ reply });
   } catch (err) {
@@ -573,55 +770,70 @@ const clearImportDir = () => fs.rmSync(IMPORT_DIR, { recursive: true, force: tru
 clearImportDir(); // Rest eines abgebrochenen Imports
 let importing = false;
 
+const TOO_BIG = 'Die Datei ist zu gross (höchstens 4 GB).';
+
+// Nimmt die Datei entgegen und speichert die Tageswerte. Fehler kommen als AppleHealthError oder technischer Fehler zurück.
+async function importAppleFile(req) {
+  fs.mkdirSync(IMPORT_DIR, { recursive: true, mode: 0o700 });
+  const file = path.join(IMPORT_DIR, 'export');
+  let size = 0;
+  const limit = new Transform({
+    transform(chunk, enc, cb) {
+      size += chunk.length;
+      cb(size > MAX_IMPORT_BYTES ? new AppleHealthError(TOO_BIG) : null, chunk);
+    },
+  });
+  await pipeline(req, limit, fs.createWriteStream(file, { mode: 0o600 }));
+  if (!size) throw new AppleHealthError('Keine Datei');
+
+  const { rows, ignored } = await readExport(file);
+  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie).');
+
+  const summary = new Map();
+  db.transaction(() => {
+    for (const r of rows) {
+      upsertApple.run(r.day, r.parameter, r.value, r.unit);
+      const s = summary.get(r.parameter) || { parameter: r.parameter, days: 0, from: r.day, to: r.day };
+      s.days++;
+      if (r.day < s.from) s.from = r.day;
+      if (r.day > s.to) s.to = r.day;
+      summary.set(r.parameter, s);
+    }
+    db.prepare("INSERT INTO audit_log (entity, parameter, field, new_value, source) VALUES ('import', 'Apple Health', 'Import', ?, 'apple')")
+      .run(`${rows.length} Tageswerte`);
+  })();
+  return { imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) };
+}
+
 app.post('/api/import/apple/file', async (req, res) => {
   const fail = (status, error) => res.status(status).set('Connection', 'close').json({ error });
   if (importing) return fail(409, 'Es läuft bereits ein Import. Bitte kurz warten.');
-  const tooBig = 'Die Datei ist zu gross (höchstens 4 GB).';
-  if (Number(req.headers['content-length']) > MAX_IMPORT_BYTES) return fail(413, tooBig);
+  if (Number(req.headers['content-length']) > MAX_IMPORT_BYTES) return fail(413, TOO_BIG);
 
   importing = true;
+  let result;
+  let error;
   try {
-    fs.mkdirSync(IMPORT_DIR, { recursive: true, mode: 0o700 });
-    const file = path.join(IMPORT_DIR, 'export');
-    let size = 0;
-    const limit = new Transform({
-      transform(chunk, enc, cb) {
-        size += chunk.length;
-        cb(size > MAX_IMPORT_BYTES ? new AppleHealthError(tooBig) : null, chunk);
-      },
-    });
-    await pipeline(req, limit, fs.createWriteStream(file, { mode: 0o600 }));
-    if (!size) return fail(400, 'Keine Datei');
-
-    const { rows, ignored } = await readExport(file);
-    if (!rows.length) return fail(400, 'Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie).');
-
-    const summary = new Map();
-    db.transaction(() => {
-      for (const r of rows) {
-        upsertApple.run(r.day, r.parameter, r.value, r.unit);
-        const s = summary.get(r.parameter) || { parameter: r.parameter, days: 0, from: r.day, to: r.day };
-        s.days++;
-        if (r.day < s.from) s.from = r.day;
-        if (r.day > s.to) s.to = r.day;
-        summary.set(r.parameter, s);
-      }
-      db.prepare("INSERT INTO audit_log (entity, parameter, field, new_value, source) VALUES ('import', 'Apple Health', 'Import', ?, 'apple')")
-        .run(`${rows.length} Tageswerte`);
-    })();
-    res.json({ imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) });
+    result = await importAppleFile(req);
   } catch (err) {
-    if (res.destroyed) return; // Upload abgebrochen
-    if (err instanceof AppleHealthError) {
-      if (err.cause) console.error('Apple-Health-Import:', err.cause.message);
-      return fail(400, err.message);
-    }
-    console.error('Apple-Health-Import fehlgeschlagen:', err.code || err.message);
-    fail(500, err.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
-  } finally {
-    clearImportDir();
-    importing = false;
+    error = err;
   }
+  // Erst aufräumen, dann antworten: Mit der Antwort ist die Datei weg und der nächste Import möglich.
+  try {
+    clearImportDir();
+  } catch (err) {
+    console.error('Apple-Health-Import: Export-Datei konnte nicht gelöscht werden:', err.code || err.message);
+  }
+  importing = false;
+
+  if (res.destroyed) return; // Upload abgebrochen
+  if (!error) return res.json(result);
+  if (error instanceof AppleHealthError) {
+    if (error.cause) console.error('Apple-Health-Import:', error.cause.message);
+    return fail(400, error.message);
+  }
+  console.error('Apple-Health-Import fehlgeschlagen:', error.code || error.message);
+  fail(500, error.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
 });
 
 // ---- Profil (Größe) ----
@@ -719,27 +931,33 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
   const changes = {};
   for (const f of EDITABLE) {
     if (!(f in (req.body || {}))) continue;
-    let v = req.body[f];
-    if (v === '' || v === null) {
-      v = null;
-    } else if (f === 'unit' || f === 'measured_on') {
-      v = String(v).slice(0, 40);
+    const text = String(req.body[f] ?? '').trim().slice(0, f === 'value' ? 200 : 40);
+    if (f === 'value') {
+      // Auch Text wie "negativ" oder "< 0,5" ist ein Wert. Der alte Text darf neben einer neuen Zahl nicht stehen bleiben.
+      if (!text) return res.status(400).json({ error: 'Wert fehlt' });
+      if (text === current.value_text) continue;
+      const n = parseNumber(text);
+      Object.assign(changes, { value: n, value_text: n == null ? text : null });
+    } else if (f === 'unit') {
+      changes.unit = text || null;
+    } else if (f === 'measured_on') {
+      if (!isDay(text)) return res.status(400).json({ error: 'Datum fehlt oder ist ungültig' });
+      changes.measured_on = text;
     } else {
-      v = Number(String(v).replace(',', '.'));
-      if (!Number.isFinite(v)) return res.status(400).json({ error: `${f} ist keine Zahl` });
+      changes[f] = parseNumber(text);
+      if (text && changes[f] == null) return res.status(400).json({ error: `${REVIEW_LABEL[f]} ist keine Zahl` });
     }
-    if (f === 'measured_on' && v !== null && !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-      return res.status(400).json({ error: 'Datum bitte als JJJJ-MM-TT' });
-    }
-    if (v !== current[f]) changes[f] = v;
   }
+  for (const f of Object.keys(changes)) if (changes[f] === current[f]) delete changes[f];
 
   if (!Object.keys(changes).length) return res.json({ changed: 0 });
 
   db.transaction(() => {
     for (const [field, v] of Object.entries(changes)) {
-      // field stammt aus der festen Liste EDITABLE, daher sicher interpoliert
+      // field stammt aus der festen Liste EDITABLE oder ist value_text, daher sicher interpoliert
       db.prepare(`UPDATE measurements SET ${field} = ? WHERE id = ?`).run(v, current.id);
+      // Von Hand korrigierter Bereich stammt nicht mehr von Ornament
+      if (field.startsWith('ref_')) db.prepare('UPDATE measurements SET ref_source = NULL WHERE id = ?').run(current.id);
       db.prepare(`
         INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source)
         VALUES ('measurement', ?, ?, ?, ?, ?, 'manuell')
@@ -1051,6 +1269,8 @@ function weeklyTick() {
 setInterval(weeklyTick, 60 * 60 * 1000);
 
 // ---- Statische Oberfläche: gebaute React-App (dist) und Druckseite (public) ----
+// Rücksprung von der Google-Anmeldung, die Oberfläche übernimmt den Code aus der Adresse
+app.get('/gmail', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }).sendFile(path.resolve('dist/index.html')));
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
