@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chronologie · Digitale Krankenakte</title>
+<title>Zusammenfassung für den Arzttermin</title>
 <style>
-@page { size: A4; margin: 16mm 14mm; }
+/* Der Hinweis steht auf jeder gedruckten Seite. Browser ohne Randfelder zeigen ihn am Anfang und am Ende. */
+@page {
+  size: A4; margin: 16mm 14mm;
+  @bottom-left { content: "Auszug aus dem Gesundheitsportal, keine ärztliche Beurteilung"; font: 8pt system-ui, sans-serif; color: #6b7490; }
+  @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 8pt system-ui, sans-serif; color: #6b7490; }
+}
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c2333; background: #f6f7fb; font-size: 13px; line-height: 1.45; }
 .page { max-width: 780px; margin: 0 auto; padding: 24px 18px 40px; background: #fff; }
@@ -27,9 +32,23 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #37
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #e6e9f2; vertical-align: top; }
 th { color: #6b7490; font-weight: 600; }
-.liste li { margin: 4px 0; }
+.liste li { margin: 4px 0; overflow-wrap: anywhere; }
+tr { break-inside: avoid; }
+h2, h3 { break-after: avoid; }
+h3 { font-size: 13px; margin: 12px 0 4px; }
+[hidden] { display: none !important; }
+.auswahl { border: 1px solid #e6e9f2; border-radius: 10px; padding: 10px 14px 12px; margin: 0 0 16px; }
+.auswahl legend { font-weight: 600; padding: 0 4px; }
+.auswahl label { display: inline-flex; gap: 7px; align-items: center; margin: 4px 18px 4px 0; padding: 4px 0; cursor: pointer; font-size: 14px; }
+.labor td:first-child { min-width: 110px; }
+.messung { display: inline-block; margin-right: 12px; white-space: nowrap; }
+.spark { display: block; }
+.spark path { fill: none; stroke: #4b5563; stroke-width: 1.4; }
+.spark circle { fill: #4b5563; }
+.spark circle.aus { fill: #b91c1c; }
 .leer { color: #6b7490; font-style: italic; }
 footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; color: #6b7490; font-size: 11px; }
+@media screen and (max-width: 600px) { section > div { overflow-x: auto; } }
 @media print {
   body { background: #fff; }
   .page { padding: 0; max-width: none; }
@@ -42,42 +61,39 @@ footer { margin-top: 24px; border-top: 1px solid #e6e9f2; padding-top: 8px; colo
 <div class="page">
   <div class="toolbar noprint">
     <a href="/">Zurück zum Portal</a>
-    <button type="button" onclick="window.print()">Drucken</button>
+    <button type="button" onclick="window.print()">Drucken oder als PDF speichern</button>
   </div>
 
+  <fieldset class="auswahl noprint" id="auswahl" hidden>
+    <legend>Was soll in die Zusammenfassung?</legend>
+    <div id="abschnitte"></div>
+  </fieldset>
+
   <header>
-    <h1>Chronologie · Digitale Krankenakte</h1>
+    <h1>Zusammenfassung für den Arzttermin</h1>
     <div class="meta" id="stand">Lade …</div>
   </header>
 
   <div class="hinweis">
-    Auszug aus dem persönlichen Gesundheitsportal. Die Zusammenstellung ersetzt keine ärztliche Beurteilung.
-    Markierte Einträge (⚠) sind Ausreißer außerhalb des Referenzbereichs oder dokumentierte Auffälligkeiten.
+    Auszug aus einem persönlich geführten Gesundheitsportal, keine ärztliche Beurteilung. Das Portal stellt keine Diagnose.
+    Die Daten stammen aus hochgeladenen Befunden und eigenen Eingaben. Sie sind möglicherweise nicht vollständig, es gelten die Originalbefunde.
+    Einträge mit ⚠ liegen außerhalb des Referenzbereichs oder sind als Auffälligkeit dokumentiert.
   </div>
 
-  <h2>Zeitachse</h2>
-  <div id="zeitachse"></div>
+  <section data-teil="fragen"><h2>Offene Fragen</h2><div id="fragen"></div></section>
+  <section data-teil="historie"><h2>Krankheitshistorie</h2><div id="historie"></div></section>
+  <section data-teil="medikamente"><h2>Medikamente</h2><div id="medikamente"></div></section>
+  <section data-teil="auffaellig"><h2>Auffälligkeiten und Ausreißer</h2><div id="ausreisser"></div></section>
+  <section data-teil="labor"><h2>Laborwerte im Verlauf</h2><div id="labor"></div></section>
+  <section data-teil="schilddruese"><h2>Jostel-TSH-Index (eigene Auswertung)</h2><div id="tshi"></div></section>
+  <section data-teil="zeitachse"><h2>Zeitachse</h2><div id="zeitachse"></div></section>
+  <p class="leer" id="nichts" hidden>Kein Abschnitt ausgewählt.</p>
 
-  <section id="historie" hidden>
-    <h2>Krankheitshistorie</h2>
-    <div id="historie-liste"></div>
-  </section>
-
-  <h2>Medikamente</h2>
-  <div id="medikamente"></div>
-
-  <h2>Auffälligkeiten und Ausreißer</h2>
-  <div id="ausreisser"></div>
-
-  <section id="schilddruese" hidden>
-    <h2>Jostel-TSH-Index (eigene Auswertung)</h2>
-    <div id="tshi"></div>
-  </section>
-
-  <footer>Erstellt aus dem Gesundheitsportal. Quellen sind die hochgeladenen Befunde und die erfassten Werte.</footer>
+  <footer id="fuss"></footer>
 </div>
 
 <script>
+const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const datum = (d) => {
   if (/^\d{4}(-\d{2})?$/.test(d)) return d.split('-').reverse().join('.'); // nur Jahr oder Monat bekannt
@@ -85,15 +101,100 @@ const datum = (d) => {
   const [y, m, t] = d.split('-');
   return `${t}.${m}.${y}`;
 };
+const zahl = (n, stellen) => n.toLocaleString('de-CH', stellen == null ? { maximumFractionDigits: 3 } : { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+const leer = (text) => `<div class="leer">${text}</div>`;
 
-async function load() {
-  const r = await fetch('/api/chronology');
-  if (!r.ok) throw new Error('Laden fehlgeschlagen: ' + r.status);
-  const c = await r.json();
-  document.getElementById('stand').textContent = 'Stand: ' + c.erstellt;
+// Check-ins sind kein eigener Abschnitt: Sie stehen unter Auffälligkeiten und in der Zeitachse und verschwinden dort, wenn sie abgewählt sind.
+const TEILE = [
+  ['fragen', 'Offene Fragen'], ['historie', 'Krankheitshistorie'], ['medikamente', 'Medikamente'], ['auffaellig', 'Auffälligkeiten'], ['labor', 'Laborwerte im Verlauf'],
+  ['schilddruese', 'Jostel-TSH-Index'], ['zeitachse', 'Zeitachse'], ['checkin', 'Stimmung, Energie und Schlaf (Check-ins)'],
+];
+const SPEICHER = 'arztExportOhne'; // nur die abgewählten Abschnitte, nur in diesem Browser
+const MESSUNGEN = 4;
+let ohne = new Set();
+try { ohne = new Set(JSON.parse(localStorage.getItem(SPEICHER) || '[]')); } catch { /* ohne gespeicherte Auswahl */ }
 
-  document.getElementById('zeitachse').innerHTML = c.zeitachse.length
-    ? c.zeitachse.map((e) => `
+const bereich = (p) => {
+  const text = p.ref_low != null && p.ref_high != null ? `${zahl(p.ref_low)}–${zahl(p.ref_high)}` : p.ref_low != null ? `ab ${zahl(p.ref_low)}` : p.ref_high != null ? `bis ${zahl(p.ref_high)}` : '–';
+  return text + (p.ref_source ? ` (${esc(p.ref_source)})` : '');
+};
+
+// Kleine Verlaufslinie, waagrecht nach Datum. Erst ab zwei Messungen.
+function linie(points) {
+  if (points.length < 2) return '';
+  const [B, H, R] = [110, 26, 4];
+  const zeiten = points.map((p) => Date.parse(p.day));
+  const werte = points.map((p) => p.value);
+  const lage = (x, alle, laenge) => {
+    const [min, max] = [Math.min(...alle), Math.max(...alle)];
+    return max > min ? R + ((x - min) / (max - min)) * (laenge - 2 * R) : laenge / 2;
+  };
+  const punkte = points.map((p, i) => [lage(zeiten[i], zeiten, B).toFixed(1), (H - lage(werte[i], werte, H)).toFixed(1), p.out]);
+  return `<svg class="spark" width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" aria-hidden="true"><path d="M${punkte.map(([x, y]) => `${x} ${y}`).join('L')}"/>${punkte.map(([x, y, aus]) => `<circle cx="${x}" cy="${y}" r="2.2"${aus ? ' class="aus"' : ''}/>`).join('')}</svg>`;
+}
+
+function labor(c) {
+  const hinweise = [];
+  if (c.labor_ohne_datum) hinweise.push(`${c.labor_ohne_datum} ${c.labor_ohne_datum === 1 ? 'Wert' : 'Werte'} ohne gültiges Datum ${c.labor_ohne_datum === 1 ? 'fehlt' : 'fehlen'} hier.`);
+  const zeilen = c.laborwerte.map((s) => {
+    const letzte = s.points.slice(-MESSUNGEN).reverse();
+    return `<tr><td><b>${esc(s.parameter)}</b>${s.unit ? `<br>${esc(s.unit)}` : ''}</td><td>${bereich(letzte[0])}</td><td>${linie(s.points)}</td>
+      <td>${letzte.map((p) => `<span class="messung"><span class="datum">${datum(p.day)}</span> <span${p.out ? ' class="warn"' : ''}>${p.sign ? `${esc(p.sign)} ` : ''}${zahl(p.value)}</span></span>`).join(' ')}${s.points.length > MESSUNGEN ? `<span class="meta">insgesamt ${s.points.length}</span>` : ''}</td></tr>`;
+  });
+  if (zeilen.length) hinweise.unshift(`Neueste Messung zuerst, höchstens ${MESSUNGEN} pro Wert. Die Linie zeigt alle Messungen. Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`);
+  const text = c.labor_ohne_zahl.length
+    ? `<h3>Ergebnisse ohne Zahl</h3><ul class="liste">${c.labor_ohne_zahl.map((t) => `<li><span class="datum">${datum(t.day)}</span> · ${esc(t.parameter)}: ${esc(t.text)}</li>`).join('')}</ul>` : '';
+  return (zeilen.length ? `<table class="labor"><thead><tr><th>Wert</th><th>Referenz</th><th>Verlauf</th><th>Messungen</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>` : text ? '' : leer('Keine Laborwerte erfasst.'))
+    + text + (hinweise.length ? `<p class="meta">${hinweise.join(' ')}</p>` : '');
+}
+
+// Diagnosen, Eingriffe und Ereignisse, auch solche ohne Datum. Fehlt der Abschnitt, ist nichts eingetragen.
+function historie(liste) {
+  if (!liste.length) return '';
+  return `<table><thead><tr><th>Art</th><th>Bezeichnung</th><th>Beginn</th><th>Ende</th><th>Quelle</th></tr></thead><tbody>
+      ${liste.map((h) => `<tr><td>${esc(h.art)}</td><td>${esc(h.name)}${h.status ? ` (${esc(h.status)})` : ''}${h.notiz ? `<div class="meta">${esc(h.notiz)}</div>` : ''}</td><td>${esc(h.beginn || '–')}</td><td>${esc(h.ende || '–')}</td><td>${esc(h.quelle || 'selbst eingetragen')}</td></tr>`).join('')}
+    </tbody></table>`;
+}
+
+function medikamente(c) {
+  const eigene = c.medikamente.length
+    ? `<h3>Selbst erfasste Einnahmen</h3><table><thead><tr><th>Präparat</th><th>Letzte Dosis</th><th>Seit</th><th>Letzte Einnahme</th><th>Einnahmen</th><th>Ø Verträglichkeit (1–5)</th></tr></thead><tbody>
+        ${c.medikamente.map((m) => `<tr><td>${esc(m.medication)}</td><td>${esc(m.dosis || '–')}</td><td>${datum(m.von)}</td><td>${datum(m.bis)}</td><td>${m.anzahl}</td><td>${m.vertraeglichkeit ?? '–'}</td></tr>`).join('')}
+       </tbody></table>` : '';
+  const berichte = c.berichtsmedikamente.length
+    ? `<h3>Aus Arztberichten</h3><table><thead><tr><th>Präparat</th><th>Dosis</th><th>Status</th><th>Quelle</th></tr></thead><tbody>
+        ${c.berichtsmedikamente.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.dose || '–')}</td><td>${esc(m.status)}</td><td>${esc(m.quelle || 'Bericht')}${m.quelle_tag ? `, ${datum(m.quelle_tag)}` : ''}</td></tr>`).join('')}
+       </tbody></table>` : '';
+  return eigene + berichte || leer('Keine Medikamente erfasst.');
+}
+
+// Nur wenn sich der Index mindestens einmal berechnen liess
+function schilddruese({ tage, bereich: b }) {
+  if (!tage.length) return '';
+  return `<table><thead><tr><th>Datum</th><th>TSH (mU/l)</th><th>fT4 (pmol/l)</th><th>Index</th></tr></thead><tbody>
+      ${tage.map((t) => `<tr><td>${datum(t.day)}</td><td>${zahl(t.tsh_wert)}</td><td>${zahl(t.ft4_wert)}${t.ft4_original ? ` (umgerechnet aus ${esc(t.ft4_original)})` : ''}</td><td>${zahl(t.index, 2)}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="meta">Forschungskennzahl, keine Diagnose. Vom Portal berechnet, nicht vom Labor: ln(TSH) + 0,1345 × fT4, nur aus Werten vom selben Tag.
+      Vergleichsbereich der Originalstudie ${zahl(b.low, 2)} bis ${zahl(b.high, 2)} (Mittel ± 2 Standardabweichungen), ermittelt bei Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung
+      und deshalb bei einer Schilddrüsenerkrankung nur eingeschränkt übertragbar. Quelle: Jostel et al., Clin Endocrinol 2009;71:529–534.</p>`;
+}
+
+function zeigen(c) {
+  const mit = (id) => !ohne.has(id);
+  // Abgewähltes kommt gar nicht erst in die Seite, auch nicht über die Zeitachse
+  const zeitachse = c.zeitachse.filter((e) => (e.typ !== 'checkin' || mit('checkin')) && (e.typ !== 'medikament' || mit('medikamente')) && (e.typ !== 'historie' || mit('historie')));
+  const ausreisser = c.ausreisser.filter((a) => a.typ !== 'Check-in' || mit('checkin'));
+  const inhalt = {
+    fragen: () => (c.fragen.length ? `<ul class="liste">${c.fragen.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : leer('Keine offenen Fragen notiert.')),
+    historie: () => historie(c.historie),
+    medikamente: () => medikamente(c),
+    auffaellig: () => (ausreisser.length
+      ? `<ul class="liste">${ausreisser.map((a) => `<li><span class="datum">${datum(a.day)}</span> · <span class="warn">${esc(a.typ)}</span>: ${esc(a.text)}</li>`).join('')}</ul>`
+      : leer('Keine Ausreißer oder Auffälligkeiten in dieser Auswahl.')),
+    labor: () => labor(c),
+    schilddruese: () => schilddruese(c.schilddruese),
+    zeitachse: () => (zeitachse.length
+      ? zeitachse.map((e) => `
         <div class="eintrag ${e.ausreisser ? 'auff' : ''}">
           <div class="datum">${datum(e.day)}</div>
           <div>
@@ -101,43 +202,37 @@ async function load() {
             ${e.details ? `<div class="details">${esc(e.details)}</div>` : ''}
           </div>
         </div>`).join('')
-    : '<div class="leer">Noch keine Einträge.</div>';
-
-  if (c.historie.length) {
-    document.getElementById('historie').hidden = false;
-    document.getElementById('historie-liste').innerHTML = `<table><tr><th>Art</th><th>Bezeichnung</th><th>Beginn</th><th>Ende</th><th>Quelle</th></tr>
-      ${c.historie.map((h) => `<tr><td>${esc(h.art)}</td><td>${esc(h.name)}${h.status ? ` (${esc(h.status)})` : ''}${h.notiz ? `<div class="meta">${esc(h.notiz)}</div>` : ''}</td><td>${esc(h.beginn || '–')}</td><td>${esc(h.ende || '–')}</td><td>${esc(h.quelle || 'selbst eingetragen')}</td></tr>`).join('')}
-     </table>`;
+      : leer('Keine Einträge in dieser Auswahl.')),
+  };
+  let sichtbar = 0;
+  for (const teil of document.querySelectorAll('[data-teil]')) {
+    const html = mit(teil.dataset.teil) ? inhalt[teil.dataset.teil]() : '';
+    teil.hidden = !html;
+    teil.querySelector('div').innerHTML = html;
+    if (html) sichtbar++;
   }
-
-  document.getElementById('medikamente').innerHTML = c.medikamente.length
-    ? `<table><tr><th>Präparat</th><th>Seit</th><th>Bis</th><th>Einnahmen</th><th>Ø Verträglichkeit</th></tr>
-        ${c.medikamente.map((m) => `<tr><td>${esc(m.medication)}</td><td>${datum(m.von)}</td><td>${datum(m.bis)}</td><td>${m.anzahl}</td><td>${m.vertraeglichkeit ?? '–'}</td></tr>`).join('')}
-       </table>`
-    : '<div class="leer">Keine Medikamente erfasst.</div>';
-
-  document.getElementById('ausreisser').innerHTML = c.ausreisser.length
-    ? `<ul class="liste">${c.ausreisser.map((a) => `<li><span class="datum">${datum(a.day)}</span> · <span class="warn">${esc(a.typ)}</span>: ${esc(a.text)}</li>`).join('')}</ul>`
-    : '<div class="leer">Keine Ausreißer oder Auffälligkeiten erfasst.</div>';
-
-  // Nur drucken, wenn sich der Index mindestens einmal berechnen liess
-  const { tage, bereich } = c.schilddruese;
-  if (tage.length) {
-    const z = (n, stellen) => n.toLocaleString('de-CH', stellen == null ? { maximumFractionDigits: 3 } : { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-    document.getElementById('schilddruese').hidden = false;
-    document.getElementById('tshi').innerHTML = `
-      <table><tr><th>Datum</th><th>TSH (mU/l)</th><th>fT4 (pmol/l)</th><th>Index</th></tr>
-        ${tage.map((t) => `<tr><td>${datum(t.day)}</td><td>${z(t.tsh_wert)}</td><td>${z(t.ft4_wert)}${t.ft4_original ? ` (umgerechnet aus ${esc(t.ft4_original)})` : ''}</td><td>${z(t.index, 2)}</td></tr>`).join('')}
-      </table>
-      <p class="meta">Forschungskennzahl, keine Diagnose. Vom Portal berechnet, nicht vom Labor: ln(TSH) + 0,1345 × fT4, nur aus Werten vom selben Tag.
-        Vergleichsbereich der Originalstudie ${z(bereich.low, 2)} bis ${z(bereich.high, 2)} (Mittel ± 2 Standardabweichungen), ermittelt bei Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung
-        und deshalb bei einer Schilddrüsenerkrankung nur eingeschränkt übertragbar. Quelle: Jostel et al., Clin Endocrinol 2009;71:529–534.</p>`;
-  }
+  $('nichts').hidden = sichtbar > 0;
 }
 
-load().catch((e) => {
-  document.getElementById('stand').textContent = 'Fehler: ' + e.message;
-});
+async function load() {
+  const r = await fetch('/api/chronology');
+  if (!r.ok) throw new Error(r.status === 401 ? 'Bitte zuerst im Portal anmelden.' : 'Laden fehlgeschlagen: ' + r.status);
+  const c = await r.json();
+  $('stand').textContent = `Erstellt am ${c.erstellt}`;
+  $('fuss').textContent = `Auszug aus dem persönlichen Gesundheitsportal, erstellt am ${c.erstellt}. Quellen sind hochgeladene Befunde und eigene Eingaben. Keine ärztliche Beurteilung, keine Diagnose.`;
+  document.title = `Zusammenfassung Arzttermin ${c.tag}`; // wird zum Dateinamen des PDF
+
+  $('abschnitte').innerHTML = TEILE.map(([id, name]) => `<label><input type="checkbox" value="${id}"${ohne.has(id) ? '' : ' checked'}> ${name}</label>`).join('');
+  $('auswahl').hidden = false;
+  $('abschnitte').addEventListener('change', (e) => {
+    ohne[e.target.checked ? 'delete' : 'add'](e.target.value);
+    try { localStorage.setItem(SPEICHER, JSON.stringify([...ohne])); } catch { /* Auswahl gilt dann nur für diese Seite */ }
+    zeigen(c);
+  });
+  zeigen(c);
+}
+
+load().catch((e) => { $('stand').textContent = 'Fehler: ' + e.message; });
 </script>
 </body>
 </html>
