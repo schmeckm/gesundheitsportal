@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { buildThyroid, thyroidKind, lage, tshIndex, INDEX_RANGE } from '../src/thyroid.js';
+
+// Alle Werte sind erfunden
+const row = (parameter, value, unit, o) => ({ id: 1, measured_on: '2020-01-01', parameter, value, value_text: null, unit, ref_low: null, ref_high: null, source: 'lab', ...o });
+const one = (...rows) => buildThyroid(rows)[0];
+
+test('Formel mit natürlichem Logarithmus und Bereich aus Jostel et al. 2009', () => {
+  assert.equal(tshIndex(1, 20), 2.69); // ln(1) = 0
+  assert.equal(tshIndex(2, 15), 2.71); // 0,6931 + 2,0175
+  assert.deepEqual(INDEX_RANGE, { low: 1.35, high: 4.05 });
+});
+
+test('Namen: Schreibweisen ja, verwandte Werte nein', () => {
+  assert.deepEqual(['TSH basal', 'Freies T4 (fT4)', 'Free T4', 'T3 frei'].map(thyroidKind), ['tsh', 'ft4', 'ft4', 'ft3']);
+  for (const n of ['TSH-Rezeptor-Antikörper', 'T4 gesamt', 'T3', 'TPO-AK', 'constructor', '']) assert.equal(thyroidKind(n), null);
+});
+
+test('Index nur aus TSH und fT4 vom selben Tag', () => {
+  const days = buildThyroid([row('TSH', 2, 'mU/l'), row('fT4', 15, 'pmol/l', { measured_on: '2020-01-02' })]);
+  assert.deepEqual(days.map((d) => [d.day, d.index, d.grund]), [['2020-01-02', null, 'TSH fehlt an diesem Tag'], ['2020-01-01', null, 'fT4 fehlt an diesem Tag']]);
+  for (const u of ['mU/l', 'mIU/L', 'µIU/ml', 'μU/mL']) assert.equal(one(row('TSH', 2, u), row('fT4', 15, 'pmol/L')).index, 2.71);
+});
+
+test('Andere Einheit, ungenaue und widersprüchliche Werte ergeben einen Grund statt einer Zahl', () => {
+  const ft4 = row('fT4', 15, 'pmol/l');
+  assert.match(one(row('TSH', 2, 'mU/l'), row('fT4', 1.2, 'ng/dl')).grund, /ng\/dl/);
+  assert.match(one(row('TSH', 2, null), ft4).grund, /ohne Einheit/);
+  assert.match(one(row('TSH', 0.01, 'mU/l', { value_text: '< 0,01' }), ft4).grund, /genauer/);
+  assert.match(one(row('TSH', 0, 'mU/l'), ft4).grund, /genauer/);
+  assert.match(one(row('TSH', 2, 'mU/l'), row('TSH', 3, 'mU/l'), ft4).grund, /mehrere/);
+  // Derselbe Wert doppelt oder zusätzlich in ng/dl stört nicht
+  const d = one(row('TSH', 2, 'mU/l'), row('TSH basal', 2, 'mIU/l', { id: 7, ref_low: 1, ref_high: 5, source: 'manuell' }), ft4, row('fT4', 1.2, 'ng/dl'));
+  assert.equal(d.index, 2.71);
+  assert.deepEqual(d.tsh.map((v) => [v.lage, v.ref_high, v.manuell]), [[null, 5, [7]]]);
+});
+
+test('Lage im Referenzbereich', () => {
+  assert.deepEqual([3, 5, 7, 2, 9].map((value) => lage({ value, ref_low: 3, ref_high: 7 })), [0, 50, 100, -25, 150]);
+  assert.equal(lage({ value: 3, ref_low: null, ref_high: 7 }), null);
+  assert.equal(lage({ value: 3, ref_low: 7, ref_high: 7 }), null);
+  const ft3 = (value) => row('fT3', value, 'pmol/l', { ref_low: 3, ref_high: 7 });
+  const ft4 = row('fT4', 18, 'pmol/l', { ref_low: 10, ref_high: 20 });
+  const pick = ({ lage: l, abstand }) => [l.ft3, l.ft4, abstand];
+  assert.deepEqual(pick(one(ft3(5), ft4)), [50, 80, 30]);
+  assert.deepEqual(pick(one(ft3(5), ft3(6), ft4)), [null, 80, null]);
+  assert.deepEqual(pick(one(ft4)), [null, 80, null]);
+});
+
+test('Eintragen, doppelte Werte, Löschen und Chronologie', async (t) => {
+  const PORT = 3994;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-thy-'));
+  const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
+  const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+  let db;
+  t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PORT}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  const call = (p, body, cookie) => fetch(`http://127.0.0.1:${PORT}${p}`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: body && JSON.stringify(body) });
+  const cookie = (await call('/api/login', { username: 'test', password: 'erstes-passwort' })).headers.get('set-cookie').split(';')[0];
+  const json = async (p, body) => (await call(p, body, cookie)).json();
+
+  db = new Database(env.DB_PATH);
+  // Schon eingelesener Befund mit eigener Schreibweise
+  db.prepare("INSERT INTO documents (id, filename, mime, stored_path, doc_date, status) VALUES (1, 't.pdf', 'application/pdf', '', '2020-01-01', 'done')").run();
+  const lab = db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value, unit) VALUES (1, '2020-01-01', 'TSH basal', 2, 'mIU/l')").run().lastInsertRowid;
+
+  const tsh = { value: '2,0', unit: 'mU/l' };
+  const ft4 = { value: '15', unit: 'pmol/l', ref_low: '10', ref_high: '20' };
+  assert.equal((await call('/api/thyroid', { measured_on: '2020-01-01', tsh })).status, 401);
+  for (const bad of [
+    {}, { measured_on: '2020-01-01' }, { measured_on: '2999-01-01', tsh }, { measured_on: '2020-02-31', tsh },
+    { measured_on: '2020-01-01', tsh: { value: 'x', unit: 'mU/l' } }, { measured_on: '2020-01-01', tsh: { value: '2', unit: 'kg' } },
+    { measured_on: '2020-01-01', tsh, ft4: { ...ft4, value: '' } }, { measured_on: '2020-01-01', ft4: { ...ft4, ref_low: '30' } },
+  ]) assert.equal((await call('/api/thyroid', bad, cookie)).status, 400);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM measurements').get().n, 1);
+
+  assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-01-01', tsh, ft4 }), { saved: ['fT4'], existing: ['TSH'] });
+  assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-02-01', tsh: { ...tsh, value: '3' } }), { saved: ['TSH'], existing: [] });
+  assert.deepEqual(db.prepare("SELECT parameter, unit FROM measurements WHERE measured_on = '2020-02-01'").get(), { parameter: 'TSH basal', unit: 'mIU/l' });
+
+  const { tage } = await json('/api/thyroid');
+  assert.deepEqual(tage.map((d) => [d.day, d.index]), [['2020-02-01', null], ['2020-01-01', 2.71]]);
+  assert.equal(tage[1].ft4[0].lage, 50);
+  assert.deepEqual((await json('/api/chronology')).schilddruese.tage.map((d) => [d.day, d.index]), [['2020-01-01', 2.71]]);
+
+  // Werte aus Befunden bleiben, nur die Eingabe von Hand geht weg
+  assert.deepEqual(await json('/api/thyroid/delete', { ids: [Number(lab), ...tage[0].tsh[0].manuell] }), { deleted: 1 });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM measurements').get().n, 2);
+});
