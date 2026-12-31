@@ -12,6 +12,7 @@ import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from 
 import { extractDocument, callClaude } from './extract.js';
 import { buildSeries, buildEvents } from './trends.js';
 import { notify } from './notify.js';
+import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
@@ -697,6 +698,9 @@ function reminders() {
   const lastTsh = db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE parameter = 'TSH' AND source != 'apple'").get().d;
   if (hasThyroxin && !lastTsh) out.push('L-Thyroxin erfasst, aber noch kein TSH-Wert.');
   else if (hasThyroxin && daysSince(lastTsh) > TSH_REMINDER_DAYS) out.push(`TSH-Kontrolle seit ${daysSince(lastTsh)} Tagen fällig.`);
+
+  const backup = backupReminder();
+  if (backup) out.push(backup);
 
   return out;
 }
