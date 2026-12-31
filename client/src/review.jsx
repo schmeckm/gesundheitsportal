@@ -3,9 +3,12 @@ import { Upload, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, Extern
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { LoeschDialog, docName, werte } from './cards-b.jsx';
+import { Vorschlaege } from './suggestions.jsx';
+import { dueOf } from './due.js';
 import './review.css';
 
 const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
+const eintraege = (n) => (n === 1 ? '1 Eintrag' : `${n} Einträge`);
 const MAX_BYTES = 25 * 1024 * 1024;
 
 // ---- Befunde hochladen und Liste der noch nicht geprüften ----
@@ -42,7 +45,7 @@ export function Befund({ refreshKey, onDone, onReview, initialFiles = [], onBusy
       fd.append('file', file);
       try {
         const r = await api('/api/documents', { method: 'POST', body: fd });
-        set(i, 'done', `${werte(r.values)} erkannt, bitte prüfen`);
+        set(i, 'done', `${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
       } catch (e) {
         const d = e.data?.duplicate;
         if (d) set(i, 'dup', `Schon vorhanden (${d.doc_date ? `Befund vom ${fmtDate(d.doc_date)}` : d.filename}), nicht nochmal gelesen`);
@@ -161,6 +164,10 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
     setProblems([]);
   };
   const setFinding = (i, patch) => change({ ...draft, findings: draft.findings.map((f, n) => (n === i ? { ...f, ...patch } : f)) });
+  const setSuggestion = (i, patch) => {
+    change({ ...draft, suggestions: draft.suggestions.map((s, n) => (n === i ? { ...s, ...patch } : s)) });
+    setProblems((ps) => ps.filter((p) => p.item !== i));
+  };
   const addValue = () => change({ ...draft, values: [...draft.values, { orig: null, parameter: '', value: '', value_text: '', unit: '', ref_low: '', ref_high: '', measured_on: draft.doc_date, removed: false }] });
 
   // Später weiter: Korrekturen bleiben beim Befund gespeichert
@@ -181,7 +188,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
     setBusy(true);
     setError('');
     try {
-      await post(`/api/documents/${id}/confirm`, draft);
+      await post(`/api/documents/${id}/confirm`, { ...draft, suggestions: draft.suggestions.map((s) => ({ ...s, due: dueOf(s, draft.doc_date) })) });
       onNext();
     } catch (e) {
       setError(e.message);
@@ -192,6 +199,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
 
   const problemOf = (row, field) => problems.find((p) => p.row === row && p.field === field);
   const kept = draft ? draft.values.filter((v) => !v.removed).length : 0;
+  const taken = draft ? draft.suggestions.filter((s) => s.take).length : 0;
   const known = draft ? draft.values.filter((v) => v.known && !v.removed).length : 0;
   const src = `/api/documents/${id}/file`;
 
@@ -292,6 +300,8 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
               ) : <p className="muted">Keine Werte erkannt.</p>}
               <button className="btn" onClick={addValue}><Plus size={15} /> Fehlenden Wert ergänzen</button>
 
+              <Vorschlaege items={draft.suggestions} docDate={draft.doc_date} problems={problems} onChange={setSuggestion} />
+
               {draft.findings.length > 0 && (
                 <>
                   <h3>Auffälligkeiten aus dem Text</h3>
@@ -318,7 +328,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
           <button className="btn danger" onClick={() => setDiscard(true)} disabled={busy || !draft}><Trash2 size={15} /> Verwerfen</button>
           <span className="grow" />
           <button className="btn" onClick={later} disabled={busy}>Später weiter</button>
-          <button className="btn primary" onClick={confirm} disabled={busy || !draft}><Check size={15} /> {kept ? `${werte(kept)} übernehmen` : 'Ohne Werte übernehmen'}</button>
+          <button className="btn primary" onClick={confirm} disabled={busy || !draft}><Check size={15} /> {[kept && werte(kept), taken && eintraege(taken)].filter(Boolean).join(' und ') || 'Ohne Werte'} übernehmen</button>
         </div>
       </footer>
     </dialog>

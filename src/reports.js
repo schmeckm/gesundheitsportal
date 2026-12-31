@@ -1,0 +1,161 @@
+import express from 'express';
+import { db } from './db.js';
+import { DIAGNOSIS_STATUS, listDiagnoses } from './diagnoses.js';
+
+// Arztberichte: Diagnosen, Medikamente und empfohlene Kontrollen, die in der Prüfansicht einzeln bestätigt wurden.
+// Der Verweis (Bericht, Datum, Textstelle) bleibt auch stehen, wenn der Bericht später gelöscht wird.
+db.exec(`
+CREATE TABLE IF NOT EXISTS medications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  dose TEXT,
+  status TEXT NOT NULL,
+  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+  source_label TEXT,
+  source_day TEXT,
+  quote TEXT
+);
+CREATE TABLE IF NOT EXISTS checkups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  due_on TEXT,
+  done_on TEXT,
+  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+  source_label TEXT,
+  source_day TEXT,
+  quote TEXT
+);
+`);
+
+const MED_STATUS = { aktuell: 'aktuell', abgesetzt: 'abgesetzt' };
+const REMIND_DAYS = 14; // so früh vor dem Termin erscheint eine Kontrolle bei den Erinnerungen
+const CHAT_REPORTS = 20;
+
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+const deDay = (d) => d.split('-').reverse().join('.');
+const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const same = (a, b) => norm(a) === norm(b);
+const sourceText = (r) => `${r.source_label || 'Bericht'}${r.source_day ? ` vom ${deDay(r.source_day)}` : ''}`;
+
+export const listMedications = () => db.prepare("SELECT * FROM medications ORDER BY status = 'abgesetzt', name COLLATE NOCASE").all();
+const listCheckups = () => db.prepare('SELECT * FROM checkups ORDER BY done_on IS NOT NULL, due_on IS NULL, due_on, id').all();
+
+// Für die Prüfansicht: Steht der Name wirklich in der Textstelle, und gibt es den Eintrag schon?
+export function annotate(suggestions) {
+  const lists = {
+    diagnose: listDiagnoses().map((d) => ({ ...d, text: `${DIAGNOSIS_STATUS[d.status]}${d.since_year ? `, seit ${d.since_year}` : ''}` })),
+    medikament: listMedications().map((m) => ({ ...m, text: [m.dose, m.status].filter(Boolean).join(', ') })),
+    kontrolle: listCheckups().map((c) => ({ ...c, text: c.done_on ? 'erledigt' : c.due_on ? `fällig am ${deDay(c.due_on)}` : 'offen' })),
+  };
+  return suggestions.map((s) => {
+    const old = lists[s.kind].find((x) => same(x.name, s.name));
+    return { ...s, literal: !!norm(s.name) && ` ${norm(s.quote)} `.includes(` ${norm(s.name)} `), known: old ? old.text : null };
+  });
+}
+
+// Läuft in der Transaktion der Bestätigung. Nur Einträge mit take = true kommen hier an.
+export function applySuggestions(docId, draft, log) {
+  const src = [docId, draft.doc_type + (draft.provider ? `, ${draft.provider}` : ''), draft.doc_date || null];
+  const from = sourceText({ source_label: draft.doc_type, source_day: draft.doc_date });
+  let count = 0;
+  for (const s of draft.suggestions.filter((x) => x.take)) {
+    count++;
+    if (s.kind === 'diagnose') {
+      const since = s.since_year ? Number(s.since_year) : null;
+      const old = listDiagnoses().find((d) => same(d.name, s.name));
+      if (old) {
+        db.prepare('UPDATE diagnoses SET status = ?, since_year = COALESCE(?, since_year), document_id = ?, source_label = ?, source_day = ?, quote = ? WHERE id = ?')
+          .run(s.status, since, ...src, s.quote, old.id);
+        if (old.status !== s.status) log.run('diagnosis', old.id, old.name, 'Status', DIAGNOSIS_STATUS[old.status], DIAGNOSIS_STATUS[s.status]);
+        if (since && old.since_year !== since) log.run('diagnosis', old.id, old.name, 'seit', old.since_year, String(since));
+      } else {
+        const id = db.prepare('INSERT INTO diagnoses (name, status, since_year, document_id, source_label, source_day, quote) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .run(s.name, s.status, since, ...src, s.quote).lastInsertRowid;
+        log.run('diagnosis', id, s.name, 'neu', null, `${DIAGNOSIS_STATUS[s.status]} (${from})`);
+      }
+    } else if (s.kind === 'medikament') {
+      const old = listMedications().find((m) => same(m.name, s.name));
+      if (old) {
+        const dose = s.dose || old.dose;
+        db.prepare('UPDATE medications SET dose = ?, status = ?, document_id = ?, source_label = ?, source_day = ?, quote = ? WHERE id = ?').run(dose, s.status, ...src, s.quote, old.id);
+        if (dose !== old.dose) log.run('medication', old.id, old.name, 'Dosis', old.dose, dose);
+        if (old.status !== s.status) log.run('medication', old.id, old.name, 'Status', old.status, s.status);
+      } else {
+        const id = db.prepare('INSERT INTO medications (name, dose, status, document_id, source_label, source_day, quote) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .run(s.name, s.dose || null, s.status, ...src, s.quote).lastInsertRowid;
+        log.run('medication', id, s.name, 'neu', null, `${[s.dose, s.status].filter(Boolean).join(', ')} (${from})`);
+      }
+    } else {
+      const id = db.prepare('INSERT INTO checkups (name, due_on, document_id, source_label, source_day, quote) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(s.name, s.due || null, ...src, s.quote).lastInsertRowid;
+      log.run('checkup', id, s.name, 'neu', null, `${s.due ? `fällig am ${deDay(s.due)}` : 'ohne Termin'} (${from})`);
+    }
+  }
+  return count;
+}
+
+export function checkupReminders() {
+  const limit = db.prepare('SELECT date(?, ?) AS d').get(today(), `+${REMIND_DAYS} day`).d;
+  return listCheckups()
+    .filter((c) => !c.done_on && c.due_on && c.due_on <= limit)
+    .map((c) => `${c.name}: ${c.due_on < today() ? 'war fällig' : 'fällig'} am ${deDay(c.due_on)} (${sourceText(c)}).`);
+}
+
+// Genau das geht bei jeder Frage an den Dr. Assistant mit. Laborbefunde fehlen, deren Werte gehen schon als Zahlen mit.
+export function chatReports() {
+  const all = db.prepare(`
+    SELECT doc_date AS datum, COALESCE(doc_type, 'Bericht') AS art, notes, findings FROM documents
+    WHERE status = 'done' AND COALESCE(doc_type, '') != 'Laborbefund' ORDER BY doc_date DESC, id DESC
+  `).all()
+    .map(({ notes, findings, ...r }) => ({ ...r, zusammenfassung: notes || '', auffaelligkeiten: JSON.parse(findings || '[]') }))
+    .filter((r) => r.zusammenfassung || r.auffaelligkeiten.length);
+  return { reports: all.slice(0, CHAT_REPORTS), omitted: Math.max(0, all.length - CHAT_REPORTS) };
+}
+
+export const reportsRouter = express.Router();
+const json = express.json({ limit: '1kb' });
+const items = () => ({ medications: listMedications(), checkups: listCheckups() });
+const logChange = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
+
+reportsRouter.get('/chat/reports', (req, res) => res.json(chatReports()));
+reportsRouter.get('/report-items', (req, res) => res.json(items()));
+
+reportsRouter.put('/medications/:id', json, (req, res) => {
+  const old = db.prepare('SELECT * FROM medications WHERE id = ?').get(req.params.id);
+  if (!old) return res.status(404).json({ error: 'Medikament nicht gefunden' });
+  const status = req.body?.status;
+  if (!Object.hasOwn(MED_STATUS, status)) return res.status(400).json({ error: 'Unbekannter Status' });
+  if (status !== old.status) {
+    db.transaction(() => {
+      db.prepare('UPDATE medications SET status = ? WHERE id = ?').run(status, old.id);
+      logChange.run('medication', old.id, old.name, 'Status', old.status, status);
+    })();
+  }
+  res.json(items());
+});
+
+reportsRouter.put('/checkups/:id', json, (req, res) => {
+  const old = db.prepare('SELECT * FROM checkups WHERE id = ?').get(req.params.id);
+  if (!old) return res.status(404).json({ error: 'Kontrolle nicht gefunden' });
+  const done = req.body?.done;
+  if (typeof done !== 'boolean') return res.status(400).json({ error: 'Ungültige Angabe' });
+  if (done !== !!old.done_on) {
+    db.transaction(() => {
+      db.prepare('UPDATE checkups SET done_on = ? WHERE id = ?').run(done ? today() : null, old.id);
+      logChange.run('checkup', old.id, old.name, 'Status', done ? 'offen' : 'erledigt', done ? 'erledigt' : 'offen');
+    })();
+  }
+  res.json(items());
+});
+
+for (const [route, entity] of [['medications', 'medication'], ['checkups', 'checkup']]) {
+  reportsRouter.delete(`/${route}/:id`, (req, res) => {
+    const old = db.prepare(`SELECT id, name FROM ${route} WHERE id = ?`).get(req.params.id);
+    if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
+    db.transaction(() => {
+      db.prepare(`DELETE FROM ${route} WHERE id = ?`).run(old.id);
+      logChange.run(entity, old.id, old.name, 'gelöscht', null, null);
+    })();
+    res.json(items());
+  });
+}

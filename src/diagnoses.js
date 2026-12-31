@@ -4,8 +4,8 @@ import { db } from './db.js';
 import { buildSummary } from './analysis.js';
 import { callClaude } from './extract.js';
 
-// Überblick: selbst eingetragene Diagnosen und Empfehlungen.
-// Diagnosen kommen nur aus der Eingabe, das Portal leitet keine aus Werten ab.
+// Überblick: Diagnosen und Empfehlungen.
+// Diagnosen trägt man selbst ein oder bestätigt sie aus einem Arztbericht (reports.js), das Portal leitet keine aus Werten ab.
 db.exec(`
 CREATE TABLE IF NOT EXISTS diagnoses (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,7 +22,13 @@ CREATE TABLE IF NOT EXISTS recommendations (
 );
 `);
 
-const STATUS = { bestaetigt: 'ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'früher' };
+// Nachrüsten: Verweis auf den Arztbericht, aus dem die Diagnose übernommen wurde
+const cols = db.prepare('PRAGMA table_info(diagnoses)').all().map((c) => c.name);
+for (const [col, type] of [['document_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['source_label', 'TEXT'], ['source_day', 'TEXT'], ['quote', 'TEXT']]) {
+  if (!cols.includes(col)) db.exec(`ALTER TABLE diagnoses ADD COLUMN ${col} ${type}`);
+}
+
+export const DIAGNOSIS_STATUS = { bestaetigt: 'ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'früher' };
 const CATEGORIES = ['lebensstil', 'ernaehrung', 'aktivitaet'];
 
 const SYSTEM = `Du gibst einer Einzelperson allgemeine Hinweise zu Lebensstil, Ernährung und Aktivität, auf Deutsch, in Du-Form, sachlich und in einfacher Sprache.
@@ -58,8 +64,8 @@ const SCHEMA = {
   },
 };
 
-const listDiagnoses = () => db.prepare(`
-  SELECT id, name, status, since_year FROM diagnoses
+export const listDiagnoses = () => db.prepare(`
+  SELECT id, name, status, since_year, document_id, source_label, source_day, quote FROM diagnoses
   ORDER BY CASE status WHEN 'bestaetigt' THEN 0 WHEN 'verdacht' THEN 1 ELSE 2 END, name COLLATE NOCASE
 `).all();
 
@@ -68,7 +74,7 @@ function buildInput() {
   const s = buildSummary();
   const unit = db.prepare("SELECT unit FROM measurements WHERE parameter = ? AND source = 'apple' ORDER BY measured_on DESC LIMIT 1");
   return [
-    ...listDiagnoses().map((d) => ({ id: `D${d.id}`, typ: 'diagnose', name: d.name, status: STATUS[d.status], seit: d.since_year })),
+    ...listDiagnoses().map((d) => ({ id: `D${d.id}`, typ: 'diagnose', name: d.name, status: DIAGNOSIS_STATUS[d.status], seit: d.since_year })),
     ...s.laborwerte.map((l, i) => ({
       id: `L${i + 1}`, typ: 'labor', name: l.parameter, wert: l.letzter_wert, einheit: l.unit || null, referenz: l.referenz, datum: l.letztes_datum,
     })),
@@ -119,7 +125,7 @@ function readDiagnosis(body, ownId = 0) {
   const since = raw === '' || raw == null ? null : Number(raw);
   if (!name) return { error: 'Bitte die Diagnose eintragen.' };
   if (name.length > 120) return { error: 'Die Diagnose ist zu lang (höchstens 120 Zeichen).' };
-  if (!Object.hasOwn(STATUS, status)) return { error: 'Bitte einen Status wählen.' };
+  if (!Object.hasOwn(DIAGNOSIS_STATUS, status)) return { error: 'Bitte einen Status wählen.' };
   if (since != null && !(Number.isInteger(since) && since >= 1900 && since <= new Date().getFullYear())) {
     return { error: 'Bitte ein gültiges Jahr eintragen, zum Beispiel 2020.' };
   }
@@ -139,7 +145,7 @@ overviewRouter.post('/diagnoses', json, (req, res) => {
   if (d.error) return res.status(400).json(d);
   db.transaction(() => {
     const id = db.prepare('INSERT INTO diagnoses (name, status, since_year) VALUES (?, ?, ?)').run(d.name, d.status, d.since_year).lastInsertRowid;
-    logChange.run(id, d.name, 'neu', null, STATUS[d.status]);
+    logChange.run(id, d.name, 'neu', null, DIAGNOSIS_STATUS[d.status]);
   })();
   res.json(overview());
 });
@@ -152,7 +158,7 @@ overviewRouter.put('/diagnoses/:id', json, (req, res) => {
   db.transaction(() => {
     db.prepare('UPDATE diagnoses SET name = ?, status = ?, since_year = ? WHERE id = ?').run(d.name, d.status, d.since_year, old.id);
     if (d.name !== old.name) logChange.run(old.id, d.name, 'Diagnose', old.name, d.name);
-    if (d.status !== old.status) logChange.run(old.id, d.name, 'Status', STATUS[old.status], STATUS[d.status]);
+    if (d.status !== old.status) logChange.run(old.id, d.name, 'Status', DIAGNOSIS_STATUS[old.status], DIAGNOSIS_STATUS[d.status]);
     if (d.since_year !== old.since_year) logChange.run(old.id, d.name, 'seit', old.since_year, d.since_year);
   })();
   res.json(overview());
@@ -163,7 +169,7 @@ overviewRouter.delete('/diagnoses/:id', (req, res) => {
   if (!old) return res.status(404).json({ error: 'Diagnose nicht gefunden' });
   db.transaction(() => {
     db.prepare('DELETE FROM diagnoses WHERE id = ?').run(old.id);
-    logChange.run(old.id, old.name, 'gelöscht', STATUS[old.status], null);
+    logChange.run(old.id, old.name, 'gelöscht', DIAGNOSIS_STATUS[old.status], null);
   })();
   res.json(overview());
 });

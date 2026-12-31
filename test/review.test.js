@@ -66,7 +66,7 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
 
   // Hochladen: wartet auf Prüfung, zählt nirgends
   const up = await uploadFile('Datei 1');
-  assert.deepEqual(up.body, { id: 1, status: 'review', values: 4 });
+  assert.deepEqual(up.body, { id: 1, status: 'review', values: 4, suggestions: 0 });
   const empty = async () => {
     assert.deepEqual((await call('GET', '/api/parameters')).body, []);
     assert.deepEqual((await call('GET', '/api/trends')).body.series, []);
@@ -129,7 +129,7 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
   assert.equal((await uploadFile('Datei 3')).status, 500);
   assert.equal((await call('POST', '/api/documents/3/read')).status, 500);
   fs.writeFileSync(reply, JSON.stringify(EXTRACTION));
-  assert.deepEqual((await uploadFile('Datei 3')).body, { id: 3, status: 'review', values: 4 });
+  assert.deepEqual((await uploadFile('Datei 3')).body, { id: 3, status: 'review', values: 4, suggestions: 0 });
   assert.equal((await call('POST', '/api/documents/3/read')).status, 409);
 
   // Stand vor dem Update: Befund bleibt mit Werten erhalten und wird als doppelt erkannt

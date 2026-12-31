@@ -70,7 +70,7 @@ export default function App() {
       <main className="grid" hidden={page !== ''}>
         <Ueberblick refreshKey={refresh} onChange={bump} />
         <Verlauf key={'v' + refresh} />
-        <Chat />
+        <Chat refreshKey={docsKey} />
         <Verlaeufe key={'t' + refresh} />
         <Zusammenhaenge key={'k' + refresh} />
         <Vitalwerte key={'w' + refresh} />
