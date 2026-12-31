@@ -1,0 +1,86 @@
+// Rechenregeln der Übersicht, ohne Oberfläche, damit sie sich testen lassen.
+export const DAY_MS = 86400000;
+export const toMs = (day) => Date.parse(`${day}T00:00:00Z`);
+
+export const RANGES = [
+  { id: '1m', label: 'Im letzten Monat', days: 31 },
+  { id: '3m', label: 'In den letzten 3 Monaten', days: 92 },
+  { id: '1y', label: 'Im letzten Jahr', days: 366 },
+  { id: '5y', label: 'In den letzten 5 Jahren', days: 1827 },
+  { id: 'all', label: 'Gesamter Zeitraum', days: null },
+];
+
+const VITAL = /^(blutdruck|puls|ruhepuls|herzfrequenz|hrv|blutsauerstoff|sauerstoffsättigung|körpertemperatur|gewicht|grösse|größe|bmi|schritte|schlaf|aktive energie)\b/i;
+export const isVital = (s) => Boolean(s.daily || s.derived || VITAL.test(s.parameter));
+
+export const seriesKey = (s) => JSON.stringify([s.parameter, s.unit]);
+
+function average(points, keyOf) {
+  const groups = new Map();
+  for (const p of points) {
+    const key = keyOf(p.day);
+    const g = groups.get(key) || [0, 0];
+    groups.set(key, [g[0] + p.value, g[1] + 1]);
+  }
+  return [...groups].map(([day, [sum, n]]) => ({ day, value: sum / n }));
+}
+const monthStart = (day) => `${day.slice(0, 7)}-01`;
+function weekStart(day) {
+  const ms = toMs(day);
+  return new Date(ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
+}
+
+// Punkte im Zeitraum. Viele Tageswerte werden zu Wochen- oder Monatsmitteln, einzelne Messungen bleiben einzeln.
+export function visiblePoints(s, fromMs) {
+  const within = (pts) => pts.filter((p) => toMs(p.day) >= fromMs);
+  const raw = within(s.points);
+  if (!s.daily || raw.length <= 92) return { points: raw, step: 'day' };
+  const step = raw.length <= 400 ? 'week' : 'month';
+  // Erst mitteln, dann schneiden: So steht am linken Rand kein Mittel aus einer angebrochenen Woche
+  return { points: within(average(s.points, step === 'week' ? weekStart : monthStart)), step };
+}
+
+// Wert rechts in der Zeile: die letzte Messung, bei Tageswerten das Mittel des letzten Monats mit Daten
+export function headline(s) {
+  if (!s.daily) return s.points[s.points.length - 1];
+  return { ...average(s.points, monthStart).at(-1), mean: true };
+}
+
+const hasRef = (p) => p.ref_low != null || p.ref_high != null;
+export const status = (p) => (hasRef(p) ? (p.out ? 'out' : 'in') : null);
+
+// Gemeinsamer Wertebereich für Mini-Verlauf und grosse Grafik, Referenzbereich eingeschlossen
+export function yRange(points) {
+  const ys = points.flatMap((p) => [p.value, p.ref_low, p.ref_high]).filter((v) => v != null);
+  const lo = Math.min(...ys);
+  const hi = Math.max(...ys);
+  const pad = (hi - lo || Math.abs(hi) || 1) * 0.12;
+  return { min: lo >= 0 ? Math.max(0, lo - pad) : lo - pad, max: hi + pad };
+}
+
+// Bandstücke je Befund: jedes gilt bis zur Mitte zum nächsten Messpunkt. Ohne Referenzbereich bleibt die Stelle leer.
+export function bands(points, x, y, box) {
+  return points.flatMap((p, i) => {
+    if (!hasRef(p)) return [];
+    const px = x(toMs(p.day));
+    return [{
+      left: i ? (x(toMs(points[i - 1].day)) + px) / 2 : box.left,
+      right: i < points.length - 1 ? (x(toMs(points[i + 1].day)) + px) / 2 : box.right,
+      top: p.ref_high != null ? y(p.ref_high) : box.top,
+      bottom: p.ref_low != null ? y(p.ref_low) : box.bottom,
+      edgeTop: p.ref_high != null,
+      edgeBottom: p.ref_low != null,
+    }];
+  });
+}
+
+export function groupSeries(series, favorites, search = '') {
+  const q = search.trim().toLocaleLowerCase('de');
+  const hit = series.filter((s) => s.parameter.toLocaleLowerCase('de').includes(q));
+  const fav = (s) => favorites.includes(s.parameter);
+  return [
+    { title: 'Favoriten', items: hit.filter(fav) },
+    { title: 'Vitalzeichen und Aktivität', items: hit.filter((s) => !fav(s) && isVital(s)) },
+    { title: 'Laborwerte', items: hit.filter((s) => !fav(s) && !isVital(s)) },
+  ].filter((g) => g.items.length);
+}

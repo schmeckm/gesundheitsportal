@@ -78,6 +78,10 @@ CREATE TABLE IF NOT EXISTS profile (
   value TEXT
 );
 
+CREATE TABLE IF NOT EXISTS favorites (
+  parameter TEXT PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS intakes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   medication TEXT NOT NULL,
@@ -88,6 +92,21 @@ CREATE TABLE IF NOT EXISTS intakes (
   tolerance INTEGER,
   note TEXT
 );
+
+-- Schnelles Erfassen: kind = mahlzeit, vital oder symptom. value2 = unterer Blutdruckwert.
+CREATE TABLE IF NOT EXISTS entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  at TEXT NOT NULL,
+  value REAL,
+  value2 REAL,
+  unit TEXT,
+  context TEXT,
+  note TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_entries_at ON entries(at);
 `);
 
 // Nachrüsten: Notiz und Auffälligkeiten pro Dokument (für Chronologie und Export)

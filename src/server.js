@@ -1,4 +1,5 @@
 import express from 'express';
+import { overviewRouter } from './diagnoses.js';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
@@ -10,12 +11,16 @@ import { db } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS } from './config.js';
 import { extractDocument, callClaude } from './extract.js';
-import { buildSeries, buildEvents } from './trends.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
+import { cleanEntry, entryText } from './entries.js';
+import { buildSeries, buildEvents, splitDaily, bmiSeries } from './trends.js';
 import { notify } from './notify.js';
+import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
-import { buildSummary } from './analysis.js';
+import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
+import { findKnowledge } from './knowledge/index.js';
+import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { gmailRoutes } from './gmail.js';
 
@@ -413,13 +418,32 @@ app.get('/api/values', (req, res) => {
   );
 });
 
-// Alle Laborwerte auf einmal, dazu Dosisänderungen und neue Präparate
+// Alle Werte auf einmal, dazu Dosisänderungen, neue Präparate und Favoriten
 app.get('/api/trends', (req, res) => {
   const rows = db
-    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab FROM measurements WHERE source != 'apple'")
+    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, source FROM measurements')
     .all();
   const intakes = db.prepare('SELECT medication, dose, taken_at, slot FROM intakes').all();
-  res.json({ ...buildSeries(rows), events: buildEvents(intakes) });
+  const height = db.prepare("SELECT value FROM profile WHERE key = 'height_cm'").get()?.value;
+  const { daily, rest } = splitDaily(rows);
+  const single = buildSeries(rest);
+  const series = [...daily, ...single.series];
+  const bmi = bmiSeries(series, height);
+  res.json({
+    ...single,
+    series: bmi ? [bmi, ...series] : series,
+    events: buildEvents(intakes),
+    favorites: db.prepare('SELECT parameter FROM favorites').all().map((r) => r.parameter),
+  });
+});
+
+app.put('/api/favorites', express.json({ limit: '2kb' }), (req, res) => {
+  const { parameter, on } = req.body || {};
+  if (typeof parameter !== 'string' || !parameter || parameter.length > 200 || typeof on !== 'boolean') {
+    return res.status(400).json({ error: 'Ungültiger Favorit' });
+  }
+  db.prepare(on ? 'INSERT OR IGNORE INTO favorites (parameter) VALUES (?)' : 'DELETE FROM favorites WHERE parameter = ?').run(parameter);
+  res.json({ ok: true });
 });
 
 // ---- Dr. Assistant ----
@@ -445,6 +469,37 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
           text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}\n\nFrage: ${message}`,
         },
       ],
+      maxTokens: 1500,
+    });
+    res.json({ reply });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---- Erklärung zu einem ausgewählten Wert ----
+// Fester Text ohne API-Aufruf. null, wenn es für den Wert noch keinen gibt.
+app.get('/api/knowledge', (req, res) => {
+  const k = findKnowledge(req.query.parameter);
+  if (!k) return res.json(null);
+  const { names, ...entry } = k;
+  res.json(entry);
+});
+
+// Persönliche Erklärung, nur auf Klick, weil sie Messungen an die Anthropic-API schickt und Guthaben kostet
+app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
+  const parameter = String(req.body?.parameter || '');
+  const rows = db
+    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, source FROM measurements WHERE parameter = ?')
+    .all(parameter);
+  if (!rows.length) return res.status(404).json({ error: 'Zu diesem Wert gibt es keine Messungen.' });
+
+  const k = findKnowledge(parameter);
+  const basis = k ? `\n\nGrundlage (${k.source.name}):\n${[k.what, `Erhöht: ${k.high}`, `Erniedrigt: ${k.low}`, k.note].join('\n')}` : '';
+  try {
+    const reply = await callClaude({
+      system: COACH_PROMPT,
+      content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
       maxTokens: 1500,
     });
     res.json({ reply });
@@ -699,7 +754,11 @@ app.get('/api/audit', (req, res) => {
 
 // ---- Auswertung (vom Code berechnet) ----
 app.get('/api/analysis', (req, res) => res.json(buildSummary()));
+app.get('/api/correlations', (req, res) => res.json(buildCorrelations()));
 app.get('/api/body', (req, res) => res.json(bodyView()));
+
+// ---- Überblick: Diagnosen und Empfehlungen ----
+app.use('/api', overviewRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
 const CHECK_REGIONS = ['kopf', 'hals', 'nacken', 'schulter', 'brust', 'bauch', 'rücken', 'kreuz', 'gesäß', 'arme', 'beine', 'knie'];
@@ -760,6 +819,71 @@ app.post('/api/values', express.json({ limit: '5kb' }), (req, res) => {
   res.json({ id: info.lastInsertRowid });
 });
 
+// ---- Schnelles Erfassen: Mahlzeiten, Vitalwerte und Symptome ----
+const ENTRY_COLS = 'id, kind, name, at, value, value2, unit, context, note';
+const zurichToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+
+app.get('/api/entries', (req, res) => {
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 10, 1), 500);
+  res.json({
+    entries: db.prepare(`SELECT ${ENTRY_COLS} FROM entries ORDER BY at DESC, id DESC LIMIT ?`).all(limit),
+    total: db.prepare('SELECT COUNT(*) AS n FROM entries').get().n,
+  });
+});
+
+app.post('/api/entries', express.json({ limit: '5kb' }), (req, res) => {
+  const { entry, error } = cleanEntry(req.body, zurichToday());
+  if (error) return res.status(400).json({ error });
+  const id = db
+    .prepare('INSERT INTO entries (kind, name, at, value, value2, unit, context, note) VALUES (@kind, @name, @at, @value, @value2, @unit, @context, @note)')
+    .run(entry).lastInsertRowid;
+  res.json({ id: Number(id) });
+});
+
+app.put('/api/entries/:id', express.json({ limit: '5kb' }), (req, res) => {
+  const old = db.prepare(`SELECT ${ENTRY_COLS} FROM entries WHERE id = ?`).get(req.params.id);
+  if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
+  // Art und Name bleiben, sonst würde aus einem Gewicht ein Blutdruck
+  const { entry, error } = cleanEntry({ ...req.body, kind: old.kind, name: old.name }, zurichToday());
+  if (error) return res.status(400).json({ error });
+  const log = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('entry', ?, ?, ?, ?, ?, 'manuell')");
+  db.transaction(() => {
+    db.prepare('UPDATE entries SET at = @at, value = @value, value2 = @value2, unit = @unit, context = @context, note = @note WHERE id = @id').run({ ...entry, id: old.id });
+    const pairs = [['Zeit', old.at, entry.at], ['Wert', entryText(old), entryText(entry)]];
+    if (old.kind !== 'mahlzeit') pairs.push(['Notiz', old.note, entry.note]);
+    for (const [field, from, to] of pairs) if (from !== to) log.run(old.id, old.name, field, from, to);
+  })();
+  res.json({ id: old.id });
+});
+
+app.post('/api/entries/delete', express.json({ limit: '20kb' }), (req, res) => {
+  const ids = idList(req.body);
+  if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
+  let deleted = 0;
+  db.transaction(() => {
+    for (const id of ids) {
+      const e = db.prepare(`SELECT ${ENTRY_COLS} FROM entries WHERE id = ?`).get(id);
+      if (!e) continue;
+      db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+      logDelete.run('entry', id, e.name, entryText(e));
+      deleted++;
+    }
+  })();
+  res.json({ deleted });
+});
+
+// Verlauf der Vitalwerte. Apple-Tageswerte kommen getrennt mit, damit die Quelle erkennbar bleibt.
+app.get('/api/vitals', (req, res) => {
+  res.json({
+    manual: db.prepare("SELECT name, at, value, value2, unit, context FROM entries WHERE kind = 'vital' ORDER BY at, id").all(),
+    apple: db.prepare(`
+      SELECT parameter, measured_on AS day, value, unit FROM measurements
+      WHERE source = 'apple' AND parameter IN ('Gewicht', 'Ruhepuls') AND value IS NOT NULL
+      ORDER BY measured_on
+    `).all(),
+  });
+});
+
 // ---- Vorsorge-Erinnerungen (aus dem Laborverlauf abgeleitet) ----
 
 function daysSince(day) {
@@ -779,12 +903,15 @@ function reminders() {
   if (hasThyroxin && !lastTsh) out.push('L-Thyroxin erfasst, aber noch kein TSH-Wert.');
   else if (hasThyroxin && daysSince(lastTsh) > TSH_REMINDER_DAYS) out.push(`TSH-Kontrolle seit ${daysSince(lastTsh)} Tagen fällig.`);
 
+  const backup = backupReminder();
+  if (backup) out.push(backup);
+
   return out;
 }
 
 app.get('/api/reminders', (req, res) => res.json(reminders()));
 
-// ---- Zeitachse: Befunde, Einnahmen und Check-ins nach Datum ----
+// ---- Zeitachse: Befunde, Einnahmen, Check-ins und Symptome nach Datum ----
 app.get('/api/timeline', (req, res) => {
   const befunde = db
     .prepare("SELECT COALESCE(doc_date, substr(created_at, 1, 10)) AS day, doc_type, provider FROM documents WHERE status = 'done' ORDER BY day DESC LIMIT 300")
@@ -798,7 +925,11 @@ app.get('/api/timeline', (req, res) => {
     .prepare('SELECT day, energie, stimmung FROM checkins ORDER BY day DESC LIMIT 500')
     .all()
     .map((r) => ({ lane: 'checkin', day: r.day, label: `Energie ${r.energie ?? '–'} · Stimmung ${r.stimmung ?? '–'}` }));
-  res.json([...befunde, ...einnahmen, ...checkins].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
+  const symptome = db
+    .prepare("SELECT name, at, value FROM entries WHERE kind = 'symptom' ORDER BY at DESC LIMIT 500")
+    .all()
+    .map((r) => ({ lane: 'symptom', day: r.at.slice(0, 10), label: `${r.name} · ${entryText({ ...r, kind: 'symptom' })}` }));
+  res.json([...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
 // ---- Chronologie für den Ausdruck: Zeitachse, Medikamente und Ausreißer ----

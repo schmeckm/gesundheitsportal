@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+
+const PORT = 3996;
+const URL_ = `http://127.0.0.1:${PORT}`;
+
+// Alle Werte sind erfunden
+test('Übersicht: Tageswerte, BMI aus dem Profil und Favoriten', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-ov-'));
+  const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
+  const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+  let db;
+  t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+
+  const call = (method, p, body, cookie) => fetch(URL_ + p, { method, headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: body && JSON.stringify(body) });
+  const cookie = (await call('POST', '/api/login', { username: 'test', password: 'erstes-passwort' })).headers.get('set-cookie').split(';')[0];
+  const trends = async () => (await call('GET', '/api/trends', undefined, cookie)).json();
+  const fav = async (body, c = cookie) => (await call('PUT', '/api/favorites', body, c)).status;
+
+  db = new Database(env.DB_PATH);
+  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source) VALUES ('2020-01-01', 'Gewicht', 80, 'kg', 'apple')").run();
+  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, source) VALUES ('2020-01-01', 'Testwert', 5, 'mg/l', 4, 'lab')").run();
+  assert.deepEqual((await trends()).series.map((s) => s.parameter), ['Gewicht', 'Testwert']);
+
+  await call('PUT', '/api/profile', { height_cm: 200 }, cookie);
+  const { series } = await trends();
+  assert.deepEqual(series.map((s) => [s.parameter, s.points[0].value]), [['BMI', 20], ['Gewicht', 80], ['Testwert', 5]]);
+  assert.equal(series[2].points[0].out, true);
+
+  assert.equal(await fav({ parameter: 'Testwert', on: true }, null), 401);
+  for (const bad of [{}, { parameter: '', on: true }, { parameter: 'Testwert' }, { parameter: 5, on: true }]) assert.equal(await fav(bad), 400);
+  for (const p of ['Testwert', 'Testwert', 'BMI']) assert.equal(await fav({ parameter: p, on: true }), 200);
+  await fav({ parameter: 'BMI', on: false });
+  assert.deepEqual((await trends()).favorites, ['Testwert']);
+});
