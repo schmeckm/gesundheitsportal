@@ -31,6 +31,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 ## Was das Portal kann
 
 - Befunde (PDF, JPG, PNG) hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt und können von Hand korrigiert werden.
+- Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Verlauf aller Werte auf gemeinsamer Zeitachse, mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln.
 - Medikamente und Einnahmezeiten erfassen.
 - Täglicher Check-in mit Körperkarte und Notiz.
