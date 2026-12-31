@@ -1,0 +1,100 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, KeyRound, LogOut, User } from 'lucide-react';
+import { post } from './api.js';
+
+// Benutzermenü oben rechts: Passwort ändern und Abmelden
+export default function UserMenu({ username, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const wrap = useRef(null);
+  const trigger = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false); };
+    const escape = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  function closePassword() {
+    setPwOpen(false);
+    trigger.current?.focus();
+  }
+
+  return (
+    <div className="usermenu" ref={wrap}>
+      <button ref={trigger} className="btn" aria-label={`Benutzermenü ${username}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <User size={18} /> <span className="usermenu-name">{username}</span> <ChevronDown size={15} />
+      </button>
+      {open && (
+        <div className="usermenu-list">
+          <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
+          <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
+        </div>
+      )}
+      {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
+    </div>
+  );
+}
+
+function PasswordDialog({ username, onClose }) {
+  const [f, setF] = useState({ current: '', next: '', repeat: '' });
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const dialog = useRef(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  useEffect(() => { dialog.current.showModal(); }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    if (f.next !== f.repeat) return setError('Die beiden neuen Passwörter sind verschieden.');
+    setBusy(true);
+    setError('');
+    try {
+      await post('/api/password', { current: f.current, next: f.next });
+      setDone(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog className="card pw-dialog" ref={dialog} onClose={onClose} aria-labelledby="pw-title">
+      <h1 id="pw-title">Passwort ändern</h1>
+      {done ? (
+        <>
+          <p role="status">Passwort geändert. Andere Geräte sind abgemeldet.</p>
+          <button className="btn primary" autoFocus onClick={() => dialog.current.close()}>Fertig</button>
+        </>
+      ) : (
+        <form onSubmit={save}>
+          <input type="text" autoComplete="username" value={username} readOnly hidden />
+          <label className="field"><span>Bisheriges Passwort</span>
+            <input className="input" type="password" autoComplete="current-password" value={f.current} onChange={set('current')} required /></label>
+          <label className="field"><span>Neues Passwort, mindestens 10 Zeichen</span>
+            <input className="input" type="password" autoComplete="new-password" minLength={10} value={f.next} onChange={set('next')} required /></label>
+          <label className="field"><span>Neues Passwort wiederholen</span>
+            <input className="input" type="password" autoComplete="new-password" value={f.repeat} onChange={set('repeat')} required /></label>
+          {error && <div className="alert" role="alert">{error}</div>}
+          <div className="row">
+            <button className="btn primary" disabled={busy}>Speichern</button>
+            <button className="btn" type="button" onClick={() => dialog.current.close()}>Abbrechen</button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  );
+}

@@ -256,48 +256,7 @@ export function Profil() {
         <button className="btn" onClick={save}>Speichern</button>
       </div>
       <div className="status">{status}</div>
-      <Passwort />
     </Card>
-  );
-}
-
-// ---- Passwort ändern ----
-function Passwort() {
-  const empty = { current: '', next: '', repeat: '' };
-  const [f, setF] = useState(empty);
-  const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-
-  async function save(e) {
-    e.preventDefault();
-    if (f.next !== f.repeat) return setMsg({ bad: true, text: 'Die beiden neuen Passwörter sind verschieden.' });
-    setBusy(true);
-    try {
-      await post('/api/password', { current: f.current, next: f.next });
-      setF(empty);
-      setMsg({ text: 'Passwort geändert. Andere Geräte sind abgemeldet.' });
-    } catch (err) {
-      setMsg({ bad: true, text: err.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <details className="pw">
-      <summary>Passwort ändern</summary>
-      <form onSubmit={save}>
-        <label className="field"><span>Bisheriges Passwort</span>
-          <input className="input" type="password" autoComplete="current-password" value={f.current} onChange={set('current')} required /></label>
-        <label className="field"><span>Neues Passwort, mindestens 10 Zeichen</span>
-          <input className="input" type="password" autoComplete="new-password" minLength={10} value={f.next} onChange={set('next')} required /></label>
-        <label className="field"><span>Neues Passwort wiederholen</span>
-          <input className="input" type="password" autoComplete="new-password" value={f.repeat} onChange={set('repeat')} required /></label>
-        <button className="btn primary" disabled={busy}>Passwort ändern</button>
-      </form>
-      {msg && <div className={msg.bad ? 'alert' : 'status'} role="status">{msg.text}</div>}
-    </details>
   );
 }
 
