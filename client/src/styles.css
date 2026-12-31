@@ -283,3 +283,8 @@ h3.value-group { margin: 22px 0 4px; }
 .explanation .answer { margin-top: 12px; padding: 12px 14px; background: #f1f5ff; border: 1px solid #dbe4ff; border-radius: 14px; }
 .explanation .answer .md > * + * { margin-top: 10px; }
 .draft { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; }
+
+/* Zeitachse: Dauer als Balken, Zeitraum */
+.tl-bar { position: absolute; top: 20px; height: 5px; border-radius: 3px; opacity: .3; }
+.tl-detail { white-space: pre-line; overflow-wrap: anywhere; }
+.tabs.tl-range { justify-content: flex-start; margin-bottom: 8px; }

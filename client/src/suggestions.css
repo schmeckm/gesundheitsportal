@@ -8,7 +8,7 @@
 .sug-fields { display: flex; flex-wrap: wrap; gap: 8px; }
 .sug-fields .field { flex: 1 1 130px; margin: 0; gap: 3px; }
 .sug-fields .field.name { flex: 3 1 220px; }
-.sug-fields .field.year { flex: 0 1 90px; }
+.sug-fields .field.date { flex: 0 1 110px; }
 .sug-fields .input { width: 100%; padding: 7px 8px; border-radius: 9px; }
 .sug-item blockquote { margin: 8px 0 0; padding-left: 10px; border-left: 3px solid var(--line); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .sug-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }

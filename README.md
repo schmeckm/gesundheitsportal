@@ -35,13 +35,14 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 ## Was das Portal kann
 
 - Einen oder mehrere Befunde (PDF, JPG, PNG) auf einmal hochladen. Werte, Referenzbereiche und Datum werden automatisch erkannt.
+- Fotos mehrerer Seiten zu einem Befund zusammenfassen und in die richtige Reihenfolge bringen. Das Portal macht daraus ein PDF und liest es in einem Zug. Sind die Fotos zusammen grösser als 22 MB, werden sie vorher verkleinert.
 - Befunde aus Gmail holen: Das Portal sucht passende Anhänge, importiert wird nur, was du ankreuzt.
 - Erkannte Werte neben dem Original prüfen, korrigieren, streichen oder ergänzen. Erst nach der Bestätigung zählen sie im Verlauf, in Auswertungen und beim Dr. Assistant.
 - Dieselbe Datei wird nur einmal eingelesen, das spart Guthaben. Ist derselbe Befund als anderes Foto dabei, streicht die Prüfansicht die schon vorhandenen Werte.
 - PDF-Export «Übersicht der Biomarker» aus der App Ornament hochladen: Das Portal liest alle Befunde darin ohne KI ein und zeigt eine Vorschau. Die Referenzbereiche sind als «Ornament» gekennzeichnet, weil sie nicht vom Labor stammen.
 - Mehrere Befunde vom selben Tag: Gleiche Werte zählen nur einmal, auch bei anderer Einheit. Neue kommen dazu, abweichende Ergebnisse zeigt die Prüfansicht zur Entscheidung.
 - Wechselt ein Labor die Einheit (etwa mg/dl und mmol/l), rechnet der Verlauf auf die Einheit der neuesten Messung um. Gespeichert bleibt der Originalwert.
-- Arztberichte: Das Portal schlägt Diagnosen, Medikamente und empfohlene Kontrollen aus dem Bericht vor, jeweils mit der Textstelle. Jeder Punkt wird einzeln übernommen oder weggelassen und behält den Verweis auf Bericht und Datum. Fällige Kontrollen erscheinen 14 Tage vorher bei den Erinnerungen.
+- Arztberichte: Das Portal schlägt Diagnosen, Eingriffe, Ereignisse, Medikamente und empfohlene Kontrollen aus dem Bericht vor, jeweils mit der Textstelle. Die Zuordnung lässt sich ändern. Jeder Punkt wird einzeln übernommen oder weggelassen und behält den Verweis auf Bericht und Datum. Fällige Kontrollen erscheinen 14 Tage vorher bei den Erinnerungen.
 - Befunde einzeln oder gesammelt löschen, samt Scan und erkannten Werten, oder nur einzelne falsch erkannte Werte. Bereits angelegte Backups enthalten sie weiterhin.
 - Dokumentenliste mit Vorschaubild, Filter und Sortierung. Ein Befund zeigt Angaben, Ergebnisse und Original, alles lässt sich nachträglich korrigieren.
 - Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.
@@ -58,8 +59,9 @@ Ein persönliches, selbst gehostetes Gesundheitsportal für eine Person. Befunde
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Gesamtstatus oben auf der Übersicht: Laborwerte im Referenzbereich, Kennwerte als Ringe, letzte Aktualisierung und ein Schalter zwischen Überblick und Einzelheiten.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
-- Zeitachse aller Ereignisse.
-- Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
+- Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
+- Zeitachse aller Ereignisse mit wählbarem Zeitraum.
+- Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 - Überblick mit Diagnosen, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 

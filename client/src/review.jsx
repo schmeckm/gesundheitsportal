@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, Mail, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
+import { ArrowDown, ArrowUp, Upload, Mail, ClipboardCheck, Trash2, Undo2, Plus, X, ZoomIn, ZoomOut, ExternalLink, Check } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { LoeschDialog, docName, werte } from './cards-b.jsx';
 import { Vorschlaege } from './suggestions.jsx';
 import { dueOf } from './due.js';
+import { sortPages, movePage, fitPages, total, MAX_PAGES_BYTES } from './pages.js';
 import './review.css';
 
 const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
@@ -15,6 +16,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 // initialFiles und onBusy: für die Seite «Hinzufügen», wo die Dateien schon gewählt sind
 export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, initialFiles = [], onBusy }) {
   const [files, setFiles] = useState(initialFiles);
+  const [asPages, setAsPages] = useState(false); // alle Dateien sind Seiten eines Befunds
   const [items, setItems] = useState([]); // { name, state, text }
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState([]);
@@ -33,7 +35,54 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
     return () => window.removeEventListener('beforeunload', warn);
   }, [busy]);
 
+  // Anfangs nach Dateiname, das entspricht meistens der Reihenfolge der Aufnahmen. Später ergänzte Seiten kommen ans Ende.
+  function togglePages(on) {
+    if (on) setFiles(sortPages(files));
+    setAsPages(on);
+  }
+  function addPages(e) {
+    const more = [...e.target.files];
+    e.target.value = '';
+    if (!more.length) return;
+    setFiles([...(asPages ? files : sortPages(files)), ...more]);
+    setAsPages(true);
+  }
+  const removePage = (i) => {
+    const rest = files.filter((_, n) => n !== i);
+    setFiles(rest);
+    if (rest.length < 2) setAsPages(false);
+  };
+
+  async function uploadPages() {
+    setBusy(true);
+    const name = `${files[0].name} und ${files.length === 2 ? '1 weitere Seite' : `${files.length - 1} weitere Seiten`}`;
+    const set = (state, text) => setItems([{ name, state, text }]);
+    set('busy', 'wird gelesen …');
+    let keep = false;
+    try {
+      const pages = await fitPages(files);
+      if (total(pages) > MAX_PAGES_BYTES) throw new Error('Die Seiten sind zusammen grösser als 22 MB.');
+      const fd = new FormData();
+      for (const p of pages) fd.append('files', p);
+      const r = await api('/api/documents/pages', { method: 'POST', body: fd });
+      set('done', `als ein Befund gelesen, ${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
+    } catch (e) {
+      const d = e.data?.duplicate;
+      if (d) set('dup', `Schon vorhanden (${d.doc_date ? `Befund vom ${fmtDate(d.doc_date)}` : d.filename}), nicht nochmal gelesen`);
+      else set('error', `Fehler: ${e.message}`);
+      keep = !d; // Auswahl und Reihenfolge für einen neuen Versuch behalten
+    }
+    onDone();
+    if (!keep) {
+      setFiles([]);
+      setAsPages(false);
+      if (input.current) input.current.value = '';
+    }
+    setBusy(false);
+  }
+
   async function upload() {
+    if (asPages) return uploadPages();
     setBusy(true);
     const set = (i, state, text) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, state, text } : x)));
     setItems(files.map((f) => ({ name: f.name, state: 'wait', text: 'wartet' })));
@@ -71,12 +120,26 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
 
   return (
     <Card title="Befunde hochladen" icon={<Upload size={16} />}>
-      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Den PDF-Export aus Ornament liest das Portal ohne KI ein. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
+      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Fotos mehrerer Seiten lassen sich zu einem Befund zusammenfassen. Den PDF-Export aus Ornament liest das Portal ohne KI ein. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
       <div className="row">
-        {files.length > 0 && files === initialFiles
+        {files.length > 0 && initialFiles.length > 0
           ? <span className="small chosen">{files.map((f) => f.name).join(', ')}</span>
-          : <input ref={input} type="file" multiple aria-label="Befunde auswählen" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => { setFiles([...e.target.files]); setItems([]); }} />}
-        <button className="btn primary" onClick={upload} disabled={!files.length || busy}>{files.length > 1 ? `${files.length} Befunde einlesen` : 'Einlesen'}</button>
+          : <input ref={input} hidden={asPages} type="file" multiple aria-label="Befunde auswählen" accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={(e) => { setFiles([...e.target.files]); setAsPages(false); setItems([]); }} />}
+      </div>
+      {files.length > 1 && (
+        <fieldset className="page-mode" disabled={busy}>
+          <legend className="sr-only">Wie gehören die Dateien zusammen?</legend>
+          <label><input type="radio" name="page-mode" checked={!asPages} onChange={() => togglePages(false)} /> Jede Datei ist ein eigener Befund</label>
+          <label><input type="radio" name="page-mode" checked={asPages} onChange={() => togglePages(true)} /> Alle Dateien sind Seiten eines Befunds</label>
+        </fieldset>
+      )}
+      {asPages && <Seiten files={files} disabled={busy} onMove={(i, step) => setFiles(movePage(files, i, step))} onRemove={removePage} />}
+      <div className="row">
+        <button className="btn primary" onClick={upload} disabled={!files.length || busy}>{asPages ? `${files.length} Seiten als einen Befund einlesen` : files.length > 1 ? `${files.length} Befunde einlesen` : 'Einlesen'}</button>
+        {files.length > 0 && (
+          <label className={`btn page-add${busy ? ' off' : ''}`}><Plus size={15} /> Weitere Seite
+            <input className="sr-only" type="file" multiple accept="application/pdf,image/jpeg,image/png" disabled={busy} onChange={addPages} /></label>
+        )}
         {onGmail && <button className="btn" onClick={onGmail} disabled={busy}><Mail size={15} /> Aus Gmail importieren</button>}
       </div>
       <div role="status">
@@ -107,6 +170,34 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
       )}
     </Card>
   );
+}
+
+// ---- Seiten eines Befunds in die richtige Reihenfolge bringen ----
+function Seiten({ files, disabled, onMove, onRemove }) {
+  return (
+    <ol className="pages-list">
+      {files.map((f, i) => (
+        <li key={`${f.name}-${f.size}-${f.lastModified}`}>
+          <Miniatur file={f} />
+          <span className="page-name"><b>Seite {i + 1}</b> <span className="muted small">{f.name}</span></span>
+          <button type="button" className="icon-btn plain" disabled={disabled || i === 0} onClick={() => onMove(i, -1)} aria-label={`Seite ${i + 1} nach oben`} title="Nach oben"><ArrowUp size={18} /></button>
+          <button type="button" className="icon-btn plain" disabled={disabled || i === files.length - 1} onClick={() => onMove(i, 1)} aria-label={`Seite ${i + 1} nach unten`} title="Nach unten"><ArrowDown size={18} /></button>
+          <button type="button" className="icon-btn" disabled={disabled} onClick={() => onRemove(i)} aria-label={`Seite ${i + 1} entfernen`} title="Entfernen"><X size={18} /></button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Miniatur({ file }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!file.type.startsWith('image/')) return undefined;
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return src ? <img src={src} alt="" /> : <span className="page-pdf">PDF</span>;
 }
 
 const isNumber = (s) => /^\s*[+-]?\d+([.,]\d+)?\s*$/.test(s);

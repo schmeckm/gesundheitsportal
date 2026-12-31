@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { ClipboardCheck, CalendarClock, FolderOpen, History, Save, Trash2 } from 'lucide-react';
 import { api, post, esc, fmtDate } from './api.js';
+import { fmtPartial } from './partial-date.js';
+import { layoutTimeline, groupDots } from './timeline.js';
 import Figure, { REGION_LABEL } from './Figure.jsx';
 import { Card, chartOpts } from './cards-a.jsx';
 import { DokumentListe, BefundDetail } from './documents.jsx';
@@ -118,57 +120,42 @@ export function Checkin({ onSaved, refreshKey }) {
 
 // ---- Zeitachse ----
 const LANES = [
+  ['historie', 'Historie', '#334155'],
   ['befund', 'Befunde', '#6366f1'],
   ['einnahme', 'Medikamente', '#14b8a6'],
   ['checkin', 'Check-ins', '#f59e0b'],
   ['symptom', 'Symptome', '#e11d48'],
 ];
 
-// Ein Punkt pro Tag und Zeile, sonst verdeckt ein Eintrag den anderen
-function daysOf(items, lane) {
-  const days = new Map();
-  for (const i of items) if (i.lane === lane) days.set(i.day, [...(days.get(i.day) || []), i.label]);
-  return [...days];
-}
-
 export function Zeitachse() {
   const [items, setItems] = useState([]);
-  const scroll = useRef(null);
   const [detail, setDetail] = useState('Auf einen Punkt tippen, um Details zu sehen');
+  const [years, setYears] = useState(0); // 0 = alles
+  const scroll = useRef(null);
 
   useEffect(() => {
     api('/api/timeline').then(setItems).catch(() => {});
   }, []);
-  // Beim Öffnen steht das Neueste im Bild, ältere Einträge liegen links davon
-  useEffect(() => { if (scroll.current) scroll.current.scrollLeft = scroll.current.scrollWidth; }, [items]);
+  // Mit dem heutigen Tag beginnen, ältere Einträge liegen links davon
+  useEffect(() => { if (scroll.current) scroll.current.scrollLeft = scroll.current.scrollWidth; }, [items, years]);
 
   if (!items.length) {
     return (
       <Card title="Zeitachse: wann was angefallen ist" icon={<CalendarClock size={16} />} wide>
-        <p className="muted">Noch keine Einträge. Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
+        <p className="muted">Noch keine Einträge. Krankheitshistorie, Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
       </Card>
     );
   }
 
-  const DAY = 86400000;
-  const PX = 12;
-  const times = items.map((i) => Date.parse(i.day));
-  const min = Math.min(...times) - 7 * DAY;
-  const max = Math.max(Date.now(), ...times) + 7 * DAY;
-  const width = Math.ceil((max - min) / DAY) * PX;
-  const xOf = (t) => Math.round(((t - min) / DAY) * PX);
-
-  const months = [];
-  const m = new Date(min);
-  m.setDate(1);
-  m.setHours(0, 0, 0, 0);
-  while (m.getTime() < max) {
-    months.push({ x: xOf(m.getTime()), label: m.toLocaleDateString('de-CH', { month: 'short', year: '2-digit' }) });
-    m.setMonth(m.getMonth() + 1);
-  }
+  const { shown, spans, width, ticks, xOf } = layoutTimeline(items, years, Date.now());
 
   return (
     <Card title="Zeitachse: wann was angefallen ist" icon={<CalendarClock size={16} />} wide>
+      {spans.length > 1 && (
+        <div className="tabs tl-range" role="group" aria-label="Zeitraum">
+          {spans.map((n) => <button key={n} className={`tab${years === n ? ' on' : ''}`} aria-pressed={years === n} onClick={() => setYears(n)}>{n === 0 ? 'Alles' : n === 1 ? '1 Jahr' : `${n} Jahre`}</button>)}
+        </div>
+      )}
       <div className="tl-wrap">
         <div className="tl-names">
           <div className="sp" />
@@ -177,26 +164,23 @@ export function Zeitachse() {
         <div className="tl-scroll" ref={scroll}>
           <div style={{ width }}>
             <div className="tl-axis" style={{ width }}>
-              {months.map((mo, i) => <div key={i} className="tl-month" style={{ left: mo.x }}>{mo.label}</div>)}
+              {ticks.map((t) => <div key={t.x} className="tl-month" style={{ left: t.x }}>{t.label}</div>)}
             </div>
             {LANES.map(([key, , color]) => (
               <div key={key} className="tl-lane" style={{ width }}>
-                {daysOf(items, key).map(([day, labels]) => (
-                  <button
-                    key={day}
-                    className="tl-dot"
-                    title={labels.join(', ')}
-                    aria-label={`${fmtDate(day)}, ${labels.join(', ')}`}
-                    style={{ left: xOf(Date.parse(day)), '--dot': color }}
-                    onClick={() => setDetail(`${fmtDate(day)} · ${labels.join(' | ')}`)}
-                  />
+                {shown.filter((i) => i.lane === key && i.to).map((i, idx) => (
+                  <div key={idx} className="tl-bar" style={{ left: xOf(i.day) + 8, width: Math.max(0, xOf(i.to) - xOf(i.day)), background: color }} />
                 ))}
+                {groupDots(shown.filter((i) => i.lane === key), xOf).map((g) => {
+                  const text = g.items.map((i) => `${fmtPartial(i.date || i.day)} · ${i.label}`).join('\n');
+                  return <button key={g.x} className="tl-dot" title={text} aria-label={text} style={{ left: g.x, '--dot': color }} onClick={() => setDetail(text)} />;
+                })}
               </div>
             ))}
           </div>
         </div>
       </div>
-      <p className="muted small">{detail}</p>
+      <p className="muted small tl-detail">{detail}</p>
       <a className="link" href="/chronologie.html">Zusammenfassung für den Arzttermin öffnen</a>
     </Card>
   );
