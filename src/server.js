@@ -14,9 +14,12 @@ import { buildSeries, buildEvents } from './trends.js';
 import { draftFromExtraction, cleanDraft, findProblems, toMeasurements } from './review.js';
 import { cleanEntry, entryText } from './entries.js';
 import { notify } from './notify.js';
+import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
-import { buildSummary } from './analysis.js';
+import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
+import { findKnowledge } from './knowledge/index.js';
+import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 
 const app = express();
@@ -450,6 +453,37 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   }
 });
 
+// ---- Erklärung zu einem ausgewählten Wert ----
+// Fester Text ohne API-Aufruf. null, wenn es für den Wert noch keinen gibt.
+app.get('/api/knowledge', (req, res) => {
+  const k = findKnowledge(req.query.parameter);
+  if (!k) return res.json(null);
+  const { names, ...entry } = k;
+  res.json(entry);
+});
+
+// Persönliche Erklärung, nur auf Klick, weil sie Messungen an die Anthropic-API schickt und Guthaben kostet
+app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
+  const parameter = String(req.body?.parameter || '');
+  const rows = db
+    .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, source FROM measurements WHERE parameter = ?')
+    .all(parameter);
+  if (!rows.length) return res.status(404).json({ error: 'Zu diesem Wert gibt es keine Messungen.' });
+
+  const k = findKnowledge(parameter);
+  const basis = k ? `\n\nGrundlage (${k.source.name}):\n${[k.what, `Erhöht: ${k.high}`, `Erniedrigt: ${k.low}`, k.note].join('\n')}` : '';
+  try {
+    const reply = await callClaude({
+      system: COACH_PROMPT,
+      content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
+      maxTokens: 1500,
+    });
+    res.json({ reply });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ---- Medikamenten-Tracker ----
 app.get('/api/catalog', (req, res) => res.json(CATALOG));
 
@@ -696,6 +730,7 @@ app.get('/api/audit', (req, res) => {
 
 // ---- Auswertung (vom Code berechnet) ----
 app.get('/api/analysis', (req, res) => res.json(buildSummary()));
+app.get('/api/correlations', (req, res) => res.json(buildCorrelations()));
 app.get('/api/body', (req, res) => res.json(bodyView()));
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
@@ -840,6 +875,9 @@ function reminders() {
   const lastTsh = db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE parameter = 'TSH' AND source != 'apple'").get().d;
   if (hasThyroxin && !lastTsh) out.push('L-Thyroxin erfasst, aber noch kein TSH-Wert.');
   else if (hasThyroxin && daysSince(lastTsh) > TSH_REMINDER_DAYS) out.push(`TSH-Kontrolle seit ${daysSince(lastTsh)} Tagen fällig.`);
+
+  const backup = backupReminder();
+  if (backup) out.push(backup);
 
   return out;
 }

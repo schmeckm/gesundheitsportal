@@ -6,6 +6,7 @@ import UserMenu from './UserMenu.jsx';
 import { Verlauf, Chat, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
 import { Befund, Pruefen } from './review.jsx';
 import { Verlaeufe } from './trends.jsx';
+import { Zusammenhaenge } from './correlations.jsx';
 import { Hinzufuegen } from './add.jsx';
 import { Vitalwerte } from './vitals.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
@@ -69,6 +70,7 @@ export default function App() {
         <Verlauf key={'v' + refresh} />
         <Chat />
         <Verlaeufe key={'t' + refresh} />
+        <Zusammenhaenge key={'k' + refresh} />
         <Vitalwerte key={'w' + refresh} />
         <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} />
         <AppleHealth onDone={bump} />
@@ -76,9 +78,9 @@ export default function App() {
         <Profil />
         <Auswertung />
         <ManuellWert onSaved={bump} />
+        <Erinnerungen key={'e' + refresh} />
         <Koerper key={'b' + refresh} />
         <Checkin onSaved={bump} refreshKey={refresh} />
-        <Erinnerungen key={'e' + refresh} />
         <Zeitachse key={'z' + refresh} />
         <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
       </main>

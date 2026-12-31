@@ -1,6 +1,8 @@
 services:
   portal:
-    build: .
+    build:
+      context: .
+      target: portal
     restart: unless-stopped
     env_file: .env
     environment:
@@ -22,15 +24,32 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Manuell starten: docker compose run --rm backup
+  # Sichert automatisch, sobald das letzte Backup älter als BACKUP_INTERVAL_HOURS ist
   backup:
-    image: restic/restic:latest
+    build:
+      context: .
+      target: backup
+    # Fester Name, damit restic nach einem Abbruch die eigene Sperre erkennt
+    hostname: gesundheitsportal-backup
+    init: true
+    restart: unless-stopped
     env_file: .env
+    environment:
+      TZ: Europe/Zurich
+      DB_PATH: /data/health.db
+      SCAN_DIR: /data/scans
+      PORTAL_URL: http://portal:3000
     volumes:
-      - portal-data:/data:ro
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["restic backup /data && restic forget --keep-daily 14 --keep-weekly 8 --prune"]
-    profiles: ["backup"]
+      - portal-data:/data
+      # Zielordner auf dem Rechner. Für einen Cloud-Speicher stattdessen RESTIC_REPOSITORY setzen.
+      - "${BACKUP_DIR:-./backup}:/backup"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   portal-data:
