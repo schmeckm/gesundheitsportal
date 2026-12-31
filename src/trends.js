@@ -82,6 +82,26 @@ export function splitDaily(rows) {
   return { daily: series.sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), rest };
 }
 
+// Von Hand erfasste Vitalwerte (Tabelle entries) in die Reihen einfügen. Jeder bleibt einzeln, mit Uhrzeit.
+// value2 ist der untere Blutdruckwert.
+export function addVitals(series, entries) {
+  const list = series.map((s) => ({ ...s }));
+  for (const e of entries) {
+    let s = list.find((x) => x.parameter === e.name && x.unit === e.unit);
+    if (!s) list.push(s = { parameter: e.name, unit: e.unit, points: [] });
+    s.points = [...s.points, {
+      day: e.at,
+      value: e.value,
+      ...(e.value2 != null && { value2: e.value2 }),
+      ref_low: null,
+      ref_high: null,
+      lab: e.context ? `Von Hand, ${e.context}` : 'Von Hand',
+      out: false,
+    }].sort((a, b) => a.day.localeCompare(b.day));
+  }
+  return list;
+}
+
 // BMI aus dem Gewicht in kg und der Grösse im Profil. Ohne Grösse gibt es keinen BMI.
 export function bmiSeries(series, heightCm) {
   const m = Number(heightCm) / 100;

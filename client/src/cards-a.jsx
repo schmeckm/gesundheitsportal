@@ -101,7 +101,7 @@ export function Verlauf() {
         {rows.length ? <Line data={{ labels, datasets }} options={chartOpts} /> : <p className="muted">Noch keine Werte</p>}
       </div>
       {note && <p className="muted small">{note}</p>}
-      {other > 0 && <p className="muted small">{other === 1 ? '1 Messung' : `${other} Messungen`} in anderer Einheit {other === 1 ? 'steht' : 'stehen'} nur unter «Verläufe aller Werte».</p>}
+      {other > 0 && <p className="muted small">{other === 1 ? '1 Messung' : `${other} Messungen`} in anderer Einheit {other === 1 ? 'steht' : 'stehen'} nur unter «Alle Werte».</p>}
       {param && <Explanation key={param} param={param} rows={fits} answer={answers[param]} onAsk={explain} />}
     </Card>
   );
