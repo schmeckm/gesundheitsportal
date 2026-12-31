@@ -168,7 +168,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   // Jede Tabelle ist entweder persönlich oder steht hier bewusst als Ausnahme
   process.env.DB_PATH = path.join(dir, 'leer.db');
   const { PERSONAL } = await import('../src/db.js');
-  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['persons', 'sessions', 'users']);
+  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'persons', 'sessions', 'users']);
   for (const n of PERSONAL) assert.ok(columnsOf(db, n).includes('person_id'), n);
   assert.throws(() => db.prepare("INSERT INTO questions (text) VALUES ('x')").run(), /person_id fehlt/);
 

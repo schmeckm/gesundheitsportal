@@ -10,6 +10,7 @@ import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, isOwner } from './db.js';
 import { accountRoutes } from './accounts.js';
+import { aiCostRoutes, AiLimitError } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
@@ -230,6 +231,7 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 
 accountRoutes(app, confirmPassword);
 passkeyRoutes(app, confirmPassword);
+aiCostRoutes(app);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.
@@ -271,7 +273,9 @@ async function readDocument(docId, buffer, mime, res) {
     res.json({ id: Number(docId), status: 'review', values: draft.values.length, suggestions: draft.suggestions.length });
   } catch (err) {
     db.prepare("UPDATE main.documents SET status = 'error' WHERE person_id = person() AND id = ?").run(docId);
-    res.status(500).json({ error: err.message });
+    // Die Datei liegt schon verschlüsselt im Portal, es geht nichts verloren
+    const saved = err instanceof AiLimitError ? ' Die Datei ist gespeichert und lässt sich dann in der Liste der Befunde mit «Nochmal einlesen» auslesen.' : '';
+    res.status(err.status || 500).json({ error: err.message + saved });
   }
 }
 
@@ -769,6 +773,7 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
 
   try {
     const reply = await callClaude({
+      purpose: 'chat',
       system: COACH_PROMPT + REPORTS_PROMPT,
       content: [
         {
@@ -779,7 +784,7 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
     });
     res.json({ reply });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -804,12 +809,13 @@ app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
   const basis = k ? `\n\nGrundlage (${k.source.name}):\n${[k.what, `Erhöht: ${k.high}`, `Erniedrigt: ${k.low}`, k.note].join('\n')}` : '';
   try {
     const reply = await callClaude({
+      purpose: 'erklaerung',
       system: COACH_PROMPT,
       content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
     });
     res.json({ reply });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
