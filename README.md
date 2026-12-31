@@ -388,6 +388,8 @@ Für `npm run dev` muss der Server parallel auf Port 3000 laufen.
 | `test/` | Automatische Tests |
 | `docs/` | Bilder für diese Anleitung |
 
+Jede Zeile mit persönlichen Daten gehört einer Person. Lesen geht wie gewohnt (`FROM measurements`), die Datenbankschicht zeigt dabei nur die Daten der angemeldeten Person. Zum Schreiben `main.<tabelle>` und `person_id = person()` angeben. Die Regeln stehen in `src/db.js`, `test/persons.test.js` ruft jeden API-Weg mit fremden Kennungen auf.
+
 Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Tickets oder Screenshots. Für Tests nur erfundene Werte verwenden.
 
 ## Hinweise zu Sicherheit und Datenschutz

@@ -7,40 +7,6 @@ import { parsePartial, formatPartial, rangeProblems, compatible } from './partia
 
 // Überblick: Krankheitshistorie (Diagnosen, Eingriffe, Ereignisse) und Empfehlungen.
 // Einträge trägt man selbst ein oder bestätigt sie aus einem Arztbericht (reports.js), das Portal leitet keine Diagnosen aus Werten ab.
-db.exec(`
-CREATE TABLE IF NOT EXISTS diagnoses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  status TEXT NOT NULL,
-  since_year INTEGER
-);
--- Nur die letzte Fassung (id = 1)
-CREATE TABLE IF NOT EXISTS recommendations (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  created_at TEXT NOT NULL,
-  fingerprint TEXT NOT NULL,
-  items TEXT NOT NULL
-);
-`);
-
-// Nachrüsten: Verweis auf den Arztbericht, aus dem die Diagnose übernommen wurde
-const cols = db.prepare('PRAGMA table_info(diagnoses)').all().map((c) => c.name);
-for (const [col, type] of [['document_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['source_label', 'TEXT'], ['source_day', 'TEXT'], ['quote', 'TEXT']]) {
-  if (!cols.includes(col)) db.exec(`ALTER TABLE diagnoses ADD COLUMN ${col} ${type}`);
-}
-
-// Nachrüsten: Krankheitshistorie. kind = diagnose, eingriff oder ereignis, nur Diagnosen haben einen Status (sonst leer).
-// begin_on und end_on siehe partial-date.js. begin_on ersetzt since_year, die alte Spalte wird nicht mehr gelesen.
-if (!cols.includes('begin_on')) {
-  db.transaction(() => db.exec(`
-    ALTER TABLE diagnoses ADD COLUMN kind TEXT NOT NULL DEFAULT 'diagnose';
-    ALTER TABLE diagnoses ADD COLUMN end_on TEXT;
-    ALTER TABLE diagnoses ADD COLUMN note TEXT;
-    ALTER TABLE diagnoses ADD COLUMN begin_on TEXT;
-    UPDATE diagnoses SET begin_on = CAST(since_year AS TEXT) WHERE since_year IS NOT NULL;
-  `))();
-}
-
 export const HISTORY_KIND = { diagnose: 'Erkrankung', eingriff: 'Eingriff', ereignis: 'Ereignis' };
 export const DIAGNOSIS_STATUS = { bestaetigt: 'ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'früher' };
 const CATEGORIES = ['lebensstil', 'ernaehrung', 'aktivitaet'];
@@ -128,7 +94,7 @@ export function checkReply(text, input) {
 
 function overview() {
   const input = buildInput();
-  const row = db.prepare('SELECT created_at, fingerprint, items FROM recommendations WHERE id = 1').get();
+  const row = db.prepare('SELECT created_at, fingerprint, items FROM recommendations').get();
   return {
     diagnoses: listDiagnoses(),
     events: listHistory().filter((d) => d.kind !== 'diagnose'),
@@ -139,7 +105,7 @@ function overview() {
   };
 }
 
-const logChange = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES ('diagnosis', ?, ?, ?, ?, ?, 'manuell')");
+const logChange = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES ('diagnosis', ?, ?, ?, ?, ?, 'manuell', person())");
 
 const zurichToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
 
@@ -180,8 +146,8 @@ export const historyChanges = (old, next) => Object.entries(AUDIT).map(([field, 
 const describe = (d) => [HISTORY_KIND[d.kind], DIAGNOSIS_STATUS[d.status], formatPartial(d.begin_on)].filter(Boolean).join(', ');
 
 const COLS = ['kind', 'name', 'status', 'begin_on', 'end_on', 'note', 'document_id', 'source_label', 'source_day', 'quote'];
-const insertRow = db.prepare(`INSERT INTO diagnoses (${COLS.join(', ')}) VALUES (${COLS.map((c) => `@${c}`).join(', ')})`);
-const updateRow = db.prepare(`UPDATE diagnoses SET ${COLS.map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`);
+const insertRow = db.prepare(`INSERT INTO main.diagnoses (${COLS.join(', ')}, person_id) VALUES (${COLS.map((c) => `@${c}`).join(', ')}, person())`);
+const updateRow = db.prepare(`UPDATE main.diagnoses SET ${COLS.map((c) => `${c} = @${c}`).join(', ')} WHERE person_id = person() AND id = @id`);
 export const insertHistory = (d) => insertRow.run(d).lastInsertRowid;
 export const updateHistory = (id, d) => updateRow.run({ ...d, id });
 
@@ -214,7 +180,7 @@ overviewRouter.delete('/diagnoses/:id', (req, res) => {
   const old = findDiagnosis(req.params.id);
   if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
   db.transaction(() => {
-    db.prepare('DELETE FROM diagnoses WHERE id = ?').run(old.id);
+    db.prepare('DELETE FROM main.diagnoses WHERE person_id = person() AND id = ?').run(old.id);
     logChange.run(old.id, old.name, 'gelöscht', describe(old), null);
   })();
   res.json(overview());
@@ -243,8 +209,8 @@ overviewRouter.post('/recommendations', async (req, res) => {
     }
     if (!result.items.length) return res.status(502).json({ error: 'Es kam keine brauchbare Empfehlung zurück. Bitte noch einmal versuchen.' });
     db.prepare(`
-      INSERT INTO recommendations (id, created_at, fingerprint, items) VALUES (1, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET created_at = excluded.created_at, fingerprint = excluded.fingerprint, items = excluded.items
+      INSERT INTO main.recommendations (created_at, fingerprint, items, person_id) VALUES (?, ?, ?, person())
+      ON CONFLICT(person_id) DO UPDATE SET created_at = excluded.created_at, fingerprint = excluded.fingerprint, items = excluded.items
     `).run(new Date().toISOString(), fingerprint(input), JSON.stringify(result));
     res.json(overview());
   } catch (err) {
@@ -255,6 +221,6 @@ overviewRouter.post('/recommendations', async (req, res) => {
 });
 
 overviewRouter.delete('/recommendations', (req, res) => {
-  db.prepare('DELETE FROM recommendations').run();
+  db.prepare('DELETE FROM main.recommendations WHERE person_id = person()').run();
   res.json(overview());
 });

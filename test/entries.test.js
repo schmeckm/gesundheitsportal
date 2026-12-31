@@ -47,7 +47,7 @@ test('Erfassen, ändern, löschen und Verlauf', async (t) => {
   assert.equal((await call('/api/entries', bp('120', '80'))).status, 401);
   cookie = (await call('/api/login', { username: 'test', password: 'erstes-passwort' })).headers.get('set-cookie').split(';')[0];
   db = new Database(env.DB_PATH);
-  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source) VALUES ('2020-01-01', 'Gewicht', 70, 'kg', 'apple')").run();
+  db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source, person_id) VALUES ('2020-01-01', 'Gewicht', 70, 'kg', 'apple', 1)").run();
 
   const { id } = await json('/api/entries', bp('120', '80'));
   await json('/api/entries', { kind: 'vital', name: 'Gewicht', at: AT, unit: 'kg', value: '71' });

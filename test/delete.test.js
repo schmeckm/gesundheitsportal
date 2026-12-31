@@ -28,10 +28,10 @@ test('Befunde und Werte einzeln und gesammelt löschen', async (t) => {
   const scan = (id) => path.join(scans, `${id}.enc`);
   for (let id = 1; id <= 4; id++) {
     fs.writeFileSync(scan(id), 'x');
-    db.prepare("INSERT INTO documents (id, filename, mime, stored_path, doc_date, status) VALUES (?, 'test.pdf', 'application/pdf', ?, '2020-01-01', 'done')").run(id, scan(id));
-    for (const p of ['Testwert A', 'Testwert B']) db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value) VALUES (?, '2020-01-01', ?, 1)").run(id, p);
+    db.prepare("INSERT INTO documents (id, filename, mime, stored_path, doc_date, status, person_id) VALUES (?, 'test.pdf', 'application/pdf', ?, '2020-01-01', 'done', 1)").run(id, scan(id));
+    for (const p of ['Testwert A', 'Testwert B']) db.prepare("INSERT INTO measurements (document_id, measured_on, parameter, value, person_id) VALUES (?, '2020-01-01', ?, 1, 1)").run(id, p);
   }
-  const manual = db.prepare("INSERT INTO measurements (measured_on, parameter, value, source) VALUES ('2020-01-01', 'Testwert A', 1, 'manuell')").run().lastInsertRowid;
+  const manual = db.prepare("INSERT INTO measurements (measured_on, parameter, value, source, person_id) VALUES ('2020-01-01', 'Testwert A', 1, 'manuell', 1)").run().lastInsertRowid;
 
   // Ohne Anmeldung und mit ungültiger Auswahl passiert nichts
   assert.equal((await call('/api/documents/delete', { ids: [1] })).status, 401);

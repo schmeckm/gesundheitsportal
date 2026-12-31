@@ -5,35 +5,6 @@ import { parsePartial, formatPartial, isBefore, compatible } from './partial-dat
 
 // Arztberichte: Diagnosen, Medikamente und empfohlene Kontrollen, die in der Prüfansicht einzeln bestätigt wurden.
 // Der Verweis (Bericht, Datum, Textstelle) bleibt auch stehen, wenn der Bericht später gelöscht wird.
-db.exec(`
-CREATE TABLE IF NOT EXISTS medications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  dose TEXT,
-  status TEXT NOT NULL,
-  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
-  source_label TEXT,
-  source_day TEXT,
-  quote TEXT
-);
-CREATE TABLE IF NOT EXISTS checkups (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  due_on TEXT,
-  done_on TEXT,
-  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
-  source_label TEXT,
-  source_day TEXT,
-  quote TEXT
-);
-`);
-
-// Nachrüsten: fester Termin mit Uhrzeit und Notiz. reminded_for = Termin, für den der Telegram-Hinweis schon raus ist.
-const checkupCols = db.prepare('PRAGMA table_info(checkups)').all().map((c) => c.name);
-for (const col of ['due_time', 'note', 'reminded_for']) {
-  if (!checkupCols.includes(col)) db.exec(`ALTER TABLE checkups ADD COLUMN ${col} TEXT`);
-}
-
 const MED_STATUS = { aktuell: 'aktuell', abgesetzt: 'abgesetzt' };
 const REMIND_DAYS = 14; // so früh vor dem Termin erscheint eine Kontrolle bei den Erinnerungen
 const CHAT_REPORTS = 20;
@@ -105,16 +76,16 @@ export function applySuggestions(docId, draft, log) {
       const old = listMedications().find((m) => same(m.name, s.name));
       if (old) {
         const dose = s.dose || old.dose;
-        db.prepare('UPDATE medications SET dose = ?, status = ?, document_id = ?, source_label = ?, source_day = ?, quote = ? WHERE id = ?').run(dose, s.status, ...src, s.quote, old.id);
+        db.prepare('UPDATE main.medications SET dose = ?, status = ?, document_id = ?, source_label = ?, source_day = ?, quote = ? WHERE person_id = person() AND id = ?').run(dose, s.status, ...src, s.quote, old.id);
         if (dose !== old.dose) log.run('medication', old.id, old.name, 'Dosis', old.dose, dose);
         if (old.status !== s.status) log.run('medication', old.id, old.name, 'Status', old.status, s.status);
       } else {
-        const id = db.prepare('INSERT INTO medications (name, dose, status, document_id, source_label, source_day, quote) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        const id = db.prepare('INSERT INTO main.medications (name, dose, status, document_id, source_label, source_day, quote, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, person())')
           .run(s.name, s.dose || null, s.status, ...src, s.quote).lastInsertRowid;
         log.run('medication', id, s.name, 'neu', null, `${[s.dose, s.status].filter(Boolean).join(', ')} (${from})`);
       }
     } else {
-      const id = db.prepare('INSERT INTO checkups (name, due_on, document_id, source_label, source_day, quote) VALUES (?, ?, ?, ?, ?, ?)')
+      const id = db.prepare('INSERT INTO main.checkups (name, due_on, document_id, source_label, source_day, quote, person_id) VALUES (?, ?, ?, ?, ?, ?, person())')
         .run(s.name, s.due || null, ...src, s.quote).lastInsertRowid;
       log.run('checkup', id, s.name, 'neu', null, `${s.due ? `fällig am ${deDay(s.due)}` : 'ohne Termin'} (${from})`);
     }
@@ -148,7 +119,7 @@ export function chatReports() {
 export const reportsRouter = express.Router();
 const json = express.json({ limit: '1kb' });
 export const items = () => ({ medications: listMedications(), checkups: listCheckups() });
-const logChange = db.prepare("INSERT INTO audit_log (entity, entity_id, parameter, field, old_value, new_value, source) VALUES (?, ?, ?, ?, ?, ?, 'manuell')");
+const logChange = db.prepare("INSERT INTO main.audit_log (entity, entity_id, parameter, field, old_value, new_value, source, person_id) VALUES (?, ?, ?, ?, ?, ?, 'manuell', person())");
 
 reportsRouter.get('/chat/reports', (req, res) => res.json(chatReports()));
 reportsRouter.get('/report-items', (req, res) => res.json(items()));
@@ -160,7 +131,7 @@ reportsRouter.put('/medications/:id', json, (req, res) => {
   if (!Object.hasOwn(MED_STATUS, status)) return res.status(400).json({ error: 'Unbekannter Status' });
   if (status !== old.status) {
     db.transaction(() => {
-      db.prepare('UPDATE medications SET status = ? WHERE id = ?').run(status, old.id);
+      db.prepare('UPDATE main.medications SET status = ? WHERE person_id = person() AND id = ?').run(status, old.id);
       logChange.run('medication', old.id, old.name, 'Status', old.status, status);
     })();
   }
@@ -174,7 +145,7 @@ reportsRouter.put('/checkups/:id', json, (req, res) => {
   if (typeof done !== 'boolean') return res.status(400).json({ error: 'Ungültige Angabe' });
   if (done !== !!old.done_on) {
     db.transaction(() => {
-      db.prepare('UPDATE checkups SET done_on = ? WHERE id = ?').run(done ? today() : null, old.id);
+      db.prepare('UPDATE main.checkups SET done_on = ? WHERE person_id = person() AND id = ?').run(done ? today() : null, old.id);
       logChange.run('checkup', old.id, old.name, 'Status', done ? 'offen' : 'erledigt', done ? 'erledigt' : 'offen');
     })();
   }
@@ -186,7 +157,7 @@ for (const [route, entity] of [['medications', 'medication'], ['checkups', 'chec
     const old = db.prepare(`SELECT id, name FROM ${route} WHERE id = ?`).get(req.params.id);
     if (!old) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
     db.transaction(() => {
-      db.prepare(`DELETE FROM ${route} WHERE id = ?`).run(old.id);
+      db.prepare(`DELETE FROM main.${route} WHERE person_id = person() AND id = ?`).run(old.id);
       logChange.run(entity, old.id, old.name, 'gelöscht', null, null);
     })();
     res.json(items());
