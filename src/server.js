@@ -1,4 +1,5 @@
 import express from 'express';
+import { overviewRouter } from './diagnoses.js';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
@@ -751,6 +752,9 @@ app.get('/api/audit', (req, res) => {
 app.get('/api/analysis', (req, res) => res.json(buildSummary()));
 app.get('/api/correlations', (req, res) => res.json(buildCorrelations()));
 app.get('/api/body', (req, res) => res.json(bodyView()));
+
+// ---- Überblick: Diagnosen und Empfehlungen ----
+app.use('/api', overviewRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
 const CHECK_REGIONS = ['kopf', 'hals', 'nacken', 'schulter', 'brust', 'bauch', 'rücken', 'kreuz', 'gesäß', 'arme', 'beine', 'knie'];
