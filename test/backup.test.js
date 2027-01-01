@@ -90,7 +90,9 @@ test('Sichern bei laufendem Portal und vollständig wiederherstellen', { skip: !
   assert.match(cli(['jetzt'], { RESTIC_PASSWORD: 'falsch' }).out, /RESTIC_PASSWORD passt nicht/);
   assert.match(status().error, /passt nicht/);
   const otherKey = { APP_ENCRYPTION_KEY: Buffer.alloc(32, 2).toString('base64') };
-  assert.match(cli(['pruefen'], otherKey).out, /2 von 2 Scans lassen sich nicht entschlüsseln/);
+  const wrong = cli(['pruefen'], otherKey);
+  assert.equal(wrong.ok, false);
+  assert.match(wrong.out, /Datenbank im Backup.*Schlüssel passt nicht/);
   assert.match(cli(['wiederherstellen']).out, /Portal läuft noch/);
 
   // Nach dem Backup geht etwas verloren und etwas kommt dazu

@@ -125,7 +125,7 @@ function checkDatabase(file) {
     return db.prepare("SELECT stored_path FROM documents WHERE stored_path != ''").all().map((d) => path.basename(d.stored_path));
   } catch (err) {
     console.error(err.message);
-    throw new BackupError('Die Datenbank im Backup ist beschädigt oder fehlt.');
+    throw new BackupError('Die Datenbank im Backup fehlt, ist beschädigt oder der Schlüssel passt nicht.');
   } finally {
     db?.close();
   }
