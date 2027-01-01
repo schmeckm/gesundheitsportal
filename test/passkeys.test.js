@@ -50,7 +50,7 @@ test('Passkey einrichten, anmelden, missbrauchen und entfernen', async (t) => {
   await start();
 
   const post = async (p, body = {}, { cookie = '', origin = URL_ } = {}) => {
-    const r = await fetch(URL_ + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin }, body: JSON.stringify(body) });
+    const r = await fetch(URL_ + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) });
     return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], body: await r.json() };
   };
   const get = async (p, cookie = '') => { const r = await fetch(URL_ + p, { headers: { cookie } }); return { status: r.status, body: await r.json() }; };

@@ -14,7 +14,8 @@ import { aiCostRoutes, AiLimitError } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
-import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN } from './config.js';
+import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN, TRUST_PROXY } from './config.js';
+import { securityHeaders, blockForeign, attemptLimiter } from './protection.js';
 import { extractDocument, callClaude } from './extract.js';
 import { readOrnament, OrnamentError } from './ornament.js';
 import { compare, markDuplicates, adoptNames } from './duplicates.js';
@@ -41,6 +42,9 @@ import { gmailRoutes } from './gmail.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
 const app = express();
+app.disable('x-powered-by');
+// Erst damit gelten die Angaben des vorgeschalteten Proxys zu Adresse und https (config.js)
+app.set('trust proxy', TRUST_PROXY);
 
 // Start mit klarer Meldung abbrechen, wenn Pflichtwerte fehlen (statt später im Betrieb zu scheitern)
 exitOnErrors(checkConfig(db.prepare('SELECT COUNT(*) AS n FROM users').get().n));
@@ -61,6 +65,10 @@ const upload = multer({
 const COOKIE = 'gp_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';
+const secure = (req) => COOKIE_SECURE || req.secure;
+app.use(securityHeaders({ pages: ['public/chronologie.html'], secure }));
+// Daten nie im Zwischenspeicher von Browser oder Proxy ablegen, Schreiben nur von der eigenen Seite aus
+app.use('/api', (req, res, next) => { res.set('cache-control', 'private, no-store'); next(); }, blockForeign);
 const DUMMY_HASH = bcrypt.hashSync('dummy-passwort', 12);
 
 // Erster Benutzer kommt aus APP_USER/APP_PASSWORD, solange es noch keinen gibt
@@ -86,14 +94,10 @@ function currentUser(req) {
     .get(sha256(token), Date.now()) || null;
 }
 
-// Fehlversuche pro IP: 5 in 15 Minuten
-const failures = new Map();
-function tooManyFailures(ip) {
-  const cutoff = Date.now() - 15 * 60 * 1000;
-  const list = (failures.get(ip) || []).filter((t) => t > cutoff);
-  failures.set(ip, list);
-  return list.length >= 5;
-}
+// Fehlversuche in 15 Minuten: 5 pro Adresse. Pro Konto 30 pro Stunde, falls jemand viele Adressen benutzt. Der Passkey geht dann weiterhin.
+const byAddress = attemptLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+const byAccount = attemptLimiter({ max: 30, windowMs: 60 * 60 * 1000 });
+const TOO_MANY = { error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' };
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
@@ -105,20 +109,23 @@ app.get('/api/me', (req, res) => {
   res.json(me(user));
 });
 
-app.post('/api/login', express.json({ limit: '1kb' }), (req, res) => {
-  const ip = req.ip;
-  if (tooManyFailures(ip)) {
-    return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' });
-  }
+app.post('/api/login', express.json({ limit: '1kb' }), async (req, res) => {
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '');
-  const user = username ? db.prepare('SELECT username, pass_hash, person_id, must_change FROM users WHERE username = ?').get(username) : null;
-  const ok = bcrypt.compareSync(password, user ? user.pass_hash : DUMMY_HASH) && !!user;
-  if (!ok) {
-    failures.set(ip, [...(failures.get(ip) || []), Date.now()]);
-    return res.status(401).json({ error: 'Benutzername oder Passwort falsch' });
+  // Vor der Prüfung zählen, sonst rutschen viele gleichzeitige Versuche durch. Bei Erfolg wird es zurückgenommen.
+  const undo = byAddress.take(req.ip);
+  const undoAccount = undo && byAccount.take(username.toLowerCase());
+  if (!undoAccount) {
+    undo?.();
+    return res.status(429).json(TOO_MANY);
   }
-
+  const user = username ? db.prepare('SELECT username, pass_hash, person_id, must_change FROM users WHERE username = ?').get(username) : null;
+  const ok = await bcrypt.compare(password, user ? user.pass_hash : DUMMY_HASH) && !!user;
+  if (!ok) return res.status(401).json({ error: 'Benutzername oder Passwort falsch' });
+  // Während der Prüfung könnte das Passwort geändert oder das Konto gelöscht worden sein
+  if (db.prepare('SELECT pass_hash FROM users WHERE username = ?').get(username)?.pass_hash !== user.pass_hash) return res.status(401).json({ error: 'Benutzername oder Passwort falsch' });
+  undo();
+  undoAccount();
   startSession(res, user);
 });
 
@@ -133,22 +140,22 @@ function startSession(res, user) {
     sameSite: 'strict',
     path: '/',
     maxAge: SESSION_MS,
-    secure: COOKIE_SECURE,
+    secure: secure(res.req),
   });
   res.json(me(user));
 }
 passkeyLogin(app, {
   startSession,
   guard: {
-    blocked: (req, res) => tooManyFailures(req.ip) && !!res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' }),
-    failed: (req) => failures.set(req.ip, [...(failures.get(req.ip) || []), Date.now()]),
+    blocked: (req, res) => byAddress.full(req.ip) && !!res.status(429).json(TOO_MANY),
+    failed: (req) => { byAddress.take(req.ip); },
   },
 });
 
 app.post('/api/logout', (req, res) => {
   const token = cookieValue(req);
   if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token));
-  res.clearCookie(COOKIE, { path: '/', sameSite: 'strict', secure: COOKIE_SECURE });
+  res.clearCookie(COOKIE, { path: '/', sameSite: 'strict', secure: secure(req) });
   res.json({ ok: true });
 });
 
@@ -199,13 +206,13 @@ app.use('/api', (req, res, next) => {
 const MIN_PASSWORD = 10;
 // Eigenes Passwort nochmal prüfen. Antwortet bei einem Fehler selbst.
 function confirmPassword(req, res, password = String(req.body?.password || ''), message = 'Dein Passwort stimmt nicht.') {
-  if (tooManyFailures(req.ip)) {
-    res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' });
+  if (byAddress.full(req.ip)) {
+    res.status(429).json(TOO_MANY);
     return false;
   }
   const { pass_hash: hash } = db.prepare('SELECT pass_hash FROM users WHERE username = ?').get(req.user);
   if (bcrypt.compareSync(password, hash)) return true;
-  failures.set(req.ip, [...(failures.get(req.ip) || []), Date.now()]);
+  byAddress.take(req.ip);
   // 403 statt 401, damit die Oberfläche die laufende Sitzung nicht beendet
   res.status(403).json({ error: message });
   return false;
@@ -414,7 +421,8 @@ app.get('/api/documents/:id/file', (req, res) => {
   if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
   try {
     const file = readScan(doc);
-    res.set({ 'content-type': doc.mime, 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+    // Die strenge Regel der Seiten würde die PDF-Anzeige mancher Browser stören, hier reicht der Schutz vor fremden Rahmen
+    res.set({ 'content-security-policy': "frame-ancestors 'self'", 'content-type': doc.mime, 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
     res.send(file);
   } catch {
     res.status(500).json({ error: 'Der Scan ist nicht lesbar.' });

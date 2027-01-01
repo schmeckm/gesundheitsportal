@@ -19,6 +19,16 @@ if (IMPORT_TOKEN && !/^[\w.~+/=-]{32,}$/.test(IMPORT_TOKEN)) {
   errors.push('IMPORT_TOKEN braucht mindestens 32 Zeichen, ohne Leer- und Sonderzeichen. Neu erzeugen mit: openssl rand -hex 32');
 }
 
+// Anzahl eigener Proxys vor dem Portal, zum Beispiel 1 für Tailscale Serve oder Caddy. Ohne Eintrag glaubt das Portal keinem X-Forwarded-Kopf,
+// denn den könnte sonst jeder fälschen und so die Sperre nach Fehlversuchen umgehen.
+export const TRUST_PROXY = (() => {
+  const raw = (process.env.TRUST_PROXY || '').trim();
+  if (!raw || raw === '0') return false;
+  if (/^[1-5]$/.test(raw)) return Number(raw);
+  errors.push('TRUST_PROXY muss die Anzahl der Proxys vor dem Portal sein, also meistens 1. Ohne Proxy leer lassen.');
+  return false;
+})();
+
 // userCount: Anzahl bereits angelegter Benutzer. Beim ersten Start braucht es APP_USER und APP_PASSWORD.
 export function checkConfig(userCount) {
   const out = [...errors];
@@ -27,6 +37,7 @@ export function checkConfig(userCount) {
   if (userCount === 0 && !(process.env.APP_USER && process.env.APP_PASSWORD)) {
     out.push('APP_USER und APP_PASSWORD fehlen. Sie legen beim ersten Start den Benutzer an.');
   }
+  else if (userCount === 0 && process.env.APP_PASSWORD.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
   return out;
 }
 
