@@ -277,6 +277,7 @@ Vor dem Start ein Volume auf `/data` legen und diese Variablen setzen:
 | `APP_SETUP` | Optional `generate`, falls Benutzername und Passwort beim ersten Start fehlen. |
 | `COOKIE_SECURE` | `true`, weil Railway HTTPS bereitstellt. |
 | `TRUST_PROXY` | `1`, weil Railway einen Proxy davor hat. |
+| `DB_JOURNAL_MODE` | `DELETE` auf Railway. Lokal bleibt der Standard `WAL`. |
 
 `APP_USER` und `APP_PASSWORD` allein reichen nicht. Ohne gültigen `APP_ENCRYPTION_KEY` startet das Portal nicht. Railway Free ist für echte Akten zu knapp, weil das Volume 0,5 GB hat und der Dienst bei Nichtbenutzung schläft. Weitere Punkte stehen in [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Die übrigen Variablen stehen in [`.env.example`](.env.example).
 
