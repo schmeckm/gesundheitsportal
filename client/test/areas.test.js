@@ -18,3 +18,31 @@ test('Jeder Unterpunkt hat eine Karte', () => {
     for (const [sub] of tabs || [['']]) assert.ok(app.includes(`'${id}/${sub}':`), `${id}/${sub}`);
   }
 });
+
+test('Das Heimakte-Zeichen führt zur Übersicht', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.match(app, /className="brand"[\s\S]*href="#"/);
+  assert.match(app, /aria-label="Zur Übersicht"/);
+});
+
+test('Der Chat heisst Akte fragen', () => {
+  assert.equal(AREAS.find((a) => a.id === 'assistant').label, 'Akte fragen');
+  const chat = fs.readFileSync(new URL('../src/cards-a.jsx', import.meta.url), 'utf8');
+  assert.match(chat, /title="Akte fragen"/);
+  assert.doesNotMatch(chat, /Dr\. Assistant/);
+});
+
+test('Handy verbinden bleibt ausgeblendet, solange die native App fehlt', () => {
+  const menu = fs.readFileSync(new URL('../src/UserMenu.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(menu, /Handy verbinden/);
+});
+
+test('Apple Health erklärt Datei und Push für Einsteiger', () => {
+  const help = fs.readFileSync(new URL('../src/apple-weg.jsx', import.meta.url), 'utf8');
+  const settings = fs.readFileSync(new URL('../src/settings.jsx', import.meta.url), 'utf8');
+  const card = fs.readFileSync(new URL('../src/cards-a.jsx', import.meta.url), 'utf8');
+  assert.match(help, /holt die Werte nicht vom iPhone/);
+  assert.match(help, /127\.0\.0\.1/);
+  assert.match(settings, /<AppleWeg \/>/);
+  assert.match(card, /Wie kommen die Werte hierher/);
+});

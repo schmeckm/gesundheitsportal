@@ -50,7 +50,7 @@ function Empfehlungen({ rec }) {
 
 function plural(n, one, many) { return n === 1 ? `1 ${one}` : `${n} ${many}`; }
 
-// ---- Krankheitshistorie (part = historie, Bereich «Akte») und Empfehlungen (part = empfehlungen, Bereich «Assistant») ----
+// ---- Krankheitshistorie (part = historie, Bereich «Akte») und Empfehlungen (part = empfehlungen, Bereich «Akte fragen») ----
 export function Ueberblick({ part, refreshKey, onChange }) {
   const card = part === 'historie'
     ? { title: 'Krankheitshistorie', icon: <HeartPulse size={16} />, wide: true }

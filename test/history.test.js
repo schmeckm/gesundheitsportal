@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { parsePartial, formatPartial, firstDay, lastDay, isBefore, compatible, rangeProblems } from '../src/partial-date.js';
 import { draftFromExtraction, cleanDraft } from '../src/review.js';

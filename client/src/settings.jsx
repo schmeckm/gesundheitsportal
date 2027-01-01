@@ -1,12 +1,259 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Settings, X } from 'lucide-react';
-import { api, fmtDate, put } from './api.js';
+import { api, fmtDate, post, put } from './api.js';
 import { Formel } from './formula.jsx';
 import { Betreiber } from './privacy.jsx';
+import { AppleWeg } from './apple-weg.jsx';
 import './accounts.css';
 import './settings.css';
 
 const usd = (n) => `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
+const when = (ms) => (ms ? new Date(ms).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) : null);
+
+// ---- Was dieser Stand kann. Die native App kommt später. ----
+function DieserStand() {
+  return (
+    <section className="model-form">
+      <fieldset>
+        <legend>Dieser Stand</legend>
+        <p className="muted small">Kernfunktionen in diesem Release, im Browser oder als Web-App auf dem Handy. Wer das Portal auf dem eigenen Server startet, richtet es selbst ein. Der Betreiber muss dafür nicht dabei sein.</p>
+        <ul className="stand-list small">
+          <li>Befunde hochladen, prüfen und als Verlauf sehen</li>
+          <li>Eigene Konten für die Familie, Passwort vergessen</li>
+          <li>Apple Health: Datei im Browser hochladen. Das geht auch, wenn das Portal nur auf diesem PC läuft.</li>
+          <li>Steht der KI-Schlüssel in der .env, gilt er für alle Konten. Fehlt er, trägt ihn ein Admin hier ein. Health Auto Export schaltest du hier ein. Das Handy muss das Portal dafür erreichen.</li>
+          <li>Die native App für iPhone und Android kommt später. Bis dahin reicht der Browser. «Vom Telefon übernehmen» gibt es erst in der App.</li>
+        </ul>
+      </fieldset>
+    </section>
+  );
+}
+
+// ---- KI-Schlüssel: nach dem Start eintragen, ohne die .env nochmal zu öffnen ----
+function KiSchluessel() {
+  const [data, setData] = useState(null);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/api/admin/ai-key').then(setData).catch((e) => setError(e.message)); }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      setData(await put('/api/admin/ai-key', { key: value }));
+      setValue('');
+      setStatus('Gespeichert. Befunde können jetzt ausgelesen werden.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clear() {
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      setData(await api('/api/admin/ai-key', { method: 'DELETE' }));
+      setStatus(data?.source === 'env' ? 'Der Eintrag in der .env gilt weiter.' : 'Schlüssel entfernt.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="model-form" onSubmit={save}>
+      {error && <div className="alert" role="alert">{error}</div>}
+      {data && (
+        <fieldset disabled={busy}>
+          <legend>KI-Schlüssel</legend>
+          <p className="muted small">Einer für die ganze Installation und alle Familienmitglieder. Nur ein Admin trägt ihn ein. Den Schlüssel holst du in der Claude Console.</p>
+          {data.source === 'env' && <p className="small">Eingetragen in der .env, endet auf {data.hint}. Er gilt für alle Konten. Zum Ändern die .env auf dem Server anpassen und neu starten.</p>}
+          {data.source === 'settings' && <p className="small">In den Einstellungen eingetragen, endet auf {data.hint}. Er gilt für alle Konten.</p>}
+          {!data.set && <p className="small">Noch kein Schlüssel. Ohne ihn speichert das Portal Befunde, liest sie aber nicht aus.</p>}
+          {data.source !== 'env' && (
+            <>
+              <label className="field"><span>Schlüssel</span>
+                <input className="input" type="password" autoComplete="off" value={value} onChange={(e) => { setValue(e.target.value); setStatus(''); }} /></label>
+              <div className="row">
+                <button className="btn primary" disabled={busy || !value.trim()}>Speichern</button>
+                {data.source === 'settings' && <button type="button" className="btn" onClick={clear}>Entfernen</button>}
+              </div>
+            </>
+          )}
+          <p className="small" role="status">{status}</p>
+        </fieldset>
+      )}
+    </form>
+  );
+}
+
+// ---- Health Auto Export: Schlüssel erzeugen, ohne die .env zu bearbeiten ----
+function HealthAutoExport() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const url = `${window.location.origin}/api/import/apple`;
+  useEffect(() => { api('/api/admin/import-apple').then(setData).catch((e) => setError(e.message)); }, []);
+
+  async function run(action, done) {
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      setData(await post('/api/admin/import-apple', { action }));
+      setStatus(done);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus(`${label} kopiert.`);
+    } catch {
+      setError('Kopieren hat nicht geklappt. Bitte den Text von Hand markieren.');
+    }
+  }
+
+  return (
+    <section className="model-form">
+      {error && <div className="alert" role="alert">{error}</div>}
+      {data && (
+        <fieldset disabled={busy}>
+          <legend>Health Auto Export</legend>
+          <AppleWeg />
+          <p className="muted small">Die App Health Auto Export schickt Tageswerte an dieses Portal. Die eigene Heimakte-App braucht es dafür nicht. Das schreibt nur die Akte der ersten Person.</p>
+          <p className="small">{data.active ? 'Eingeschaltet.' : 'Ausgeschaltet. Ohne diesen Weg bleibt der Datei-Upload im Browser.'}</p>
+          {data.active && (
+            <>
+              <p className="muted small">In Health Auto Export eine Automation «REST API» anlegen. Fürs iPhone die Tailscale-Adresse statt dieser Seite nehmen, falls du gerade localhost offen hast.</p>
+              <div className="field"><span>URL</span><code className="token">{url}</code></div>
+              <div className="row"><button type="button" className="btn" onClick={() => copy(url, 'URL')}>URL kopieren</button></div>
+              <div className="field"><span>Header Authorization</span><code className="token">Bearer {data.token}</code></div>
+              <div className="row"><button type="button" className="btn" onClick={() => copy(`Bearer ${data.token}`, 'Schlüssel')}>Schlüssel kopieren</button></div>
+              <p className="muted small">Summarize Data einschalten, Zeitgruppe Day, Date Range Default. Der Schlüssel kann nur Tageswerte schreiben, nichts lesen.</p>
+            </>
+          )}
+          <div className="row">
+            {!data.active && <button type="button" className="btn primary" onClick={() => run('enable', 'Health Auto Export ist eingeschaltet.')}>Einschalten</button>}
+            {data.active && <button type="button" className="btn" onClick={() => run('rotate', 'Neuer Schlüssel. In Health Auto Export den alten ersetzen.')}>Schlüssel erneuern</button>}
+            {data.active && <button type="button" className="btn" onClick={() => run('disable', 'Health Auto Export ist ausgeschaltet.')}>Ausschalten</button>}
+          </div>
+          <p className="small" role="status">{status}</p>
+        </fieldset>
+      )}
+    </section>
+  );
+}
+
+function Land() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  useEffect(() => { api('/api/admin/country').then(setData).catch((e) => setError(e.message)); }, []);
+  async function save(country) {
+    setError('');
+    setStatus('');
+    try {
+      setData(await put('/api/admin/country', { country }));
+      setStatus(country ? `Gespeichert. Es gilt ${country === 'de' ? 'Deutschland' : 'die Schweiz'}.` : 'Keine Landeswahl. Der bisherige Stand bleibt.');
+    } catch (e) { setError(e.message); }
+  }
+  return (
+    <section className="model-form">
+      {error && <div className="alert" role="alert">{error}</div>}
+      {data && (
+        <fieldset>
+          <legend>Land</legend>
+          <p className="muted small">Gilt für alle Konten. Steuert die Kennung im Medikationsplan: Schweiz GTIN oder Pharmacode, Deutschland PZN.</p>
+          <label><input type="radio" name="land" checked={!data.country} onChange={() => save(null)} /> Noch nicht gewählt</label>
+          <label><input type="radio" name="land" checked={data.country === 'ch'} onChange={() => save('ch')} /> Schweiz</label>
+          <label><input type="radio" name="land" checked={data.country === 'de'} onChange={() => save('de')} /> Deutschland</label>
+          <p className="small" role="status">{status}</p>
+        </fieldset>
+      )}
+    </section>
+  );
+}
+
+// ---- Letztes Backup, nur lesen. Der Dienst läuft neben dem Portal. ----
+function BackupStand() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { api('/api/admin/backup').then(setData).catch((e) => setError(e.message)); }, []);
+  return (
+    <section className="model-form">
+      {error && <div className="alert" role="alert">{error}</div>}
+      {data && (
+        <fieldset>
+          <legend>Backup</legend>
+          <p className="muted small">Der Backup-Dienst sichert Datenbank und Scans von allein. Hier siehst du, wann das zuletzt geklappt hat.</p>
+          <p className="small">{data.last ? `Zuletzt am ${when(data.last)}` : 'Noch kein Backup.'}</p>
+          {data.verified && <p className="small">Zuletzt geprüft am {when(data.verified)}</p>}
+          <p className={`small${data.problem ? ' problem' : ''}`}>{data.problem || 'In Ordnung'}</p>
+        </fieldset>
+      )}
+    </section>
+  );
+}
+
+function BackupDatei() {
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await api('/api/admin/backup/file', { blob: true });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'heimakte-backup.zip';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setStatus('Backup-Datei gespeichert. Der Inhalt ist verschlüsselt.');
+    } catch (e) { setError(e.message); }
+    setBusy(false);
+  }
+  async function restore(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const r = await api('/api/admin/backup/restore', { method: 'POST', body });
+      setStatus(r.message);
+    } catch (err) { setError(err.message); }
+    setBusy(false);
+  }
+  return (
+    <section className="model-form">
+      <fieldset>
+        <legend>Backup als Datei</legend>
+        <p className="muted small">Für den Umzug oder den Einzelcontainer. Die Datei enthält Datenbank und Scans, verschlüsselt mit dem Schlüssel des Portals. Zum Einspielen denselben APP_ENCRYPTION_KEY behalten und danach neu starten.</p>
+        {error && <div className="alert" role="alert">{error}</div>}
+        <p><button className="btn" disabled={busy} onClick={download}>Backup herunterladen</button></p>
+        <label className="field"><span>Backup einspielen</span><input type="file" accept=".zip,application/zip" disabled={busy} onChange={restore} /></label>
+        <p className="small" role="status">{status}</p>
+      </fieldset>
+    </section>
+  );
+}
 
 // ---- Einstellungen des Portals (nur Admins) ----
 export function Einstellungen({ onClose }) {
@@ -18,6 +265,12 @@ export function Einstellungen({ onClose }) {
         <h3 id="einstellungen-titel"><Settings size={17} /> Einstellungen</h3>
         <button className="icon-btn" aria-label="Schliessen" onClick={() => ref.current.close()}><X size={18} /></button>
       </div>
+      <DieserStand />
+      <Land />
+      <BackupStand />
+      <BackupDatei />
+      <KiSchluessel />
+      <HealthAutoExport />
       <KiModell />
       <ChatAnbieter />
       <Betreiber />
@@ -57,7 +310,7 @@ function KiModell() {
         <>
           <fieldset disabled={busy}>
             <legend>KI-Modell</legend>
-            <p className="muted small">Claude von Anthropic, für alle Konten: Befunde auslesen, Erklärungen, Empfehlungen und, wenn unten nichts anderes gewählt ist, der Dr. Assistant.</p>
+            <p className="muted small">Claude von Anthropic, für alle Konten: Befunde auslesen, Erklärungen, Empfehlungen und, wenn unten nichts anderes gewählt ist, Akte fragen.</p>
             {data.models.map((m) => (
               <label key={m.id}>
                 <input type="radio" name="modell" value={m.id} checked={value === m.id} onChange={() => { setValue(m.id); setStatus(''); }} />
@@ -79,7 +332,7 @@ function KiModell() {
   );
 }
 
-// ---- Anbieter für den Dr. Assistant. Vor einem Wechsel nach aussen muss die Weitergabe bestätigt werden. ----
+// ---- Anbieter für Akte fragen. Vor einem Wechsel nach aussen muss die Weitergabe bestätigt werden. ----
 function ChatAnbieter() {
   const [data, setData] = useState(null);
   const [provider, setProvider] = useState('');
@@ -122,7 +375,7 @@ function ChatAnbieter() {
     <form className="model-form" onSubmit={save}>
       {error && <div className="alert" role="alert">{error}</div>}
       <fieldset disabled={busy}>
-        <legend>Dr. Assistant</legend>
+        <legend>Akte fragen</legend>
         <p className="muted small">Wer im Chat antwortet, für alle Konten. Befunde und Arztberichte liest immer Claude.</p>
         {data.providers.map((p) => (
           <label key={p.id} className={p.ready ? '' : 'off'}>

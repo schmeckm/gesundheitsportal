@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import { parseNumber, draftFromExtraction, findProblems } from '../src/review.js';
 
 // Alle Werte sind erfunden
@@ -135,7 +135,7 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
   assert.equal(cut.status, 500);
   assert.match(cut.body.error, /abgeschnitten/);
   assert.equal((await call('GET', '/api/documents')).body.find((d) => d.id === 3).status, 'error');
-  // Dr. Assistant und Erklärung zeigen den lesbaren Teil mit Hinweis, eine leere Antwort ist ein Fehler
+  // Akte fragen und Erklärung zeigen den lesbaren Teil mit Hinweis, eine leere Antwort ist ein Fehler
   for (const [p, body] of [['/api/chat', { message: 'Test' }], ['/api/explain', { parameter: 'Testwert A' }]]) {
     fs.writeFileSync(reply, 'ABGESCHNITTENErster Teil');
     assert.match((await call('POST', p, body)).body.reply, /^Erster Teil\n\n.*bricht hier ab/);

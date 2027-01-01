@@ -5,6 +5,7 @@
 //   node src/backup.js liste              vorhandene Backups anzeigen
 //   node src/backup.js wiederherstellen   Daten aus dem Backup zurückholen (optional mit Kennung aus der Liste)
 import Database from 'better-sqlite3';
+import { openDatabase } from './sqlite.js';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { lookup } from 'node:dns/promises';
@@ -106,9 +107,9 @@ export async function snapshot(dir) {
   const scans = path.join(dir, 'scans');
   fs.mkdirSync(scans, { recursive: true, mode: 0o700 });
   linkScans(scans);
-  const db = new Database(DB_PATH, { readonly: true });
+  const db = openDatabase(DB_PATH, { readonly: true });
   try {
-    await db.backup(path.join(dir, 'health.db'), { progress: () => 0x7fffffff }); // alles in einem Schritt
+    db.prepare('VACUUM INTO ?').run(path.join(dir, 'health.db')); // alles in einem Schritt, bleibt verschlüsselt
   } finally {
     db.close();
   }
@@ -119,7 +120,7 @@ export async function snapshot(dir) {
 function checkDatabase(file) {
   let db;
   try {
-    db = new Database(file, { fileMustExist: true });
+    db = openDatabase(file, { fileMustExist: true, readonly: true });
     if (db.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('integrity_check');
     return db.prepare("SELECT stored_path FROM documents WHERE stored_path != ''").all().map((d) => path.basename(d.stored_path));
   } catch (err) {

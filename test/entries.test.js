@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import { cleanEntry } from '../src/entries.js';
 
 // Alle Werte sind erfunden
@@ -30,6 +30,8 @@ test('Eingaben prüfen', () => {
   assert.ok(ok({ kind: 'mahlzeit', name: 'Mittag', at: AT, note: 'Suppe' }));
   assert.ok(err({ kind: 'symptom', name: 'Übelkeit', at: AT }));
   assert.equal(ok({ kind: 'symptom', name: 'Übelkeit', at: AT, value: 2 }).value, 2);
+  assert.equal(ok({ kind: 'symptom', name: 'Übelkeit', at: AT, value: 2, duration: '1 Tag' }).duration, '1 Tag');
+  assert.ok(err({ kind: 'symptom', name: 'Übelkeit', at: AT, value: 2, duration: 'ewig' }));
   for (const at of ['', '2020-02-30T10:00', '2020-01-02T25:00', '2020-01-02', '2020-01-04T00:00']) assert.ok(err({ ...bp('120', '80'), at }), at);
   assert.ok(err({ kind: 'vital', name: 'constructor', at: AT, value: '1' }));
   assert.ok(err({}));
@@ -63,10 +65,20 @@ test('Erfassen, ändern, löschen und Verlauf', async (t) => {
   assert.deepEqual(v.apple.map((a) => [a.parameter, a.value]), [['Gewicht', 70]]);
   assert.deepEqual(v.manual.map((m) => [m.name, m.value, m.value2]), [['Blutdruck', 120, 80], ['Gewicht', 71, null]]);
   // Die Übersicht zeigt sie mit, ohne Referenzbereich und als «Von Hand» erkennbar
-  assert.deepEqual((await json('/api/trends')).series, [
+  const trends = (await json('/api/trends')).series;
+  assert.equal(trends[1].points[0].ids?.length, 1);
+  delete trends[1].points[0].ids;
+  assert.deepEqual(trends, [
     { parameter: 'Blutdruck', unit: 'mmHg', points: [{ day: AT, value: 120, value2: 80, ref_low: null, ref_high: null, lab: 'Von Hand', out: false }] },
     { parameter: 'Gewicht', unit: 'kg', daily: true, points: [{ day: '2020-01-01', value: 70 }, { day: AT.slice(0, 10), value: 71 }] },
   ]);
+  assert.equal((await call('/api/intakes', { dose: '1' })).status, 400);
+  const intake = await json('/api/intakes', { medication: 'Testmittel', dose: '1 mg', slot: 'morgens' });
+  assert.equal((await call(`/api/intakes/${intake.id}`, { medication: 'Testmittel', dose: '2 mg', slot: 'abends' }, 'PUT')).status, 200);
+  assert.equal((await json('/api/intakes'))[0].dose, '2 mg');
+  assert.deepEqual(await json('/api/intakes/delete', { ids: [intake.id] }), { deleted: 1 });
+  assert.equal((await call('/api/periods', { start_day: '2020-01-01' })).status, 200);
+  assert.equal((await json('/api/periods'))[0].start_day, '2020-01-01');
   assert.deepEqual((await json('/api/reminders')).filter((r) => !/Backup/.test(r)), ['Noch keine Laborwerte erfasst.']);
   assert.deepEqual(await json('/api/timeline'), [{ lane: 'symptom', day: '2020-01-02', label: 'Übelkeit · stark' }]);
 

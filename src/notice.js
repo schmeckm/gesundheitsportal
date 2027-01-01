@@ -4,12 +4,14 @@ import express from 'express';
 import { db } from './db.js';
 
 export const NOTICE = {
-  version: '2027-01-01',
+  version: '2027-01-03',
   points: [
-    { title: 'Kein Ersatz für den Arztbesuch', text: 'Das Portal ist kein Medizinprodukt. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung, auch der Dr. Assistant nicht. Er ist ein Computerprogramm.' },
+    { title: 'Kein Ersatz für den Arztbesuch', text: 'Das Portal ist kein Medizinprodukt. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung, auch Akte fragen nicht. Das ist ein Computerprogramm.' },
     { title: 'Nicht für Notfälle', text: 'Niemand überwacht deine Werte. Im Notfall rufst du die 144 an, im Ausland die Notrufnummer vor Ort. In Europa geht meist auch die 112.' },
     { title: 'Werte immer mit dem Original vergleichen', text: 'Beim Auslesen von Befunden und beim Rechnen können Fehler passieren. Es gilt, was im Original steht.' },
     { title: 'Medikamente nicht selbst ändern', text: 'Beginne, ändere oder beende keine Behandlung nur wegen einer Anzeige im Portal. Sprich zuerst mit deiner Ärztin oder deinem Arzt.' },
+    { title: 'Wo deine Daten liegen', text: 'Die Akte liegt auf dem Server, den der Betreiber betreibt, nicht in der App auf dem Telefon. Die native App speichert die Gesundheitsdaten nicht dauerhaft auf dem Gerät.' },
+    { title: 'Wie du löschst', text: 'Du kannst dein Konto selbst löschen, ausser das erste Konto. Dann verschwinden deine Einträge und Befunde. In Backups können Stände noch eine Weile bleiben, oft rund zwei Monate.' },
     { title: 'Privat betrieben', text: 'Eine Privatperson betreibt das Portal, ohne Gewähr. Es kann ausfallen oder Daten verlieren. Bewahre deine Originalbefunde selbst auf. Deine gesetzlichen Rechte bleiben bestehen.' },
   ],
 };

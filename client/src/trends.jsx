@@ -130,7 +130,7 @@ const eventPlugin = {
 
 // Grosser Verlauf unter der angetippten Zeile
 // more: zweite Quelle im selben Diagramm, zum Beispiel Eingaben von Hand neben dem Tagesmittel. Immer als Quadrate.
-function TrendChart({ s, points, step, events, min, max, more }) {
+function TrendChart({ s, points, step, events, min, max, more, onDeleted }) {
   const fmt = s.daily ? meanNum : num;
   const { data, options } = useMemo(() => {
     const short = (max - min) / DAY_MS < 105;
@@ -226,9 +226,15 @@ function TrendChart({ s, points, step, events, min, max, more }) {
       <details className="small">
         <summary>Werte als Tabelle ({table.length})</summary>
         <div className="table-wrap"><table>
-          <thead><tr><th>Datum</th><th>Wert</th>{withRef && <th>Referenz</th>}{(withRef || more) && <th>Quelle</th>}</tr></thead>
+          <thead><tr><th>Datum</th><th>Wert</th>{withRef && <th>Referenz</th>}{(withRef || more) && <th>Quelle</th>}{s.daily && <th></th>}</tr></thead>
           <tbody>{table.map(({ p, extra }, i) => (
-            <tr key={i}><td>{extra ? whenText(p.day) : stepLabel[step](p.day)}</td><td>{valueText(p, extra ? num : fmt)}{p.out ? ' ◆' : ''}{p.original && <span className="muted"> (Befund: {p.original})</span>}</td>{withRef && <td>{extra ? '–' : refText(p)}</td>}{(withRef || more) && <td>{extra ? more.label : p.lab || more?.main || '–'}</td>}</tr>
+            <tr key={i}><td>{extra ? whenText(p.day) : stepLabel[step](p.day)}</td><td>{valueText(p, extra ? num : fmt)}{p.out ? ' ◆' : ''}{p.original && <span className="muted"> (Befund: {p.original})</span>}</td>{withRef && <td>{extra ? '–' : refText(p)}</td>}{(withRef || more) && <td>{extra ? more.label : p.lab || more?.main || '–'}</td>}
+              {s.daily && <td>{!extra && p.ids?.length ? <button type="button" className="btn" onClick={async () => {
+                if (!window.confirm(`Apple-Wert vom ${fmtDate(p.day)} löschen? Ein späterer Import kann denselben Tag wieder bringen.`)) return;
+                await post('/api/values/apple-delete', { ids: p.ids });
+                onDeleted?.();
+              }}>Löschen</button> : null}</td>}
+            </tr>
           ))}</tbody>
         </table></div>
       </details>
@@ -262,7 +268,7 @@ function Mini({ points, min, max }) {
 
 const STATUS = { in: 'im Referenzbereich', out: 'ausserhalb des Referenzbereichs' };
 
-// Erklärung mit festem Text und, auf Klick, durch den Dr. Assistant. Gibt es nur für Werte aus Befunden, Import oder «Manuell eingeben».
+// Erklärung mit festem Text und, auf Klick, durch Akte fragen. Gibt es nur für Werte aus Befunden, Import oder «Manuell eingeben».
 function Erklaerung({ parameter, unit, answer, onAsk }) {
   const [rows, setRows] = useState(null);
   useEffect(() => {
@@ -296,7 +302,7 @@ function OhneVerlauf({ parameter, text, answer, onAsk }) {
   );
 }
 
-function Row({ s, range, events, open, onToggle, favorite, onFavorite, second, children }) {
+function Row({ s, range, events, open, onToggle, favorite, onFavorite, second, onDeleted, children }) {
   const { points, step } = useMemo(() => visiblePoints(s, range.from), [s, range]);
   const more = useMemo(() => {
     const inside = second?.points.filter((p) => toMs(p.day) >= range.from);
@@ -329,7 +335,7 @@ function Row({ s, range, events, open, onToggle, favorite, onFavorite, second, c
           {converted && <p className="small muted trend-note">Ältere Werte in anderer Einheit sind umgerechnet <Formel id="umrechnung" name={s.parameter} values={[['Datum', fmtDate(converted.day)], ['Im Befund', converted.original]]} calc={`${converted.original} = ${num(converted.value)} ${s.unit}`} /></p>}
           {!s.daily && !s.derived && <p className="small muted trend-note">{status(last) ? `Referenz der letzten Messung: ${refText(last)}` : 'Kein Referenzbereich bekannt'}</p>}
           {points.length
-            ? <TrendChart s={s} points={points} step={step} events={shown} min={range.min} max={range.max} more={more} />
+            ? <TrendChart s={s} points={points} step={step} events={shown} min={range.min} max={range.max} more={more} onDeleted={onDeleted} />
             : <p className="muted">Keine Messung in diesem Zeitraum. Wähle oben einen längeren.</p>}
           {children}
         </div>
@@ -360,11 +366,12 @@ export function Verlaeufe({ refreshKey }) {
   const [open, setOpen] = useState(null);
   const [favorites, setFavorites] = useState([]);
   const [favError, setFavError] = useState('');
-  useEffect(() => {
+  const load = () => {
     api('/api/trends').then((r) => { setD(r); setFavorites(r.favorites); setError(''); }).catch((e) => setError(e.message));
     api('/api/vitals').then((v) => setWeights(v.manual.filter((m) => m.name === 'Gewicht').map((m) => ({ day: m.at, value: m.value })))).catch(() => {});
     api('/api/parameters').then(setKnown).catch(() => {});
-  }, [refreshKey]);
+  };
+  useEffect(load, [refreshKey]);
 
   async function explain(p) {
     setAnswers((a) => ({ ...a, [p]: { busy: true } }));
@@ -457,7 +464,7 @@ export function Verlaeufe({ refreshKey }) {
                   return (
                     <Row key={key} s={s} range={range} events={events} open={open === key} onToggle={() => setOpen(open === key ? null : key)}
                       favorite={favorites.includes(s.parameter)} onFavorite={() => toggleFavorite(s.parameter)}
-                      second={(s.parameter !== 'Gewicht' || s.daily) ? second[s.parameter] : undefined}>
+                      second={(s.parameter !== 'Gewicht' || s.daily) ? second[s.parameter] : undefined} onDeleted={load}>
                       {!s.derived && known.includes(s.parameter) && <Erklaerung parameter={s.parameter} unit={s.unit} answer={answers[s.parameter]} onAsk={() => explain(s.parameter)} />}
                     </Row>
                   );

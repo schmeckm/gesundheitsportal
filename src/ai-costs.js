@@ -25,7 +25,7 @@ const PRICES = {
   'claude-sonnet-4-5': [3, 15, 3.75, 0.3],
   'claude-haiku-5-5': [0.1, 0.5, 0.125, 0.01],
   'claude-haiku-4-5': [1, 5, 1.25, 0.1],
-  // Andere Anbieter für den Dr. Assistant, Quellen in providers.js
+  // Andere Anbieter für Akte fragen, Quellen in providers.js
   ...Object.fromEntries(PROVIDERS.flatMap((p) => p.models || []).map((m) => [m.id, m.prices])),
 };
 const HAIKU_LONG = [0.5, 2.5, 0.625, 0.05]; // Haiku 5.5 bei mehr als 100'000 Eingabe-Tokens
@@ -53,7 +53,7 @@ export const currentModel = () => db.prepare('SELECT model FROM ai_settings WHER
 export const modelMissing = (status, text) =>
   (status === 404 && text.includes('not_found_error')) || (status === 400 && text.includes('must have data retention enabled'));
 
-// Anbieter und Modell für den Dr. Assistant, leer = Claude mit dem Modell von oben
+// Anbieter und Modell für Akte fragen, leer = Claude mit dem Modell von oben
 export const chatChoice = () => db.prepare('SELECT chat_provider AS provider, chat_model AS model FROM ai_settings WHERE id = 1').get();
 export const saveChatChoice = (provider, model) => db.prepare('UPDATE ai_settings SET chat_provider = ?, chat_model = ? WHERE id = 1').run(provider, model);
 
@@ -101,7 +101,7 @@ export class AiLimitError extends Error {
 }
 
 // ---- Tageslimit je Konto ----
-// Berichte zählen einzeln, alles andere (Dr. Assistant, Erklärungen, Empfehlungen) zusammen als Fragen.
+// Berichte zählen einzeln, alles andere (Akte fragen, Erklärungen, Empfehlungen) zusammen als Fragen.
 // Die lokale KI kostet nichts und zählt nicht.
 const kindOf = (purpose) => (purpose === 'befund' ? 'reports' : 'questions');
 const KIND_NAME = { reports: ['Bericht', 'Berichte'], questions: ['Frage', 'Fragen'] };

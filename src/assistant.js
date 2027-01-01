@@ -1,4 +1,4 @@
-// Dr. Assistant: welcher KI-Anbieter antwortet. Voreingestellt ist Claude, ein anderer nur nach ausdrücklicher Bestätigung.
+// Akte fragen: welcher KI-Anbieter antwortet. Voreingestellt ist Claude, ein anderer nur nach ausdrücklicher Bestätigung.
 import express from 'express';
 import { chatChoice, exampleCost, recordUsage, reserveCall, saveChatChoice, PRICES_AS_OF } from './ai-costs.js';
 import { account } from './db.js';

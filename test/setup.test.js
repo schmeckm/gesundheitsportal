@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 
 const wait = async (url) => {
   for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); return; } catch { await new Promise((r) => setTimeout(r, 100)); } }

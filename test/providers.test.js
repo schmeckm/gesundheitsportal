@@ -1,11 +1,11 @@
-// Andere KI-Anbieter für den Dr. Assistant. Alle Anbieter sind nachgestellt, Personen und Schlüssel erfunden.
+// Andere KI-Anbieter für Akte fragen. Alle Anbieter sind nachgestellt, Personen und Schlüssel erfunden.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import bcrypt from 'bcryptjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-anbieter-'));

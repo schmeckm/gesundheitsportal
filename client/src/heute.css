@@ -1,0 +1,9 @@
+.heute-lead { font-size: 1.05rem; }
+.heute-block { margin: 18px 0; }
+.heute-block h3 { margin: 0 0 8px; }
+.heute-dose { padding: 12px 0; border-top: 1px solid var(--line); }
+.heute-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.heute-btn { min-height: 48px; min-width: 8.5rem; font-size: 1.05rem; }
+.heute-visit .field, .heute-block .field { display: block; margin: 8px 0; }
+.heute-times { border: 0; padding: 0; margin: 8px 0; }
+.heute-times label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: 12px; }

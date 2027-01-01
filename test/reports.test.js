@@ -23,7 +23,7 @@ const LETTER = {
   ],
 };
 
-test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. Assistant', async (t) => {
+test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Akte fragen', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-rep-'));
   const reply = path.join(dir, 'reply.json');
   const log = path.join(dir, 'log');
@@ -98,7 +98,7 @@ test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. 
   await call('PUT', '/api/checkups/1', { done: true });
   assert.deepEqual(await due(), []);
 
-  // Dr. Assistant bekommt genau die angezeigten Berichte, ohne Praxis
+  // Akte fragen bekommt genau die angezeigten Berichte, ohne Praxis
   const { reports } = await get('/api/chat/reports');
   assert.deepEqual(reports, [{ datum: '2020-01-31', art: 'Arztbrief', zusammenfassung: 'Testzusammenfassung', auffaelligkeiten: ['Testauffälligkeit'] }]);
   answer('Antwort');
@@ -117,7 +117,7 @@ test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. 
   assert.deepEqual((await get('/api/report-items')).medications.map((m) => [m.dose, m.status]), [['10 mg 1-0-0', 'abgesetzt']]);
   assert.equal((await get('/api/chat/reports')).reports.length, 1);
 
-  // Bericht gelöscht: Eintrag und Verweis bleiben, der Link fällt weg, der Dr. Assistant sieht ihn nicht mehr
+  // Bericht gelöscht: Eintrag und Verweis bleiben, der Link fällt weg, Akte fragen sieht ihn nicht mehr
   await call('POST', '/api/documents/delete', { ids: [1, 2] });
   assert.partialDeepStrictEqual((await get('/api/overview')).diagnoses[0], { document_id: null, source_day: '2020-06-01' });
   assert.deepEqual((await get('/api/chat/reports')).reports, []);

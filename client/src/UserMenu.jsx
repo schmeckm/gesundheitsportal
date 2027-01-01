@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Moon, ScrollText, Settings, Shield, ShieldCheck, Sun, TriangleAlert, User, UserRound } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, Moon, ScrollText, Settings, Shield, ShieldCheck, Sun, TriangleAlert, User, UserRound } from 'lucide-react';
 import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
@@ -12,14 +12,17 @@ import { Version } from './version.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 import { Datenschutz, Nutzungshinweis } from './privacy.jsx';
+import { KontoDaten } from './account.jsx';
 
-// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Wiederherstellungs-E-Mail, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
 export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile, onPair }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
+  const [kontoOpen, setKontoOpen] = useState(false);
   const [family, setFamily] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
@@ -65,16 +68,17 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
       </button>
       {open && (
         <div className="usermenu-list">
-          <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> {own ? 'Profil' : `Profil von ${me.records.find((r) => r.id === me.person).name}`}</button>
+          {!me.care && <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> {own ? 'Profil' : `Profil von ${me.records.find((r) => r.id === me.person).name}`}</button>}
           <button onClick={() => { setOpen(false); setFamily(true); }}><HeartHandshake size={16} /> Familie{requests > 0 && <span className="badge-dot">{requests}</span>}</button>
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
-          <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> Version {info?.version}</button>
+          <button onClick={() => { setOpen(false); setKontoOpen(true); }}><Shield size={16} /> Konto und Daten</button>
+          {!me.care && <button onClick={() => { setOpen(false); setMailOpen(true); }}><Mail size={16} /> Wiederherstellungs-E-Mail</button>}
+          {!me.care && <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> Version {info?.version}</button>}
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
-          <button onClick={() => { setOpen(false); onPair?.(); }}><Fingerprint size={16} /> Handy verbinden</button>
-          {admin && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
-          <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> {admin ? 'KI-Kosten' : 'KI-Verbrauch'}{budget && <TriangleAlert className="costs-dot" size={16} role="img" aria-label={budget === 'full' ? 'Monatsgrenze erreicht' : 'Monatsgrenze bald erreicht'} />}</button>
-          {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
-          <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
+          {admin && !me.care && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
+          {!me.care && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> {admin ? 'KI-Kosten' : 'KI-Verbrauch'}{budget && <TriangleAlert className="costs-dot" size={16} role="img" aria-label={budget === 'full' ? 'Monatsgrenze erreicht' : 'Monatsgrenze bald erreicht'} />}</button>}
+          {admin && !me.care && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
+          {!me.care && <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>}
           <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
           <button onClick={() => { setOpen(false); setNotice(true); }}><ScrollText size={16} /> Nutzungshinweis</button>
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
@@ -86,6 +90,8 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
       {privacy && <Datenschutz admin={admin} onClose={() => { setPrivacy(false); trigger.current?.focus(); }} />}
       {notice && <Nutzungshinweis onClose={() => { setNotice(false); trigger.current?.focus(); }} />}
       {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
+      {mailOpen && <RecoveryMail onClose={() => { setMailOpen(false); trigger.current?.focus(); }} />}
+      {kontoOpen && <Sheet label="Konto und Daten" onClose={() => { setKontoOpen(false); trigger.current?.focus(); }}><KontoDaten me={me} onClose={() => setKontoOpen(false)} onLogout={onLogout} /></Sheet>}
       {version && <Version info={info} onClose={() => { setVersion(false); trigger.current?.focus(); }} />}
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
       {family && <Familie me={me} onChange={onFamily} onClose={() => { setFamily(false); trigger.current?.focus(); }} />}
@@ -93,6 +99,55 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
       {costs && React.createElement(admin ? KiKosten : KiVerbrauch, { onClose: () => { setCosts(false); trigger.current?.focus(); } })}
       {settings && <Einstellungen onClose={() => { setSettings(false); trigger.current?.focus(); }} />}
     </div>
+  );
+}
+
+function RecoveryMail({ onClose }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const dialog = useRef(null);
+  useEffect(() => {
+    dialog.current.showModal();
+    api('/api/password/email').then((r) => setEmail(r.email || '')).catch((e) => setError(e.message));
+  }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setDone('');
+    try {
+      const r = await api('/api/password/email', { method: 'PUT', body: JSON.stringify({ email, password }) });
+      setEmail(r.email || '');
+      setPassword('');
+      setDone(r.email ? 'Gespeichert. Damit kannst du das Passwort später per Code zurücksetzen.' : 'Die E-Mail ist entfernt.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog className="card pw-dialog" ref={dialog} onClose={onClose} aria-labelledby="mail-title">
+      <h1 id="mail-title">Wiederherstellungs-E-Mail</h1>
+      <p className="muted">Wenn du das Passwort vergisst, kommt ein Code an diese Adresse. Dafür muss das erste Konto den Versand über Gmail erlauben.</p>
+      <form onSubmit={save}>
+        <label className="field"><span>E-Mail</span>
+          <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="field"><span>Dein Passwort zur Bestätigung</span>
+          <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        {error && <div className="alert" role="alert">{error}</div>}
+        {done && <p role="status">{done}</p>}
+        <div className="row">
+          <button className="btn primary" disabled={busy}>Speichern</button>
+          <button className="btn" type="button" onClick={() => dialog.current.close()}>Schliessen</button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 

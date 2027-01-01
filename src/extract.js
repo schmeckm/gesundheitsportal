@@ -3,8 +3,7 @@ import { account } from './db.js';
 import { checkConsent } from './consent.js';
 import { CLAUDE } from './providers.js';
 import { DISEASES } from './vaccines.js';
-
-const API_KEY = process.env.ANTHROPIC_API_KEY;
+import { currentAnthropicKey } from './ai-setup.js';
 
 const EXTRACTION_PROMPT = `Du extrahierst Laborwerte und Angaben aus einem medizinischen Dokument.
 Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
@@ -63,7 +62,7 @@ const MAX_TOKENS = 16000;
 // complete: Eine abgeschnittene Antwort ist unbrauchbar. Ohne complete kommt der lesbare Teil mit einem Hinweis zurück.
 // purpose: befund, chat, erklaerung oder empfehlung, für die Übersicht der KI-Kosten
 export async function callClaude(options) {
-  if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in der .env');
+  if (!currentAnthropicKey()) throw new Error('Der KI-Schlüssel fehlt. Ein Admin trägt ihn im Benutzermenü unter Einstellungen ein.');
   checkConsent(CLAUDE);
   const release = reserveCall(options.purpose);
   try {
@@ -79,7 +78,7 @@ async function send({ purpose, system, content, schema, complete = !!schema }) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
-      'x-api-key': API_KEY,
+      'x-api-key': currentAnthropicKey(),
       'anthropic-version': '2023-06-01',
       'content-type': 'application/json',
     },

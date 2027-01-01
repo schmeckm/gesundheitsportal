@@ -36,7 +36,7 @@ test('Fehlerhafte Anfragen beenden das Portal nicht und landen nicht im Log', as
   }
   assert.equal((await send('/api/login', JSON.stringify({ password: 'x'.repeat(5000) }))).status, 413);
 
-  // Mit Anmeldung dasselbe beim Dr. Assistant
+  // Mit Anmeldung dasselbe unter Akte fragen
   const login = await send('/api/login', JSON.stringify({ username: 'test', password: 'erstes-passwort' }));
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await send('/api/chat', '{"message":{"toString":1,"valueOf":1}}', { cookie })).status, 500);

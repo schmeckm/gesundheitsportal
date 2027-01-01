@@ -3,6 +3,11 @@
     "version": "0.7",
     "date": "2027-01-01",
     "items": [
+      "Einnahmen zeigen Medikament und Dosis und lassen sich ändern oder löschen.",
+      "Ein falscher Apple-Tageswert lässt sich in der Wertetabelle löschen.",
+      "Beim Befinden und bei Symptomen kann eine Dauer stehen.",
+      "Der Beginn einer Periode lässt sich eintragen. Zusammenhänge rechnen damit noch nicht.",
+      "Der besondere Import eines Sammel-PDF ist entfernt. Befunde kommen weiter als normale Datei.",
       "Nutzungshinweis beim ersten Anmelden und Datenschutzhinweis im Benutzermenü.",
       "Daten gehen nur noch mit deiner Zustimmung an eine KI, je Konto und Anbieter.",
       "KI-Verbrauch: Warnung ab 80 Prozent der Monatsgrenze, Verlauf der Monate und Tageslimit für jedes Konto.",
@@ -19,7 +24,15 @@
       "Neuer Bereich «Longevity»: biologisches Alter, Fitness, Vorher und nachher.",
       "Taste «Formel» neben berechneten Werten.",
       "Startseite aufgeräumt: Übersicht mit letzten Dokumenten und To-do, alles andere in eigenen Bereichen.",
-      "Anmeldung besser geschützt, auch mit vielen Daten schnell."
+      "Anmeldung besser geschützt, auch mit vielen Daten schnell.",
+      "Passwort vergessen: Code per E-Mail, Zurücksetzen durch einen Admin, Notweg auf dem Server.",
+      "Health Auto Export lässt sich in den Einstellungen einschalten, ohne die .env zu bearbeiten.",
+      "Den KI-Schlüssel tragen Admins in den Einstellungen ein. Eine eigene Installation auf dem Server braucht den Betreiber nicht.",
+      "Ein Klick auf das Heimakte-Zeichen führt zur Übersicht. Admins sehen das letzte Backup unter Einstellungen.",
+      "Pflege zu Hause: Land, Medikationsplan, Gabe, Besuch, Seite Heute und enger Pflegezugang.",
+      "Eigenes Konto: Daten exportieren, Sitzungen beenden, selbst löschen. Die Datenbank ist verschlüsselt.",
+      "Backup auch im Einzelcontainer, als Datei und zum Einspielen im Browser.",
+      "Der Chat heisst Akte fragen."
     ]
   },
   {
@@ -40,7 +53,7 @@
     "date": "2026-12-31",
     "items": [
       "Befunde vor dem Speichern prüfen, mehrere auf einmal hochladen, einzeln oder gesammelt löschen.",
-      "Import aus Gmail, Ornament und Apple Health.",
+      "Import aus Gmail und Apple Health.",
       "Arztberichte auswerten, Diagnosen und Empfehlungen.",
       "Übersicht aller Werte, Körperkarte, Zusammenhänge und Schilddrüse.",
       "Dokumentenliste mit PDF-Export.",

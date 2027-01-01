@@ -7,7 +7,7 @@ import { Checkin, LoeschDialog } from './cards-b.jsx';
 import { Befund } from './review.jsx';
 import { SchilddruesenForm } from './thyroid-form.jsx';
 import { ImpfForm } from './vaccinations.jsx';
-import { MEALS, VITALS, SYMPTOMS, OTHER, STRENGTH, KG_PER_LB, iconOf, valueText, localNow } from './entry-types.js';
+import { MEALS, VITALS, SYMPTOMS, OTHER, STRENGTH, DURATIONS, KG_PER_LB, iconOf, valueText, localNow } from './entry-types.js';
 import './add.css';
 
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -15,8 +15,8 @@ const recall = (k) => { try { return localStorage.getItem(k); } catch { return n
 
 // ---- Seite «Hinzufügen» ----
 // form: Formular aus der Adresse, zum Beispiel #hinzufuegen/checkin
-export const FORMS = ['checkin', 'einnahme', 'befund', 'apple', 'labor', 'schilddruese', 'impfung'];
-export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview, onGmail, onOrnament }) {
+export const FORMS = ['checkin', 'einnahme', 'befund', 'apple', 'labor', 'schilddruese', 'impfung', 'periode'];
+export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview, onGmail }) {
   const [open, setOpen] = useState(form ? { form } : null); // { form, … }
   useEffect(() => { if (form) setOpen({ form }); }, [form]);
   const [more, setMore] = useState(false);
@@ -60,6 +60,7 @@ export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview,
         {(more ? SYMPTOMS : SYMPTOMS.slice(0, 3)).map(([name, Icon]) => <Tile key={name} icon={Icon} onClick={() => entry('symptom', name)}>{name}</Tile>)}
         {more && <Tile icon={OTHER} onClick={() => entry('symptom', '')}>Anderes</Tile>}
         <Tile icon={more ? ChevronUp : ChevronDown} expanded={more} onClick={() => setMore(!more)}>{more ? 'Weniger' : 'Weitere'}</Tile>
+        <Tile icon={ClipboardCheck} onClick={() => show({ form: 'periode' })}>Periode</Tile>
       </Section>
 
       <Section title="Medikamente" tone="lab">
@@ -92,13 +93,14 @@ export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview,
         </Sheet>
       )}
       {open?.form === 'checkin' && <Sheet wide onClose={close}><Checkin onSaved={onSaved} refreshKey={refresh} /></Sheet>}
+      {open?.form === 'periode' && <Sheet onClose={close}><Periode onDone={(text) => { close(); setSaved(text); onSaved(); }} /></Sheet>}
       {open?.form === 'einnahme' && <Sheet wide onClose={close}><Einnahme onSaved={onSaved} refreshKey={refresh} /></Sheet>}
       {open?.form === 'apple' && <AppleSheet onDone={onSaved} onClose={close} />}
       {open?.form === 'labor' && <Sheet onClose={close}><ManuellWert onSaved={onSaved} /></Sheet>}
       {open?.form === 'schilddruese' && <Sheet onClose={close}><SchilddruesenForm onDone={(text) => { close(); setSaved(text); onSaved(); }} /></Sheet>}
       {open?.form === 'impfung' && <Sheet label="Impfung eintragen" onClose={close}><Card title="Impfung eintragen" icon={<Syringe size={16} />}><ImpfForm onCancel={close} onSaved={() => { close(); setSaved('Impfung gespeichert.'); onSaved(); }} /></Card></Sheet>}
       {open?.form === 'befund' && (
-        <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onGmail={open.files ? undefined : () => { close(); onGmail(); }} onReview={(id) => { close(); onReview(id); }} onOrnament={() => { close(); onOrnament(); }} />
+        <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onGmail={open.files ? undefined : () => { close(); onGmail(); }} onReview={(id) => { close(); onReview(id); }} />
       )}
     </main>
   );
@@ -169,6 +171,7 @@ function EntryForm({ entry, onDone, onCancel }) {
     unit: entry.unit || (vital?.units.includes(recall(`unit-${name}`)) ? recall(`unit-${name}`) : vital?.units[0]),
     context: entry.context || '',
     note: entry.note || '',
+    duration: entry.duration || '',
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -231,6 +234,7 @@ function EntryForm({ entry, onDone, onCancel }) {
       {f.unit === 'lbs' && <p className="quick-unit muted small">{pounds == null ? 'Wird in kg gespeichert' : `Wird als ${(pounds * KG_PER_LB).toLocaleString('de-CH', { maximumFractionDigits: 2 })} kg gespeichert`}</p>}
       {vital?.contexts && <Choice legend="Gemessen" quiet options={[['', 'ohne Angabe'], ...vital.contexts.map((c) => [c, c])]} value={f.context} onPick={(context) => setF({ ...f, context })} />}
       {kind === 'symptom' && <Choice legend="Wie stark?" options={STRENGTH} value={f.value} onPick={(value) => setF({ ...f, value })} />}
+      {kind === 'symptom' && <Choice legend="Wie lange schon?" quiet options={[['', 'ohne Angabe'], ...DURATIONS.map((d) => [d, d])]} value={f.duration} onPick={(duration) => setF({ ...f, duration })} />}
       {noteOpen
         ? (
           <label className="field"><span>{kind === 'mahlzeit' ? 'Was gab es?' : 'Notiz, optional'}</span>
@@ -295,6 +299,48 @@ function Zuletzt({ refresh, onEdit, onChange }) {
           onClose={() => setAsk(null)}
         />
       )}
+    </Card>
+  );
+}
+
+function Periode({ onDone }) {
+  const today = localNow().slice(0, 10);
+  const [start, setStart] = useState(today);
+  const [end, setEnd] = useState('');
+  const [note, setNote] = useState('');
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState('');
+  const load = () => api('/api/periods').then(setRows).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      await post('/api/periods', { start_day: start, end_day: end || null, note });
+      onDone('Periode gespeichert.');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <Card title="Periode" icon={<ClipboardCheck size={16} />}>
+      <p className="small muted">Beginn und, wenn bekannt, das Ende. Zusammenhänge rechnen damit noch nicht.</p>
+      <form onSubmit={save}>
+        <label className="field"><span>Beginn</span><input className="input" type="date" required max={today} value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        <label className="field"><span>Ende, optional</span><input className="input" type="date" max={today} value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+        <label className="field"><span>Notiz, optional</span><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        {error && <div className="alert" role="alert">{error}</div>}
+        <button className="btn primary">Speichern</button>
+      </form>
+      <div className="list small">
+        {rows.map((r) => (
+          <div key={r.id}>{fmtDate(r.start_day)}{r.end_day ? ` bis ${fmtDate(r.end_day)}` : ''}{r.note ? ` · ${r.note}` : ''}
+            {' '}<button type="button" className="btn" onClick={async () => { await post('/api/periods/delete', { ids: [r.id] }); load(); }}>Löschen</button>
+          </div>
+        ))}
+      </div>
     </Card>
   );
 }

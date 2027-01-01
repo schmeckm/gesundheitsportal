@@ -1,7 +1,7 @@
 // Gmail: Befunde importieren (nur lesen) und Berichte an Praxen senden (practices.js). Beides braucht eine eigene Erlaubnis. Zugangsdaten verschlüsselt in der Datenbank.
 import express from 'express';
 import crypto from 'node:crypto';
-import { db, account, asPerson } from './db.js';
+import { db, OWNER, account, asPerson } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 
 const READ = 'https://www.googleapis.com/auth/gmail.readonly';
@@ -118,6 +118,59 @@ export async function sendMail(user, message) {
   if (r.ok) return;
   if (r.status < 500) throw apiError(user, r);
   throw Object.assign(new GmailError(502, 'Google hat den Versand nicht bestätigt. Die E-Mail kann trotzdem angekommen sein. Bitte zuerst in Gmail unter «Gesendet» nachsehen, bevor du es nochmal versuchst.'), { unclear: true });
+}
+
+// Versand ohne Sitzung, zum Beispiel für den Code beim Passwort vergessen. Nutzt das Postfach des ersten Kontos.
+function loadOwnerMail() {
+  const row = db.prepare('SELECT data FROM main.gmail_account WHERE person_id = ?').get(OWNER);
+  if (!row) return {};
+  try {
+    return JSON.parse(decrypt(row.data).toString('utf8'));
+  } catch {
+    return {};
+  }
+}
+export const portalCanSend = () => allowed(loadOwnerMail(), SEND);
+
+const encodeHeader = (s) => {
+  const parts = [''];
+  for (const c of s) {
+    if (Buffer.byteLength(parts.at(-1) + c) > 42) parts.push('');
+    parts[parts.length - 1] += c;
+  }
+  return parts.map((p) => `=?UTF-8?B?${Buffer.from(p).toString('base64')}?=`).join('\r\n ');
+};
+
+async function ownerSendToken() {
+  const acc = loadOwnerMail();
+  if (!allowed(acc, SEND)) throw new GmailError(409, 'Der Versand über Gmail ist nicht eingerichtet.');
+  const cached = access.get('portal');
+  if (cached && cached.expires > Date.now()) return cached.token;
+  const r = await google(TOKEN_URL, form({
+    client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: acc.refresh_token, grant_type: 'refresh_token',
+  }));
+  if (!r.ok) {
+    if (r.body.error === 'invalid_grant') {
+      db.prepare('UPDATE main.gmail_account SET data = ? WHERE person_id = ?')
+        .run(encrypt(Buffer.from(JSON.stringify({ ...acc, refresh_token: undefined, expired: true }))), OWNER);
+      throw new GmailError(409, 'Die Anmeldung bei Google ist abgelaufen oder wurde entzogen. Bitte neu verbinden.');
+    }
+    throw tokenError(r);
+  }
+  return remember('portal', r.body);
+}
+
+export async function sendPortalMail({ to, subject, text }) {
+  const message = Buffer.from([
+    `To: <${to}>`, `Subject: ${encodeHeader(subject)}`, 'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    Buffer.from(String(text).replace(/\r?\n/g, '\r\n')).toString('base64').replace(/.{76}/g, '$&\r\n'), '',
+  ].join('\r\n'));
+  const authorization = `Bearer ${await ownerSendToken()}`;
+  const r = await google(SEND_URL, { method: 'POST', headers: { authorization, 'content-type': 'message/rfc822' }, body: message }, 180_000).catch(() => ({ status: 504 }));
+  if (r.ok) return;
+  if (r.status < 500) throw apiError('portal', r);
+  throw new GmailError(502, 'Google hat den Versand nicht bestätigt.');
 }
 
 // Adresse aus der Anmeldung. Kommt direkt von Google über https, deshalb ohne Prüfung der Unterschrift.
@@ -316,8 +369,8 @@ export function gmailRoutes(app, storeAndRead) {
     const partId = String(req.body?.part_id || '');
     if (!/^[\w-]+$/.test(messageId) || !/^[\d.]*$/.test(partId)) throw new GmailError(400, 'Keine gültige Auswahl');
     const file = await download(req.account, messageId, partId);
-    const ornamentId = await storeAndRead(file, res); // nur bei einem Ornament-Export, dort hat jeder Befund einen eigenen Fingerabdruck
-    db.prepare('INSERT OR REPLACE INTO main.gmail_imports (message_id, part_id, document_id, person_id) SELECT ?, ?, id, person() FROM documents WHERE id = ? OR fingerprint = ? LIMIT 1')
-      .run(messageId, partId, Number.isInteger(ornamentId) ? ornamentId : null, fingerprint(file.buffer));
+    await storeAndRead(file, res);
+    db.prepare('INSERT OR REPLACE INTO main.gmail_imports (message_id, part_id, document_id, person_id) SELECT ?, ?, id, person() FROM documents WHERE fingerprint = ? LIMIT 1')
+      .run(messageId, partId, fingerprint(file.buffer));
   }));
 }

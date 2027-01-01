@@ -8,14 +8,13 @@ import { dueOf } from './due.js';
 import { sortPages, movePage, fitPages, total, MAX_PAGES_BYTES } from './pages.js';
 import './review.css';
 
-const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
 const eintraege = (n) => (n === 1 ? '1 Eintrag' : `${n} Einträge`);
 export const UNREAD = 'gespeichert, aber ohne Zustimmung nicht von der KI gelesen. Bitte die Werte von Hand eintragen';
 const MAX_BYTES = 25 * 1024 * 1024;
 
 // ---- Befunde hochladen und Liste der noch nicht geprüften ----
 // initialFiles und onBusy: für die Seite «Hinzufügen», wo die Dateien schon gewählt sind
-export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, initialFiles = [], onBusy }) {
+export function Befund({ refreshKey, onDone, onReview, onGmail, initialFiles = [], onBusy }) {
   const [files, setFiles] = useState(initialFiles);
   const [asPages, setAsPages] = useState(false); // alle Dateien sind Seiten eines Befunds
   const [items, setItems] = useState([]); // { name, state, text }
@@ -82,7 +81,6 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
     setBusy(true);
     const set = (i, state, text) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, state, text } : x)));
     setItems(files.map((f) => ({ name: f.name, state: 'wait', text: 'wartet' })));
-    let fromOrnament = false;
     // Nacheinander, damit ein Fehler nur diese eine Datei trifft
     for (const [i, file] of files.entries()) {
       if (file.size > MAX_BYTES) { set(i, 'error', 'Die Datei ist grösser als 25 MB.'); continue; }
@@ -92,12 +90,7 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
       try {
         const r = await api('/api/documents', { method: 'POST', body: fd });
         if (r.unread) set(i, 'done', UNREAD);
-        else if (!r.ornament) set(i, 'done', `${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
-        else if (!r.documents) set(i, 'dup', 'Alle Befunde aus diesem Ornament-Export sind schon vorhanden');
-        else {
-          set(i, 'done', `Ornament-Export: ${befunde(r.documents)}, ${werte(r.values)}${r.skipped ? `, ${befunde(r.skipped)} schon vorhanden` : ''}`);
-          fromOrnament = true;
-        }
+        else set(i, 'done', `${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
       } catch (e) {
         const d = e.data?.duplicate;
         if (d) set(i, 'dup', `Schon vorhanden (${d.doc_date ? `Befund vom ${fmtDate(d.doc_date)}` : d.filename}), nicht nochmal gelesen`);
@@ -109,12 +102,11 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
     setFiles([]);
     if (input.current) input.current.value = '';
     setBusy(false);
-    if (fromOrnament) onOrnament();
   }
 
   return (
     <Card title="Befunde hochladen" icon={<Upload size={16} />}>
-      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Fotos mehrerer Seiten lassen sich zu einem Befund zusammenfassen. Den PDF-Export aus Ornament liest das Portal ohne KI ein. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
+      <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Fotos mehrerer Seiten lassen sich zu einem Befund zusammenfassen. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
       <div className="row">
         {files.length > 0 && initialFiles.length > 0
           ? <span className="small chosen">{files.map((f) => f.name).join(', ')}</span>
@@ -144,37 +136,29 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
         )}
         {busy && <p className="small muted">Das kann pro Befund etwas dauern. Bitte Seite offen lassen.</p>}
       </div>
-      <ZuPruefen refreshKey={refreshKey} onReview={onReview} onOrnament={onOrnament} />
+      <ZuPruefen refreshKey={refreshKey} onReview={onReview} />
     </Card>
   );
 }
 
 // ---- Seiten eines Befunds in die richtige Reihenfolge bringen ----
 // ---- Eingelesene Befunde, deren Werte noch nicht bestätigt sind. Ohne solche erscheint nichts. ----
-export function ZuPruefen({ refreshKey, onReview, onOrnament }) {
+export function ZuPruefen({ refreshKey, onReview }) {
   const [open, setOpen] = useState([]);
   useEffect(() => {
     api('/api/documents').then((ds) => setOpen(ds.filter((d) => d.status === 'review'))).catch(() => {});
   }, [refreshKey]);
   if (!open.length) return null;
-  const exported = open.filter((d) => d.origin === 'ornament');
-  const single = open.filter((d) => d.origin !== 'ornament');
   return (
     <div className="review-open">
       <h3>Noch zu prüfen</h3>
-      {exported.length > 0 && (
-        <div className="doc-line">
-          <span className="doc-name">Aus Ornament <span className="muted small">{befunde(exported.length)}</span></span>
-          <button className="btn" onClick={onOrnament}>Vorschau öffnen</button>
-        </div>
-      )}
-      {single.map((d) => (
+      {open.map((d) => (
         <div key={d.id} className="doc-line">
           <span className="doc-name">{docName(d)} <span className="muted small">{d.filename}, {werte(d.value_count)}</span></span>
           <button className="btn" onClick={() => onReview(d.id)} aria-label={`${docName(d)} prüfen`}>Prüfen</button>
         </div>
       ))}
-      {single.length > 1 && <button className="btn primary" onClick={() => onReview(single[0].id)}><ClipboardCheck size={15} /> Alle {single.length} nacheinander prüfen</button>}
+      {open.length > 1 && <button className="btn primary" onClick={() => onReview(open[0].id)}><ClipboardCheck size={15} /> Alle {open.length} nacheinander prüfen</button>}
     </div>
   );
 }
@@ -233,15 +217,14 @@ export function Original({ id, mime, page }) {
 }
 
 // ---- Prüfansicht über alle offenen Befunde, beginnend mit startId ----
-// single: nur diesen einen, danach zurück zur Ornament-Vorschau
-export function Pruefen({ startId, single, onChange, onClose }) {
+export function Pruefen({ startId, onChange, onClose }) {
   const [queue, setQueue] = useState(null);
   const [pos, setPos] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api('/api/documents').then((ds) => {
-      const ids = ds.filter((d) => !single && d.status === 'review' && d.origin !== 'ornament' && d.id !== startId).map((d) => d.id);
+      const ids = ds.filter((d) => d.status === 'review' && d.id !== startId).map((d) => d.id);
       setQueue([startId, ...ids]);
     }).catch((e) => setError(e.message));
   }, []);

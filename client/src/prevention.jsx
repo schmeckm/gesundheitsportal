@@ -93,7 +93,7 @@ export function Vorsorge({ refreshKey, onChange }) {
           )}
           <p className="small muted prev-source">
             Quellen: {Object.values(d.quellen).map((q, n) => <React.Fragment key={q.url}>{n > 0 && ' und '}<a href={q.url} target="_blank" rel="noreferrer">{q.name}</a></React.Fragment>)}. Stand: {d.stand}.
-            Nennt eine Quelle eine Spanne, erinnert das Portal am Ende davon. Weitere Impfungen gibt es bei Reisen, im Beruf und bei bestimmten Krankheiten. Der Plan geht nicht an den Dr. Assistant.
+            Nennt eine Quelle eine Spanne, erinnert das Portal am Ende davon. Weitere Impfungen gibt es bei Reisen, im Beruf und bei bestimmten Krankheiten. Der Plan geht nicht an Akte fragen.
           </p>
         </>
       )}

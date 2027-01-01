@@ -12,8 +12,10 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@capacitor/core": "^8.7.2",
     "@simplewebauthn/browser": "^14.2.0",
     "chart.js": "^4.6.4",
+    "gesundheitsportal": "file:..",
     "lucide-react": "^1.96.0",
     "marked": "^18.4.5",
     "pdfjs-dist": "^6.5.438",

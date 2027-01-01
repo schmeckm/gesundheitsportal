@@ -27,3 +27,12 @@ export function backupReminder(status = readStatus(), now = Date.now()) {
   const days = Math.floor((now - status.lastSuccess) / DAY);
   return days >= WARN_DAYS ? `Letztes Backup vor ${days} Tagen. Läuft der Backup-Dienst?` : null;
 }
+
+// Stand für Verwaltung und Einstellungen. Keine Pfade und keine Schlüssel.
+export function backupView(status = readStatus()) {
+  return {
+    last: status.lastSuccess || null,
+    verified: status.lastVerified || null,
+    problem: backupReminder(status),
+  };
+}

@@ -20,10 +20,9 @@ const exists = (sql, ...args) => !!db.prepare(`SELECT 1 FROM (${sql}) LIMIT 1`).
 
 export function todo(today = localNow().slice(0, 10)) {
   // Reihenfolge wie in der Prüfansicht
-  const review = db.prepare("SELECT id, origin FROM documents WHERE status = 'review' ORDER BY doc_date DESC, id DESC").all();
-  const single = review.filter((d) => d.origin !== 'ornament');
+  const review = db.prepare("SELECT id FROM documents WHERE status = 'review' ORDER BY doc_date DESC, id DESC").all();
   return {
-    review: { count: single.length, first: single[0]?.id ?? null, ornament: review.length - single.length },
+    review: { count: review.length, first: review[0]?.id ?? null },
     profile: STEPS.map(({ key, sql, none }) => {
       const filled = exists(sql);
       const marked = !filled && !!none && exists('SELECT 1 FROM profile WHERE key = ?', flag(key));
