@@ -66,7 +66,7 @@ export function privacyView() {
         'Ein Protokoll der Änderungen und je KI-Aufruf Zeitpunkt, Zweck und Kosten, ohne Inhalt',
       ] },
       { title: 'Wo es liegt', items: [
-        'Auf dem Rechner, auf dem das Portal läuft, nicht bei einem Anbieter des Portals',
+        'Auf dem Rechner, auf dem der Betreiber das Portal laufen lässt. Das kann auch ein gemieteter Server sein',
         'Befunddateien, Bilder und der Gmail-Zugang sind dort zusätzlich verschlüsselt. Messwerte und Texte in der Datenbank sind es nicht',
         'Ein Cookie hält dich bis zu 7 Tage angemeldet. Das Portal nutzt keine Werbung und keine Besucherzählung',
       ] },

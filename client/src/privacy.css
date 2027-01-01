@@ -1,0 +1,21 @@
+/* Nutzungshinweis, Zustimmung zur KI und Datenschutzhinweis */
+.login-card.notice-card { width: min(600px, 100%); }
+.notice-card p { margin: 8px 0 0; }
+.notice-card .row .btn { margin-top: 4px; }
+.notice-points { margin: 8px 0; padding-left: 20px; }
+.notice-points li { margin: 10px 0; }
+.notice-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin-top: 12px; padding: 10px 0; cursor: pointer; }
+.notice-check input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--teal-text); }
+.privacy h3 { margin: 0 44px 4px 0; }
+.privacy h4 { margin: 20px 0 4px; font-size: 15px; }
+.privacy p { margin: 6px 0; }
+.privacy ul, .consent ul { margin: 4px 0 8px; padding-left: 20px; }
+.privacy li, .consent li { margin: 6px 0; }
+.privacy .notice-points li { margin: 12px 0; }
+.consent { margin: 12px 0; padding: 12px 14px; background: var(--bg); border-radius: var(--r-s); overflow-wrap: anywhere; }
+.consent h4, .privacy .consent h4 { margin: 0 0 4px; font-size: 15px; }
+.privacy details { border-top: 1px solid var(--line); }
+.privacy summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.privacy summary span + span { flex: none; font-weight: 400; font-size: 14px; }
+.privacy .way-on { color: var(--teal-text); }
+.operator-form .field .input { width: 100%; }

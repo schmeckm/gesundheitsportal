@@ -6,6 +6,7 @@ import Login from './Login.jsx';
 import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { EigenesPasswort } from './accounts.jsx';
+import { HinweisBestaetigen, KiFragen, KiZustimmung } from './privacy.jsx';
 import { AkteHinweis, AkteWechseln, SWITCHED } from './family.jsx';
 import { Chat, Einnahme, Auswertung } from './cards-a.jsx';
 import { Pruefen } from './review.jsx';
@@ -45,24 +46,28 @@ export default function App() {
   const [plan, setPlan] = useState(0); // To-do «Nächste Kontrolle planen» öffnet das Formular in der Terminkarte
   const [theme, setTheme] = useState(savedTheme);
   const [moved, setMoved] = useState(false); // in einem anderen Tab wurde die Akte gewechselt, oder die Erlaubnis ist beendet
+  const [consent, setConsent] = useState(false); // ein KI-Aufruf braucht noch die Zustimmung
   const docsKey = `${refresh}-${docs}`;
   const setUser = (me) => { setPerson(me?.person ?? null); setUserState(me); };
   // Beim Abmelden offene Dialoge schliessen, das nächste Konto fängt sauber an
-  const signedOut = () => { setUser(null); setReview(null); setOrnament(false); setGmail(false); setSeen(new Set()); };
+  const signedOut = () => { setUser(null); setReview(null); setOrnament(false); setGmail(false); setConsent(false); setSeen(new Set()); };
   const bump = () => setRefresh((n) => n + 1);
 
   useEffect(() => {
     api('/api/me').then((me) => setUser(me)).catch(() => setUser(null));
     const ended = () => signedOut();
     const changed = () => setMoved(true);
+    const ask = () => setConsent(true);
     const otherTab = (e) => { if (e.key === SWITCHED) setMoved(true); };
     window.addEventListener('session-ended', ended);
     window.addEventListener('record-changed', changed);
     window.addEventListener('storage', otherTab);
+    window.addEventListener('ai-consent-missing', ask);
     return () => {
       window.removeEventListener('session-ended', ended);
       window.removeEventListener('record-changed', changed);
       window.removeEventListener('storage', otherTab);
+      window.removeEventListener('ai-consent-missing', ask);
     };
   }, []);
 
@@ -89,6 +94,7 @@ export default function App() {
   if (user === undefined) return <div className="center muted pad">Lade …</div>;
   if (!user) return <Login onLogin={setUser} />;
   if (user.must_change) return <EigenesPasswort username={user.username} onDone={() => setUser({ ...user, must_change: false })} onLogout={logout} />;
+  if (!user.notice) return <HinweisBestaetigen onDone={() => setUser({ ...user, notice: true })} onLogout={logout} />;
 
   if (moved) {
     return (
@@ -101,6 +107,8 @@ export default function App() {
       </div>
     );
   }
+
+  if (user.ask_ai) return <KiFragen onDone={() => setUser({ ...user, ask_ai: false })} onLogout={logout} />;
 
   const area = AREAS.find((a) => a.id === page);
   const { tabs } = area;
@@ -179,6 +187,7 @@ export default function App() {
       {gmail && <GmailImport onDone={() => setDocs((n) => n + 1)} onReview={(id) => { setGmail(false); setReview(id); }} onOrnament={() => { setGmail(false); setOrnament(true); }} onClose={() => setGmail(false)} />}
       {ornament && !review && <OrnamentVorschau onChange={bump} onReview={setReview} onClose={() => setOrnament(false)} />}
       {review && <Pruefen single={ornament} startId={review} onChange={bump} onClose={() => setReview(null)} />}
+      {consent && <KiZustimmung onClose={() => setConsent(false)} />}
     </>
   );
 }

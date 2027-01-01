@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Trash2, FileDown, CheckCheck, ClipboardCheck, Ban, Loader, X, Pencil, RotateCw } from 'lucide-react';
+import { Trash2, FileDown, CheckCheck, ClipboardCheck, Ban, Loader, X, Pencil, RotateCw, Sparkles } from 'lucide-react';
 import { api, post, patch, fmtDate } from './api.js';
 import { LoeschDialog, docName, werte } from './cards-b.jsx';
 import { Original } from './review.jsx';
@@ -98,6 +98,7 @@ export function DokumentListe({ docs, onOpen, onDelete, onReadAgain, reading, on
                 <label className="doc-pick"><input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selected.has(d.id)} onChange={() => setSelected(toggled(selected, d.id))} /></label>
                 <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => onDelete([d])}><Trash2 size={16} /></button>
               </span>
+              {d.status === 'review' && d.origin === 'ohne-ki' && !d.value_count && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><Sparkles size={15} /> Mit KI auslesen</button>}
               {d.status === 'error' && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><RotateCw size={15} /> Nochmal einlesen</button>}
             </li>
           ))}

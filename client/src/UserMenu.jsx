@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Moon, Settings, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Moon, ScrollText, Settings, Shield, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
 import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
@@ -10,8 +10,9 @@ import { MenuBild, Profil } from './profile.jsx';
 import { Version } from './version.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
+import { Datenschutz, Nutzungshinweis } from './privacy.jsx';
 
-// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
 export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
@@ -23,6 +24,8 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
   const [costs, setCosts] = useState(false);
   const [settings, setSettings] = useState(false);
   const [formulas, setFormulas] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const [notice, setNotice] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
   const [version, setVersion] = useState(false);
   const [info, setInfo] = useState(null);
@@ -67,12 +70,16 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
           {admin && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
           {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
           <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
+          <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
+          <button onClick={() => { setOpen(false); setNotice(true); }}><ScrollText size={16} /> Nutzungshinweis</button>
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}
       {profile && <Sheet label="Profil" onClose={() => { setProfile(false); trigger.current?.focus(); }}><Profil onSaved={onProfile} /></Sheet>}
       {formulas && <Formeln onClose={() => { setFormulas(false); trigger.current?.focus(); }} />}
+      {privacy && <Datenschutz admin={admin} onClose={() => { setPrivacy(false); trigger.current?.focus(); }} />}
+      {notice && <Nutzungshinweis onClose={() => { setNotice(false); trigger.current?.focus(); }} />}
       {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
       {version && <Version info={info} onClose={() => { setVersion(false); trigger.current?.focus(); }} />}
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}

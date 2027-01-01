@@ -80,7 +80,7 @@ test('Passkey einrichten, anmelden, missbrauchen und entfernen', async (t) => {
   assert.equal((await ask()).allowCredentials, undefined);
   const answer = laptop.login(await ask());
   const ok = await post('/api/passkey/login', answer);
-  assert.deepEqual(ok.body, { username: 'anna', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'anna', own: true }], requests: 0 });
+  assert.deepEqual(ok.body, { username: 'anna', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'anna', own: true }], requests: 0, notice: true, ask_ai: false });
   assert.equal((await get('/api/documents', ok.cookie)).status, 200);
 
   // Abgelehnt: wiederholt, falsche Seite, ohne Prüfung am Gerät, falscher Schlüssel, unbekanntes Gerät

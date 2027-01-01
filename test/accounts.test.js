@@ -40,7 +40,7 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   // Mit dem Startpasswort geht nur der Passwortwechsel
   let r = await login('berta', made.password);
   let berta = r.cookie;
-  assert.deepEqual(r.body, { username: 'berta', account: 2, person: 2, owner: false, admin: false, must_change: true, records: [{ id: 2, name: 'berta', own: true }], requests: 0 });
+  assert.deepEqual(r.body, { username: 'berta', account: 2, person: 2, owner: false, admin: false, must_change: true, records: [{ id: 2, name: 'berta', own: true }], requests: 0, notice: true, ask_ai: false });
   assert.equal((await call(berta, 'GET', '/api/documents')).status, 403);
   assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: made.password })).status, 400);
   assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: 'passwort-berta' })).status, 200);
