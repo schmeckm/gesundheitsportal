@@ -38,6 +38,12 @@ export function Verwaltung({ me, onCosts, onClose }) {
   }
 
   const costOf = (id) => data.costs.by.find((c) => c.id === id)?.cost || 0;
+  // Zum Beispiel «heute Berichte 7 von 20, Fragen 3 von 50», ohne Aufrufe nichts
+  const todayOf = (id) => {
+    const t = data.costs.today[id];
+    const of = (n) => (n == null ? '' : ` von ${n}`);
+    return t ? ` · heute Berichte ${t.reports}${of(data.costs.daily.reports)}, Fragen ${t.questions}${of(data.costs.daily.questions)}` : '';
+  };
   const rest = data ? data.costs.by.filter((c) => !list.some((u) => u.id === c.id)).reduce((n, c) => n + c.cost, 0) : 0;
   const texts = {
     delete: (u) => [`Konto «${u.username}» mit allen Befunden, Werten und Einträgen endgültig löschen? In älteren Backups bleiben die Daten, bis diese ablaufen.`, 'Endgültig löschen'],
@@ -76,7 +82,7 @@ export function Verwaltung({ me, onCosts, onClose }) {
           <div>
             <p><b>KI-Kosten diesen Monat</b></p>
             <p className="small">{usd(data.costs.spent)} geschätzt{data.costs.limit != null && `, Grenze ${usd(data.costs.limit)}`}{rest > 0 && `, davon ${usd(rest)} ohne Zuordnung`}</p>
-            <button className="link-btn" onClick={onCosts}>Einzelheiten und Grenze</button>
+            <button className="link-btn" onClick={onCosts}>Einzelheiten und Limits</button>
           </div>
         </div>
       )}
@@ -88,7 +94,7 @@ export function Verwaltung({ me, onCosts, onClose }) {
             <div className="accounts-row">
               <span>
                 <b>{u.username}</b>{u.id === me.account && ' (du)'}{u.admin && <span className="muted small"> · Admin</span>}<br />
-                <span className="muted small">{u.last_login_at ? `Letzte Anmeldung ${when(u.last_login_at)}` : 'Letzte Anmeldung nicht bekannt'} · KI {usd(costOf(u.id))}{u.must_change && ' · hat noch kein eigenes Passwort'}</span>
+                <span className="muted small">{u.last_login_at ? `Letzte Anmeldung ${when(u.last_login_at)}` : 'Letzte Anmeldung nicht bekannt'} · KI {usd(costOf(u.id))}{todayOf(u.id)}{u.must_change && ' · hat noch kein eigenes Passwort'}</span>
               </span>
               {u.id !== me.account && (
                 <span className="accounts-actions">

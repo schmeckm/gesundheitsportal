@@ -1,6 +1,6 @@
 // Dr. Assistant: welcher KI-Anbieter antwortet. Voreingestellt ist Claude, ein anderer nur nach ausdrücklicher Bestätigung.
 import express from 'express';
-import { checkLimit, chatChoice, exampleCost, recordUsage, saveChatChoice, PRICES_AS_OF } from './ai-costs.js';
+import { chatChoice, exampleCost, recordUsage, reserveCall, saveChatChoice, PRICES_AS_OF } from './ai-costs.js';
 import { account } from './db.js';
 import { callClaude } from './extract.js';
 import { configured, localModels, PROVIDERS, providerOf } from './providers.js';
@@ -26,9 +26,14 @@ export async function askAssistant({ system, text, seen = CLAUDE.id }) {
       : 'Das ändert jemand mit Admin-Rechten.'}`);
   }
   const local = !provider.recipient;
-  if (!local) checkLimit();
-  const r = await provider.ask({ model, system, text });
-  recordUsage('chat', local ? `ollama/${model}` : model, r.usage);
+  const release = local ? () => {} : reserveCall('chat');
+  let r;
+  try {
+    r = await provider.ask({ model, system, text });
+    recordUsage('chat', local ? `ollama/${model}` : model, r.usage);
+  } finally {
+    release();
+  }
   if (r.refused) throw new Error('Die KI hat die Anfrage abgelehnt.');
   if (!r.text.trim()) throw new Error(r.cut ? 'Die Antwort war zu lang und wurde abgeschnitten.' : 'Die Antwort war unvollständig. Bitte noch einmal versuchen.');
   return r.cut ? `${r.text}\n\n*Die Antwort war zu lang und bricht hier ab.*` : r.text;

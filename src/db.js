@@ -432,8 +432,13 @@ if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_setting
 // KI-Anbieter und Modell für den Dr. Assistant, leer = Claude
 for (const c of ['chat_provider', 'chat_model']) if (!columnsOf('ai_settings').includes(c)) db.exec(`ALTER TABLE ai_settings ADD COLUMN ${c} TEXT`);
 
+// Tageslimit je Konto: Berichte und Fragen. Leer = kein Limit
+if (!columnsOf('ai_settings').includes('daily_reports')) db.exec('ALTER TABLE ai_settings ADD COLUMN daily_reports INTEGER DEFAULT 20');
+if (!columnsOf('ai_settings').includes('daily_questions')) db.exec('ALTER TABLE ai_settings ADD COLUMN daily_questions INTEGER DEFAULT 50');
+
 // Leer bei Aufrufen aus der Zeit davor und bei gelöschten Konten
 if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');
+db.exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_account ON ai_usage(account_id, at)');
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {
