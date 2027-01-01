@@ -24,10 +24,12 @@ test('HTML bleibt Text, nur <br> wird zum Umbruch', () => {
   assert.match(out, /a<br\/>b/);
 });
 
-test('Nur sichere Links, keine Bilder', () => {
+test('Links aus KI-Texten sind nicht anklickbar, die Adresse ist sichtbar, keine Bilder', () => {
   const out = html('[a](javascript:alert(1)) [b](https://example.org) ![Bild](https://example.org/x.png)');
   assert.doesNotMatch(out, /javascript:|<img/);
-  assert.match(out, /<a href="https:\/\/example.org" target="_blank" rel="noopener noreferrer">b<\/a>/);
+  assert.doesNotMatch(out, /<a /);
+  assert.match(out, /b \(https:\/\/example.org\)/);
+  assert.equal(html('https://example.org').match(/example/g).length, 1);
 });
 
 test('Sonderzeichen in Messwerten bleiben erhalten', () => {

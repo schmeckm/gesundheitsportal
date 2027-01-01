@@ -5,7 +5,6 @@ import { Marked } from 'marked';
 // HTML wird nie erzeugt oder eingesetzt: Tags im Text erscheinen als Text.
 const parser = new Marked({ gfm: true, breaks: true });
 
-const SAFE_LINK = /^(https?:|mailto:)/i;
 const BR = /^<br\s*\/?>$/i;
 
 const children = (tokens) => (tokens || []).map((t, i) => h(Fragment, { key: i }, node(t)));
@@ -46,9 +45,9 @@ function node(t) {
     // Einzelne Tilden heissen hier «ungefähr» und streichen nichts durch
     case 'del': return t.raw.startsWith('~~') ? h('del', null, children(t.tokens)) : t.raw;
     case 'link':
-      return SAFE_LINK.test(t.href)
-        ? h('a', { href: t.href, target: '_blank', rel: 'noopener noreferrer' }, children(t.tokens))
-        : h(Fragment, null, children(t.tokens));
+      // Nie anklickbar: Ein präparierter Befund könnte die KI dazu bringen, eigene Werte in einer Adresse zu verstecken.
+      // Die Adresse steht sichtbar daneben.
+      return h(Fragment, null, children(t.tokens), /^https?:/i.test(t.href) && t.href !== t.text ? ` (${t.href})` : null);
     // Bilder werden nicht geladen, sonst gingen Anfragen an fremde Server
     case 'image': return t.text;
     case 'html': return BR.test(t.raw.trim()) ? h('br') : t.raw;
