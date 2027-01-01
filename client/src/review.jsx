@@ -149,7 +149,7 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
 
 // ---- Seiten eines Befunds in die richtige Reihenfolge bringen ----
 // ---- Eingelesene Befunde, deren Werte noch nicht bestätigt sind. Ohne solche erscheint nichts. ----
-export function ZuPruefen({ refreshKey, onReview, onOrnament, card = false }) {
+export function ZuPruefen({ refreshKey, onReview, onOrnament }) {
   const [open, setOpen] = useState([]);
   useEffect(() => {
     api('/api/documents').then((ds) => setOpen(ds.filter((d) => d.status === 'review'))).catch(() => {});
@@ -157,26 +157,24 @@ export function ZuPruefen({ refreshKey, onReview, onOrnament, card = false }) {
   if (!open.length) return null;
   const exported = open.filter((d) => d.origin === 'ornament');
   const single = open.filter((d) => d.origin !== 'ornament');
-  const list = (
-    <>
+  return (
+    <div className="review-open">
+      <h3>Noch zu prüfen</h3>
       {exported.length > 0 && (
         <div className="doc-line">
           <span className="doc-name">Aus Ornament <span className="muted small">{befunde(exported.length)}</span></span>
           <button className="btn" onClick={onOrnament}>Vorschau öffnen</button>
         </div>
       )}
-      {(card ? single.slice(0, 3) : single).map((d) => (
+      {single.map((d) => (
         <div key={d.id} className="doc-line">
           <span className="doc-name">{docName(d)} <span className="muted small">{d.filename}, {werte(d.value_count)}</span></span>
           <button className="btn" onClick={() => onReview(d.id)} aria-label={`${docName(d)} prüfen`}>Prüfen</button>
         </div>
       ))}
       {single.length > 1 && <button className="btn primary" onClick={() => onReview(single[0].id)}><ClipboardCheck size={15} /> Alle {single.length} nacheinander prüfen</button>}
-    </>
+    </div>
   );
-  return card
-    ? <Card title="Befunde noch zu prüfen" icon={<ClipboardCheck size={16} />} wide>{list}</Card>
-    : <div className="review-open"><h3>Noch zu prüfen</h3>{list}</div>;
 }
 
 function Seiten({ files, disabled, onMove, onRemove }) {
