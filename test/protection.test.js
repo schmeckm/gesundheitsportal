@@ -59,7 +59,7 @@ async function portal(t, port, extra = {}) {
 test('Kopfzeilen, kein Zwischenspeichern, fremde Seiten dürfen nicht schreiben', async (t) => {
   const p = await portal(t, 4082);
   const page = await p.get('/chronologie.html');
-  const script = (await page.text()).match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script = (await page.text()).match(/<script>([\s\S]*?)<\/script>/)[1].replace(/\r\n/g, '\n');
   const csp = page.headers.get('content-security-policy');
   assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`), 'das Skript der Druckseite ist erlaubt');
   assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);

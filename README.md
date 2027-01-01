@@ -636,6 +636,8 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 
 ## Status
 
+Der zusammengeführte Stand steht in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). Einfache Installation: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Handy: [docs/MOBILE.md](docs/MOBILE.md).
+
 - Im Einsatz: lokal unter Windows mit Docker Desktop, samt Dr. Assistant über die Anthropic-API.
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.

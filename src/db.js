@@ -460,6 +460,9 @@ if (!columnsOf('ai_settings').includes('daily_questions')) db.exec('ALTER TABLE 
 if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');
 db.exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_account ON ai_usage(account_id, at)');
 
+// Einrichtung und Verbindungscodes gehören zum Betrieb, nicht zu einer einzelnen Akte.
+db.exec('CREATE TABLE IF NOT EXISTS setup (id INTEGER PRIMARY KEY CHECK (id = 1), completed_at INTEGER)');
+
 migrate(db, schema);
 
 db.pragma('temp_store = MEMORY');

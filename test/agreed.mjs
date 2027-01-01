@@ -11,7 +11,9 @@ const consent = (from) => `INSERT INTO ai_consents (provider, version, agreed, a
 // Als Trigger in der Datenbank, denn manche Tests legen Konten selbst an
 db.exec(`
   ${notice};
+  UPDATE users SET must_change = 0;
   ${consent('persons.id FROM main.persons,').replace('INTO ai_consents', 'INTO main.ai_consents')} WHERE persons.id NOT IN (SELECT person_id FROM main.ai_consents);
   CREATE TRIGGER IF NOT EXISTS main.test_notice AFTER INSERT ON users BEGIN ${notice} WHERE person_id = NEW.person_id; END;
+  CREATE TRIGGER IF NOT EXISTS main.test_first_password AFTER INSERT ON users WHEN (SELECT COUNT(*) FROM users) = 1 BEGIN UPDATE users SET must_change = 0 WHERE person_id = NEW.person_id; END;
   CREATE TRIGGER IF NOT EXISTS main.test_consent AFTER INSERT ON persons BEGIN ${consent('NEW.id FROM')}; END;
 `);

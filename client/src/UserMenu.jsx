@@ -14,7 +14,7 @@ import { Formeln } from './formula.jsx';
 import { Datenschutz, Nutzungshinweis } from './privacy.jsx';
 
 // Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
-export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile }) {
+export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile, onPair }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
   const [open, setOpen] = useState(false);
@@ -70,6 +70,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
           <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> Version {info?.version}</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
+          <button onClick={() => { setOpen(false); onPair?.(); }}><Fingerprint size={16} /> Handy verbinden</button>
           {admin && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
           <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> {admin ? 'KI-Kosten' : 'KI-Verbrauch'}{budget && <TriangleAlert className="costs-dot" size={16} role="img" aria-label={budget === 'full' ? 'Monatsgrenze erreicht' : 'Monatsgrenze bald erreicht'} />}</button>
           {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}

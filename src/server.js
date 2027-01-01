@@ -44,6 +44,8 @@ import { preventionRouter, preventionReminders } from './prevention.js';
 import { goalsRouter } from './goals.js';
 import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
+import { initializeFirstUser, setupRoutes } from './setup.js';
+import { pairClaimRoute, pairRoutes } from './pair.js';
 import { beforeAfter, readChoice } from './before-after.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -92,14 +94,8 @@ app.use(compression()); // mehrere Jahre Tageswerte sind sonst einige MB pro Auf
 app.use('/api', (req, res, next) => { res.set('cache-control', 'private, no-store'); next(); }, blockForeign);
 const DUMMY_HASH = bcrypt.hashSync('dummy-passwort', 12);
 
-// Erster Benutzer kommt aus APP_USER/APP_PASSWORD, solange es noch keinen gibt
-if (process.env.APP_USER && process.env.APP_PASSWORD) {
-  const n = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
-  if (n === 0) {
-    db.prepare('INSERT INTO users (username, pass_hash, person_id) VALUES (?, ?, ?)')
-      .run(process.env.APP_USER, bcrypt.hashSync(process.env.APP_PASSWORD, 12), OWNER);
-  }
-}
+// Erster Benutzer kommt aus APP_USER/APP_PASSWORD oder aus APP_SETUP=generate, solange es noch keinen gibt
+initializeFirstUser();
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -188,6 +184,7 @@ function startSession(res, user) {
   db.prepare('UPDATE users SET last_login_at = ? WHERE username = ?').run(Date.now(), user.username);
   res.json(me(db.prepare('SELECT username, person_id, must_change, admin, notice_version FROM users WHERE username = ?').get(user.username)));
 }
+pairClaimRoute(app, startSession);
 passkeyLogin(app, {
   startSession,
   guard: {
@@ -235,7 +232,7 @@ app.post('/api/import/apple', (req, res, next) => {
 publicShare(app, () => chronology());
 
 // Diese Wege gehören zum angemeldeten Konto, auch wenn gerade die Akte einer anderen Person offen ist
-const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family|notice|privacy)(\/|$)/i;
+const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family|notice|privacy|setup|pair)(\/|$)/i;
 
 // Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten der offenen Akte (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
@@ -251,7 +248,7 @@ app.use('/api', (req, res, next) => {
   }
   if (user.must_change && req.path !== '/password') return res.status(403).json({ error: 'Bitte zuerst ein eigenes Passwort setzen.' });
   // Den Datenschutzhinweis darf man schon vor der Bestätigung lesen
-  if (!noticeAccepted(user) && !/^\/(password|notice|privacy)\/?$/i.test(req.path)) return res.status(403).json({ error: 'Bitte zuerst den Nutzungshinweis bestätigen. Lade dafür die Seite neu.' });
+  if (!noticeAccepted(user) && !/^\/(password|notice|privacy|setup)(\/|$)/i.test(req.path)) return res.status(403).json({ error: 'Bitte zuerst den Nutzungshinweis bestätigen. Lade dafür die Seite neu.' });
   req.user = user.username;
   req.account = user.person_id;
   req.session = user.token_hash;
@@ -295,6 +292,8 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 
 accountRoutes(app, confirmPassword);
 familyRoutes(app, confirmPassword);
+setupRoutes(app);
+pairRoutes(app);
 passkeyRoutes(app, confirmPassword);
 aiCostRoutes(app);
 assistantRoutes(app);
@@ -1587,12 +1586,17 @@ server.requestTimeout = 60 * 60 * 1000;
 function stop() {
   if (stopping) return;
   stopping = true;
+  let ended = false;
   const end = () => {
+    if (ended) return;
+    ended = true;
     try { db.close(); } catch (err) { console.error('Datenbank nicht sauber geschlossen:', err.code || err.message); }
     process.exit(0);
   };
   server.close(end);
   server.closeIdleConnections();
-  setTimeout(end, 8000).unref(); // Docker wartet 10 Sekunden
+  // Offene Browser-Verbindungen sonst den Abschluss blockieren, unter Windows bleibt der Prozess dann stehen.
+  server.closeAllConnections();
+  setTimeout(end, 8000); // Docker wartet 10 Sekunden
 }
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, stop);

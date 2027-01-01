@@ -30,14 +30,17 @@ export const TRUST_PROXY = (() => {
 })();
 
 // userCount: Anzahl bereits angelegter Benutzer. Beim ersten Start braucht es APP_USER und APP_PASSWORD.
+// APP_SETUP=generate erzeugt fehlende Zugangsdaten und legt sie in first-start.txt. Bestehende Konten bleiben unberührt.
 export function checkConfig(userCount) {
   const out = [...errors];
   const key = Buffer.from(process.env.APP_ENCRYPTION_KEY || '', 'base64');
   if (key.length !== 32) out.push('APP_ENCRYPTION_KEY fehlt oder ist ungültig. Neu erzeugen mit: openssl rand -base64 32');
-  if (userCount === 0 && !(process.env.APP_USER && process.env.APP_PASSWORD)) {
+  const setup = (process.env.APP_SETUP || '').trim();
+  if (setup && setup !== 'generate') out.push('APP_SETUP darf nur leer oder generate sein.');
+  if (userCount === 0 && setup !== 'generate' && !(process.env.APP_USER && process.env.APP_PASSWORD)) {
     out.push('APP_USER und APP_PASSWORD fehlen. Sie legen beim ersten Start den Benutzer an.');
   }
-  else if (userCount === 0 && process.env.APP_PASSWORD.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
+  else if (userCount === 0 && process.env.APP_PASSWORD && process.env.APP_PASSWORD.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
   return out;
 }
 

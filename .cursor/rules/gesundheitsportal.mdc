@@ -1,0 +1,13 @@
+---
+description: Arbeitsregeln für das Gesundheitsportal
+alwaysApply: true
+---
+
+# Gesundheitsportal
+
+- Bestehende Funktionen erhalten, nicht neu bauen.
+- Keine Geheimnisse und keine echten Gesundheitsdaten ausgeben oder committen.
+- Nicht nach main mergen, nichts veröffentlichen und nichts in Produktion ausrollen, ausser es wird ausdrücklich verlangt.
+- Schemaänderungen nur als neuen Eintrag in src/migrations.js.
+- Health Auto Export, Mehrbenutzerkonten, Verwaltung und Passkeys bleiben kompatibel.
+- Nach fachlichen Änderungen docs/PROJECT_STATUS.md aktualisieren.

@@ -51,8 +51,11 @@ test('Hinweis bestätigen, KI je Akte und Anbieter zustimmen, ohne Zustimmung ge
   const upload = (who, text) => { const fd = new FormData(); fd.append('file', new Blob([`%PDF-1.4 ${text}`], { type: 'application/pdf' }), 't.pdf'); return call(who, 'POST', '/api/documents', fd); };
 
   // ---- Nutzungshinweis: auch das bestehende Konto muss ihn bestätigen, der Server hält alles andere zurück ----
-  for (const who of ['anna', 'berta']) {
-    const r = await call(who, 'POST', '/api/login', { username: who, password: `passwort-${who}` });
+  const opened = await call('anna', 'POST', '/api/login', { username: 'anna', password: 'passwort-anna' });
+  assert.equal(opened.body.must_change, true);
+  assert.equal((await call('anna', 'POST', '/api/password', { current: 'passwort-anna', next: 'passwort-anna-neu' })).status, 200);
+  for (const [who, password] of [['anna', 'passwort-anna-neu'], ['berta', 'passwort-berta']]) {
+    const r = await call(who, 'POST', '/api/login', { username: who, password });
     assert.deepEqual([r.body.notice, r.body.ask_ai], [false, true]);
   }
   for (const [m, p] of [['GET', '/api/documents'], ['POST', '/api/chat'], ['GET', '/api/ai-consent'], ['GET', '/api/family'], ['GET', '/api/noticexyz'], ['GET', '/api/admin/operator']]) assert.equal((await call('anna', m, p, m === 'POST' ? { message: 'x' } : undefined)).status, 403, p);
