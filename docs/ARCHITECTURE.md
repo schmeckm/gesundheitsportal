@@ -9,7 +9,7 @@ Die Oberfläche und die Apps heissen Heimakte. Repository, Paketname und Server 
 - `client/`: React-Oberfläche, gebaut mit Vite nach `dist/`.
 - `src/server.js`: Express-Server, Anmeldung, API und Auslieferung der Oberfläche.
 - `src/db.js`: SQLite, personenbezogene Sichten und Schema.
-- `src/migrations.js`: Versionsnummer in `PRAGMA user_version`. Version 1 ist der Stand, den `db.js` aufbaut. Version 2 ergänzt die Wiederherstellungs-E-Mail und die Tabelle `password_resets`. Version 3 speichert den Schlüssel für Health Auto Export aus den Einstellungen. Version 4 speichert den KI-Schlüssel aus den Einstellungen.
+- `src/migrations.js`: Versionsnummer in `PRAGMA user_version`. Version 1 ist der Stand, den `db.js` aufbaut. Version 2 ergänzt die Wiederherstellungs-E-Mail und die Tabelle `password_resets`. Version 3 speichert den Schlüssel für Health Auto Export aus den Einstellungen. Version 4 speichert den KI-Schlüssel aus den Einstellungen. Version 9 speichert die Länge der KI-Antwort. Version 10 speichert die eigene Bandbreite der Ernährung und die Tipps zum Abnehmen.
 - `src/boot.js`: Rechte abgeben und optionales JSON-Log.
 - `data/` beziehungsweise `/data` im Container: Datenbank und Scans.
 - `ios/`, `android/`, `plugins/portal-health/`: native Hülle und Zugriff auf HealthKit beziehungsweise Health Connect.
@@ -48,7 +48,11 @@ Der Einrichtungsassistent gilt nur für das erste Konto und nur bei einer neuen 
 
 Health Auto Export sendet Tageswerte an `POST /api/import/apple` mit dem Import-Schlüssel. Admins schalten den Weg im Benutzermenü unter Einstellungen ein; der Schlüssel liegt dann verschlüsselt in der Datenbank. Ein Eintrag `IMPORT_TOKEN` in der `.env` gilt weiter, solange in den Einstellungen kein eigener Schlüssel steht. Der Datei-Import bleibt daneben bestehen. Die native App liest HealthKit oder Health Connect und sendet dasselbe Tagesformat an `POST /api/import/health` mit der Sitzung. Die PWA ändert den Schlüsselweg nicht. Die native App kommt nach diesem Stand.
 
-Gmail liest das Postfach erst, wenn die angemeldete Person «Aus Gmail» öffnet und Anhänge ankreuzt. Eine hinterlegte Wiederherstellungs-E-Mail durchsucht kein Postfach.
+Gmail liest das Postfach erst, wenn die angemeldete Person «Aus Gmail» öffnet. Die Suche gilt Anhängen zu Labor, Arztbrief, Spital und Radiologie. Google durchsucht dabei auch den Mailtext, das Portal holt den Text aber nicht ab. «Ansehen» holt einen Anhang nur zur Anzeige, ohne ihn zu speichern und ohne die KI. Importiert wird nur, was angekreuzt ist. Eine hinterlegte Wiederherstellungs-E-Mail durchsucht kein Postfach.
+
+Vor dem Auslesen schätzt `POST /api/documents/estimate` und `GET /api/documents/:id/estimate` die Kosten aus Modellpreis, Seitenzahl oder Dateigrösse. Die Anthropic-API wird dafür nicht aufgerufen.
+
+Beim Abnehmziel vergleicht `src/lose.js` die Ernährung mit der eigenen Bandbreite und zeigt den Teller. Tipps zum Abnehmen gehen erst nach Klick an die Anthropic-API. Akte fragen bekommt die Ernährungswerte weiter nicht von selbst.
 
 ## Installation
 

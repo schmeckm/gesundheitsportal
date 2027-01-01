@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, Moon, ScrollText, Settings, Shield, ShieldCheck, Sun, TriangleAlert, User, UserRound } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, ScrollText, Settings, Shield, ShieldCheck, TriangleAlert, User, UserRound } from 'lucide-react';
 import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
@@ -14,8 +14,8 @@ import { Formeln } from './formula.jsx';
 import { Datenschutz, Nutzungshinweis } from './privacy.jsx';
 import { KontoDaten } from './account.jsx';
 
-// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Wiederherstellungs-E-Mail, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
-export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile, onPair }) {
+// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Wiederherstellungs-E-Mail, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, Abmelden
+export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
   const [open, setOpen] = useState(false);
@@ -81,7 +81,6 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
           {!me.care && <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>}
           <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
           <button onClick={() => { setOpen(false); setNotice(true); }}><ScrollText size={16} /> Nutzungshinweis</button>
-          <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}

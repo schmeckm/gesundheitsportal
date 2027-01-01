@@ -1,8 +1,22 @@
 /* Karte «Ernährung» */
 .food-day { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; }
-.food { font-size: 15px; }
+.food-scroll { overflow-x: auto; }
+.food { font-size: 15px; min-width: 100%; }
 .food :is(th, td) { padding: 8px 4px; }
 .food :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
 .food thead th { font-size: 13px; }
 .food tbody tr { border-top: 1px solid var(--line); }
 .food tbody th { color: var(--text); font-weight: 400; }
+.lose-note { margin: 0 0 12px; }
+.lose-note p { margin: 0 0 6px; }
+.plates { display: flex; flex-wrap: wrap; gap: 20px 32px; margin: 8px 0 16px; }
+.plate-wrap { margin: 0; display: flex; align-items: center; gap: 12px; }
+.plate { width: 112px; height: 112px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
+.plate-wrap ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.plate-wrap li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.plate-wrap i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.plate-empty { min-height: 44px; }
+.band-form { margin-top: 12px; }
+.band-form fieldset { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.band-form legend { font-weight: 600; margin-bottom: 4px; }
+.band-form .field { min-width: 88px; }

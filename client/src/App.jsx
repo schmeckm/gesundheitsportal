@@ -19,12 +19,14 @@ import { GmailImport, cameFromGoogle } from './gmail.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Zusammenhaenge } from './correlations.jsx';
 import { Ernaehrung } from './nutrition.jsx';
+import { LoseCoach } from './lose-coach.jsx';
 import { BiologischesAlter } from './longevity.jsx';
 import { Fitness } from './fitness.jsx';
 import { VorherNachher } from './before-after.jsx';
 import { Schilddruese } from './thyroid.jsx';
 import { FORMS, Hinzufuegen } from './add.jsx';
 import { applyTheme, savedTheme, watchSystemTheme } from './theme.js';
+import { ThemeToggle } from './theme-toggle.jsx';
 import { Gesamtstatus } from './status.jsx';
 import { LetzteDokumente, ToDo } from './home.jsx';
 import { Vorsorge } from './prevention.jsx';
@@ -174,6 +176,7 @@ function Portal() {
         <Chat refreshKey={docsKey} />
         <Auswertung />
         <Ueberblick part="empfehlungen" refreshKey={refresh} onChange={bump} />
+        <LoseCoach refreshKey={refresh} />
       </>
     ),
   };
@@ -205,7 +208,10 @@ function Portal() {
           })}
         </nav>
         <AkteWechseln me={user} />
-        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} me={user} onFamily={() => api('/api/me').then(setUser).catch(() => {})} onProfile={bump} onPair={() => setPairOpen(true)} onLogout={logout} />
+        <div className="topbar-tools">
+          <ThemeToggle theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} />
+          <UserMenu me={user} onFamily={() => api('/api/me').then(setUser).catch(() => {})} onProfile={bump} onPair={() => setPairOpen(true)} onLogout={logout} />
+        </div>
       </header>
       <AkteHinweis me={user} />
 

@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mail, X, Search, ClipboardCheck, ExternalLink, Unplug } from 'lucide-react';
+import { Mail, X, Search, ClipboardCheck, ExternalLink, Unplug, Eye } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { werte } from './cards-b.jsx';
 import { UNREAD } from './review.jsx';
+import { estimateFiles, mimeFromName } from './read-estimate.js';
+import { KostenHinweis, useEstimate } from './read-cost.jsx';
 import './review.css';
 import './gmail.css';
 
@@ -92,8 +94,8 @@ export function GmailImport({ onDone, onReview, onClose }) {
           {acc.expired && <p>Die Anmeldung bei Google gilt nicht mehr. Verbinde dein Konto neu.</p>}
           <ul className="gmail-points">
             <li>Das Portal bekommt dafür nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
-            <li>Gesucht wird nur nach Mails mit PDF- oder Bildanhang, die nach Befund aussehen. Den Mailtext ruft das Portal nicht ab.</li>
-            <li>Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
+            <li>Gesucht wird nach Mails mit PDF- oder Bildanhang zu Labor, Arztbrief, Spital, Radiologie und ähnlichen Berichten. Wahrscheinliche Befunde stehen oben. Den Mailtext ruft das Portal nicht ab.</li>
+            <li>Mit «Ansehen» öffnest du einen Anhang, ohne ihn zu speichern. Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
           </ul>
           <div className="row">
             <button className="btn primary" onClick={connect}>Mit Google verbinden</button>
@@ -145,6 +147,35 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
   const [state, setState] = useState({}); // je Anhang: { kind, text }
   const [first, setFirst] = useState(null); // erster importierter Befund
   const [count, setCount] = useState(0);
+  const [preview, setPreview] = useState(null); // { key, filename, mime, url }
+  const [looking, setLooking] = useState(null);
+  const previewUrl = useRef(null);
+
+  useEffect(() => () => { if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); }, []);
+  useEffect(() => {
+    const dialog = document.getElementById('gmail-titel')?.closest('dialog');
+    dialog?.classList.toggle('looking', !!preview);
+    return () => dialog?.classList.remove('looking');
+  }, [preview]);
+
+  const hidePreview = () => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    setPreview(null);
+  };
+
+  const show = (f) => run(async () => {
+    setLooking(keyOf(f));
+    try {
+      const blob = await api('/api/gmail/preview', { method: 'POST', body: JSON.stringify({ message_id: f.message_id, part_id: f.part_id }), blob: true });
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+      const url = URL.createObjectURL(blob);
+      previewUrl.current = url;
+      setPreview({ key: keyOf(f), filename: f.filename, mime: blob.type, url });
+    } finally {
+      setLooking(null);
+    }
+  });
 
   const search = (page) => run(async () => {
     setBusy(true);
@@ -152,7 +183,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
       const used = page ? list.term : term.trim();
       const r = await post('/api/gmail/search', { term: used, page });
       setList({ files: page ? [...list.files, ...r.files] : r.files, next: r.next, term: used });
-      if (!page) { setPicked(new Set()); setState({}); }
+      if (!page) { setPicked(new Set()); setState({}); hidePreview(); }
     } finally {
       setBusy(false);
     }
@@ -162,6 +193,11 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
   const free = (f) => !f.imported && !['done', 'dup'].includes(state[keyOf(f)]?.kind);
   const chosen = list ? list.files.filter((f) => free(f) && picked.has(keyOf(f))) : [];
   const toggle = (k) => setPicked((prev) => { const next = new Set(prev); next.has(k) ? next.delete(k) : next.add(k); return next; });
+  const estimateKey = chosen.map((f) => `${keyOf(f)}:${f.size}`).join('|');
+  const { estimate, pending, error } = useEstimate(
+    () => estimateFiles(chosen.map((f) => ({ mime: mimeFromName(f.filename), size: f.size, filename: f.filename }))),
+    estimateKey,
+  );
 
   async function start() {
     setLocked(true);
@@ -213,15 +249,31 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
                       : !f.likely && <span className="small gmail-state dup">Unsicher, ob es ein Befund ist</span>}
                   </span>
                 </label>
+                <button type="button" className="btn gmail-see" onClick={() => show(f)} disabled={off || looking != null} aria-label={`${f.filename} ansehen`}>
+                  <Eye size={15} /> {looking === k ? 'Lädt …' : 'Ansehen'}
+                </button>
               </li>
             );
           })}
         </ul>
       )}
       {list?.next && <button className="btn" onClick={() => search(list.next)} disabled={off}>{busy ? 'Suche …' : 'Ältere Mails durchsuchen'}</button>}
+      {preview && (
+        <div className="gmail-preview">
+          <div className="gmail-preview-head">
+            <b>{preview.filename}</b>
+            <a className="btn" href={preview.url} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
+            <button type="button" className="btn" onClick={hidePreview}>Schliessen</button>
+          </div>
+          {preview.mime === 'application/pdf'
+            ? <iframe src={preview.url} title={`Vorschau von ${preview.filename}`} />
+            : <img src={preview.url} alt={`Vorschau von ${preview.filename}`} />}
+        </div>
+      )}
       {list?.files.length > 0 && (
         <footer className="gmail-foot">
-          <p className="small muted">Zum Auslesen geht jede angekreuzte Datei an die Anthropic-API.</p>
+          <p className="small muted">Ansehen holt die Datei nur zum Lesen. Zum Auslesen geht jede angekreuzte Datei an die Anthropic-API.</p>
+          {chosen.length > 0 && <KostenHinweis estimate={estimate} pending={pending} error={error} many={chosen.length > 1 ? `${chosen.length} Befunde` : ''} />}
           <div className="row">
             {count > 0 && !locked && <button className={`btn${chosen.length ? '' : ' primary'}`} onClick={() => onReview(first)}><ClipboardCheck size={15} /> {befunde(count)} prüfen</button>}
             {(chosen.length > 0 || locked || !count) && <button className="btn primary" onClick={start} disabled={off || !chosen.length}>{locked ? 'Importiere …' : chosen.length ? `${befunde(chosen.length)} importieren` : 'Befunde ankreuzen'}</button>}

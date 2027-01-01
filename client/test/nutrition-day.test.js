@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { averageBefore, neighbours } from '../src/nutrition-day.js';
+import { averageBefore, bandPlace, neighbours, plateOf, ratioOk } from '../src/nutrition-day.js';
 
 // Alle Werte sind erfunden.
 const at = (d, v) => ({ day: `2026-03-${String(d).padStart(2, '0')}`, values: v == null ? {} : { A: v } });
@@ -17,4 +17,16 @@ test('Vor und zurück überspringt Tage ohne Einträge', () => {
   assert.deepEqual(neighbours(days, '2026-03-05'), { prev: '2026-03-01', next: '2026-03-09' });
   assert.deepEqual(neighbours(days, '2026-03-07'), { prev: '2026-03-05', next: '2026-03-09' });
   assert.deepEqual(neighbours(days, '2026-03-01'), { prev: null, next: '2026-03-05' });
+});
+
+test('Teller: Anteile aus Gramm, fehlender Wert ergibt keinen Teller', () => {
+  const plate = plateOf({ 'Eiweiss (Ernährung)': 100, 'Kohlenhydrate (Ernährung)': 200, 'Fett (Ernährung)': 50 });
+  assert.deepEqual(plate.share, { 'Eiweiss (Ernährung)': 25, 'Kohlenhydrate (Ernährung)': 48, 'Fett (Ernährung)': 27 });
+  assert.equal(plate.kcal, 1650);
+  assert.equal(plateOf({ 'Eiweiss (Ernährung)': 100, 'Fett (Ernährung)': 50 }), null);
+  assert.equal(ratioOk(plate.share, { 'Eiweiss (Ernährung)': 25, 'Kohlenhydrate (Ernährung)': 45, 'Fett (Ernährung)': 30 }), true);
+  assert.equal(ratioOk(plate.share, { 'Eiweiss (Ernährung)': 40, 'Kohlenhydrate (Ernährung)': 30, 'Fett (Ernährung)': 30 }), false);
+  assert.equal(bandPlace(90, 80, 140), 'in');
+  assert.equal(bandPlace(70, 80, 140), 'under');
+  assert.equal(bandPlace(150, 80, 140), 'over');
 });

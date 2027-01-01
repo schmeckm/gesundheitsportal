@@ -1,4 +1,5 @@
 .dialog.gmail { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.dialog.gmail.looking { width: min(920px, calc(100vw - 24px)); }
 .gmail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .gmail-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
 .gmail-points, .gmail-steps { padding-left: 20px; line-height: 1.5; font-size: 14px; }
@@ -8,8 +9,19 @@
 .gmail .field .input { width: 100%; }
 .gmail-account { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .gmail-list { list-style: none; margin: 12px 0; padding: 0; }
-.gmail-list li { border-bottom: 1px solid var(--line); }
-.gmail-list label { display: flex; gap: 12px; padding: 12px 0; cursor: pointer; }
+.gmail-list li { display: flex; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--line); }
+.gmail-list label { display: flex; flex: 1; min-width: 0; gap: 12px; padding: 12px 0; cursor: pointer; }
+.gmail-see { flex: none; margin: 10px 0; }
+.gmail-preview { margin: 12px 0; border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; background: var(--bg); }
+.gmail-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; }
+.gmail-preview-head b { flex: 1 1 12rem; min-width: 0; overflow-wrap: break-word; }
+.gmail-preview-head .btn { font-size: 13px; padding: 7px 10px; text-decoration: none; white-space: nowrap; }
+.gmail-preview iframe { display: block; width: 100%; height: min(60dvh, 640px); border: 0; background: var(--surface); }
+.gmail-preview img { display: block; width: 100%; height: auto; }
+@media (max-width: 520px) {
+  .gmail-list li { flex-wrap: wrap; }
+  .gmail-see { margin: 0 0 12px 32px; }
+}
 .gmail-list label.off { cursor: default; }
 .gmail-list label.off b { color: var(--muted); }
 .gmail-list input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--teal-text); }
@@ -21,3 +33,4 @@
 /* Knopf bleibt bei langer Liste sichtbar */
 .gmail-foot { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 10px 20px 20px; background: var(--surface); border-top: 1px solid var(--line); }
 .gmail-foot p { margin: 0; }
+.gmail-foot .read-cost { margin: 6px 0 0; }

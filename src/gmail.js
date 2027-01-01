@@ -179,16 +179,22 @@ function emailOf(idToken) {
 }
 
 // ---- Suche ----
+// Google sucht in Betreff, Absender und Mailtext. Zurück kommen nur Absender, Betreff, Datum und Anhänge, nicht der Text.
 const WORDS = [
   'labor', 'laborbefund', 'laborbefunde', 'laborbericht', 'laborwerte', 'laborergebnis', 'laborergebnisse', 'laborauswertung',
-  'befund', 'befunde', 'befundbericht', 'blutbild', 'blutwerte', 'bluttest', 'blutuntersuchung', 'blutentnahme', 'blutanalyse', '"lab results"', '"lab report"', '"blood test"',
+  'befund', 'befunde', 'befundbericht', 'blutbild', 'blutwerte', 'bluttest', 'blutuntersuchung', 'blutentnahme', 'blutanalyse',
+  'arztbrief', 'arztbericht', 'entlassungsbericht', 'austrittsbericht', 'spitalbericht', 'klinikbericht',
+  'radiologie', 'pathologie', 'histologie', 'zytologie', 'impfausweis', 'knochen', 'orthopädie', 'orthopaedie',
+  '"lab results"', '"lab report"', '"blood test"', '"discharge summary"',
 ];
-const LIKELY = /labor|befund|blut|\blab\b|blood|h(ä|ae)matolog/i;
+const LIKELY = /labor|befund|blut|\blab\b|blood|h(ä|ae)matolog|arztbrief|arztbericht|entlassung|austritt|spital|klinik|radiolog|patholog|histolog|zytolog|impf|r(ö|oe)ntgen|\bmrt\b|sonogra|ultraschall|hospital|discharge|knochen|orthop/i;
 
 export function buildQuery(term) {
   const own = String(term || '').replace(/[(){}]/g, ' ').trim().slice(0, 200);
   return `has:attachment {filename:pdf filename:jpg filename:jpeg filename:png} ${own ? `(${own})` : `{${WORDS.join(' ')}}`}`;
 }
+
+export const looksLikeReport = (filename, subject, from) => LIKELY.test(`${filename} ${subject} ${from}`);
 
 // Nur diese Felder kommen von Google zurück. Der Text der Mails ist nicht dabei.
 const PART = 'partId,filename,mimeType,body(attachmentId,size)';
@@ -235,10 +241,12 @@ async function search(user, term, page) {
       date: new Date(Number(m.internalDate)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }),
       subject,
       from: from.replace(/\s*<[^>]*>$/, '').replace(/^"|"$/g, '') || from,
-      likely: LIKELY.test(`${a.filename} ${subject} ${from}`),
+      likely: looksLikeReport(a.filename, subject, from),
       imported: !!imported.get(m.id, a.part_id),
     }));
   });
+  // Wahrscheinliche Befunde zuerst, innerhalb der Gruppe bleibt die Reihenfolge der Mails
+  files.sort((a, b) => Number(b.likely) - Number(a.likely));
   return { files, next: list.nextPageToken || null };
 }
 
@@ -361,6 +369,16 @@ export function gmailRoutes(app, storeAndRead) {
 
   app.post('/api/gmail/search', json, route(async (req, res) => {
     res.json(await search(req.account, req.body?.term, String(req.body?.page || '')));
+  }));
+
+  // Anhang nur anzeigen. Speichert nichts und ruft die KI nicht auf.
+  app.post('/api/gmail/preview', json, route(async (req, res) => {
+    const messageId = String(req.body?.message_id || '');
+    const partId = String(req.body?.part_id || '');
+    if (!/^[\w-]+$/.test(messageId) || !/^[\d.]*$/.test(partId)) throw new GmailError(400, 'Keine gültige Auswahl');
+    const file = await download(req.account, messageId, partId);
+    res.set({ 'content-security-policy': "frame-ancestors 'self'", 'content-type': file.mimetype, 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+    res.send(file.buffer);
   }));
 
   // Ein Anhang pro Aufruf. Kostet wie das Hochladen einen Aufruf der Anthropic-API.

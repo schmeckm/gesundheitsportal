@@ -30,9 +30,12 @@ function DieserStand() {
 }
 
 // ---- KI-Schlüssel: nach dem Start eintragen, ohne die .env nochmal zu öffnen ----
+const KEY_MASK = '********';
+
 function KiSchluessel() {
   const [data, setData] = useState(null);
   const [value, setValue] = useState('');
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,6 +49,7 @@ function KiSchluessel() {
     try {
       setData(await put('/api/admin/ai-key', { key: value }));
       setValue('');
+      setEditing(false);
       setStatus('Gespeichert. Befunde können jetzt ausgelesen werden.');
     } catch (err) {
       setError(err.message);
@@ -60,6 +64,8 @@ function KiSchluessel() {
     setStatus('');
     try {
       setData(await api('/api/admin/ai-key', { method: 'DELETE' }));
+      setValue('');
+      setEditing(false);
       setStatus(data?.source === 'env' ? 'Der Eintrag in der .env gilt weiter.' : 'Schlüssel entfernt.');
     } catch (err) {
       setError(err.message);
@@ -67,6 +73,9 @@ function KiSchluessel() {
       setBusy(false);
     }
   }
+
+  const masked = !!data?.set && !editing;
+  const typed = value.trim();
 
   return (
     <form className="model-form" onSubmit={save}>
@@ -78,15 +87,13 @@ function KiSchluessel() {
           {data.source === 'env' && <p className="small">Eingetragen in der .env, endet auf {data.hint}. Er gilt für alle Konten. Zum Ändern die .env auf dem Server anpassen und neu starten.</p>}
           {data.source === 'settings' && <p className="small">In den Einstellungen eingetragen, endet auf {data.hint}. Er gilt für alle Konten.</p>}
           {!data.set && <p className="small">Noch kein Schlüssel. Ohne ihn speichert das Portal Befunde, liest sie aber nicht aus.</p>}
+          <label className="field"><span>Schlüssel</span>
+            <input className="input" type="password" autoComplete="off" readOnly={data.source === 'env' || masked} value={masked ? KEY_MASK : value} placeholder={data.set ? KEY_MASK : ''} onFocus={() => { if (data.source !== 'env' && data.set) { setEditing(true); setValue(''); setStatus(''); } }} onChange={(e) => { setEditing(true); setValue(e.target.value); setStatus(''); }} /></label>
           {data.source !== 'env' && (
-            <>
-              <label className="field"><span>Schlüssel</span>
-                <input className="input" type="password" autoComplete="off" value={value} onChange={(e) => { setValue(e.target.value); setStatus(''); }} /></label>
-              <div className="row">
-                <button className="btn primary" disabled={busy || !value.trim()}>Speichern</button>
-                {data.source === 'settings' && <button type="button" className="btn" onClick={clear}>Entfernen</button>}
-              </div>
-            </>
+            <div className="row">
+              <button className="btn primary" disabled={busy || !typed || typed === KEY_MASK}>{data.set ? 'Ersetzen' : 'Speichern'}</button>
+              {data.source === 'settings' && <button type="button" className="btn" onClick={clear}>Entfernen</button>}
+            </div>
           )}
           <p className="small" role="status">{status}</p>
         </fieldset>
@@ -281,10 +288,11 @@ export function Einstellungen({ onClose }) {
 function KiModell() {
   const [data, setData] = useState(null);
   const [value, setValue] = useState('');
+  const [tokens, setTokens] = useState(16000);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const show = (d) => { setData(d); setValue(d.current); };
+  const show = (d) => { setData(d); setValue(d.current); setTokens(d.max_tokens); };
   useEffect(() => { api('/api/ai-costs/model').then(show).catch((e) => setError(e.message)); }, []);
 
   async function save(e) {
@@ -293,9 +301,9 @@ function KiModell() {
     setError('');
     setStatus('');
     try {
-      const d = await put('/api/ai-costs/model', { model: value });
+      const d = await put('/api/ai-costs/model', { model: value, max_tokens: tokens });
       show(d);
-      setStatus(`Gespeichert. Ab jetzt gilt ${d.models.find((m) => m.id === d.current).name}.`);
+      setStatus(`Gespeichert. Ab jetzt gilt ${d.models.find((m) => m.id === d.current).name}, Länge ${(d.max_tokens || tokens).toLocaleString('de-CH')} Tokens.`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -323,7 +331,15 @@ function KiModell() {
               </label>
             ))}
           </fieldset>
-          <div className="row"><button className="btn primary" disabled={busy || value === data.current}>Speichern</button></div>
+          <fieldset disabled={busy}>
+            <legend>Länge der KI-Antwort</legend>
+            <p className="muted small">Höchstzahl der Ausgabe-Tokens für alle Konten. Das Nachdenken des Modells zählt mit. Abgerechnet wird nur der tatsächliche Verbrauch. Lange Befunde brauchen oft mehr als 16’000.</p>
+            <label className="field"><span>Tokens</span>
+              <select className="input" value={tokens} onChange={(e) => { setTokens(Number(e.target.value)); setStatus(''); }}>
+                {(data.token_choices || [16000, 32000, 64000, 128000]).map((n) => <option key={n} value={n}>{n.toLocaleString('de-CH')}{n === 16000 ? ' · bisher' : n === 64000 ? ' · lange Befunde' : n === 128000 ? ' · Maximum der aktuellen Modelle' : ''}</option>)}
+              </select></label>
+          </fieldset>
+          <div className="row"><button className="btn primary" disabled={busy || (value === data.current && tokens === data.max_tokens)}>Speichern</button></div>
           <p className="small" role="status">{status}</p>
           <p className="small muted">Beispiel-Aufruf: 10’000 Tokens Eingabe und 2’000 Ausgabe, der echte Verbrauch weicht ab. Preise vom {fmtDate(data.prices_as_of)}, ohne Steuern. <Formel id="ki-kosten" /></p>
         </>

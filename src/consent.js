@@ -8,7 +8,7 @@ import { chatChoice } from './ai-costs.js';
 import { CLAUDE, PROVIDERS, configured, providerOf } from './providers.js';
 
 // Ändert sich wesentlich, was an wen geht, die Fassung hochsetzen. Bis zur neuen Antwort geht dann nichts hinaus.
-export const CONSENT_VERSION = '2027-01-01';
+export const CONSENT_VERSION = '2027-01-02';
 
 const CHAT_DATA = 'Fragen an Akte fragen: deine Frage, deine Laborwerte, Durchschnitte aus Apple Health und die Zusammenfassungen von bis zu 20 Arztberichten';
 // Was an wen geht. Bei einem neuen KI-Aufruf hier ergänzen und die Fassung hochsetzen.
@@ -16,6 +16,7 @@ export const sentTo = (provider) => (provider === CLAUDE ? [
   'Befunde und Arztberichte, sobald du sie hochlädst oder aus Gmail holst: die ganze Datei, also auch Name, Geburtsdatum und Praxis, wenn sie darauf stehen',
   '«Meine Messungen erklären»: alle Messungen des gewählten Werts',
   '«Empfehlungen erstellen»: deine Diagnosen, der letzte Stand deiner Laborwerte und Durchschnitte aus Apple Health',
+  '«Tipps zum Abnehmen»: dein Abnehmziel, die eigene Bandbreite, die Soll-Aufteilung und die Ernährungswerte des letzten Tages',
   `${CHAT_DATA}. Das gilt nur, solange Claude im Chat antwortet`,
 ] : [CHAT_DATA]);
 

@@ -8,8 +8,8 @@
 .model-form label.off { cursor: default; }
 .model-form label.off b { color: var(--muted); }
 .model-form .provider-detail > p { margin: 6px 0; }
-.model-form .provider-detail > .field { display: block; border: 0; padding: 0; }
-.model-form .provider-detail select { width: 100%; }
+.model-form .provider-detail > .field, .model-form label.field { display: block; border: 0; padding: 0; }
+.model-form .provider-detail select, .model-form label.field select { width: 100%; margin-top: 6px; }
 .stand-list { margin: 6px 0 0; padding-left: 1.2em; }
 .stand-list li { margin: 4px 0; }
 .model-form .problem { color: var(--warn-text); }

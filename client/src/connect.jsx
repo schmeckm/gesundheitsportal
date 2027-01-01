@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
 import { Mark } from './Mark.jsx';
 import { forgetPortal, pairCode, portalUrl, rememberPortal, savedPortal } from './native.js';
 import { applyTheme, savedTheme } from './theme.js';
+import { ThemeToggle } from './theme-toggle.jsx';
 
 export function PortalAdresse() {
   const [url, setUrl] = useState(savedPortal);
@@ -46,7 +46,7 @@ export function PortalAdresse() {
         <input id="portal-pair" type="text" autoCapitalize="none" autoCorrect="off" value={code} onChange={(e) => setCode(e.target.value)} />
         {error && <div className="alert" role="alert">{error}</div>}
         <button className="btn primary" type="submit" disabled={busy}>Öffnen</button>
-        <button className="btn ghost" type="button" onClick={() => { const next = theme === 'hell' ? 'dunkel' : 'hell'; applyTheme(next); setTheme(next); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
+        <div className="login-theme"><ThemeToggle theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} /></div>
       </form>
     </div>
   );

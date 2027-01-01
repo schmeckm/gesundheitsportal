@@ -70,6 +70,9 @@ function seed(db, dir, mark, person) {
     const med = add('care_meds', { name: `Pflege ${mark}`, dose: mark, times: 'morgen', status: 'aktiv' });
     add('care_doses', { med_id: med, slot: 'morgen', status: 'genommen', at: `${TODAY}T08:00`, by_username: mark });
     add('care_visits', { arrived_at: `${TODAY}T09:00`, observation: mark, note: mark, by_username: mark });
+    add('periods', { start_day: TODAY, note: mark });
+    add('nutrition_bands', { parameter: 'Eiweiss (Ernährung)', low: 80, high: 140, share: 30 });
+    add('lose_tips', { created_at: '2020-01-01T00:00:00.000Z', fingerprint: 'x', items: JSON.stringify({ items: [{ kategorie: 'ernaehrung', titel: mark, text: mark, basis: [] }], omitted: 0 }) });
   }
 }
 

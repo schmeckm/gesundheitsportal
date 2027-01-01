@@ -14,6 +14,10 @@ test('Erklärtexte: Schreibweisen werden erkannt, ähnliche andere Werte nicht',
   for (const n of ['fT4', 'Freies T4', 'T4, frei', 'Freies T4 (fT4)']) assert.equal(findKnowledge(n)?.id, 'ft4', n);
   for (const n of ['TPO-Antikörper', 'Anti-TPO', 'TPO-AK']) assert.equal(findKnowledge(n)?.id, 'tpo-ak', n);
   for (const n of ['TSH-Rezeptor-Antikörper', 'T4', 'T4 gesamt', 'fT3', 'Testwert', '', undefined]) assert.equal(findKnowledge(n), null, String(n));
+  assert.equal(findKnowledge('Eiweiss (Ernährung)')?.id, 'eiweiss-ernaehrung');
+  assert.equal(findKnowledge('Eiweiß (Ernährung)')?.id, 'eiweiss-ernaehrung');
+  assert.equal(findKnowledge('Fett (Ernährung)')?.id, 'fett-ernaehrung');
+  for (const n of ['Eiweiss', 'Fett', 'Zucker', 'Energie']) assert.equal(findKnowledge(n), null, n);
 });
 
 test('Daten für die Erklärung: Einheiten getrennt, ohne Labor, Apple als Monatsmittel', () => {

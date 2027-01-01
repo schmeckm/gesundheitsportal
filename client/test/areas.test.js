@@ -37,6 +37,16 @@ test('Handy verbinden bleibt ausgeblendet, solange die native App fehlt', () => 
   assert.doesNotMatch(menu, /Handy verbinden/);
 });
 
+test('Die dunkle Ansicht steht als Schalter in der Kopfzeile', () => {
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const menu = fs.readFileSync(new URL('../src/UserMenu.jsx', import.meta.url), 'utf8');
+  const toggle = fs.readFileSync(new URL('../src/theme-toggle.jsx', import.meta.url), 'utf8');
+  assert.match(app, /<ThemeToggle /);
+  assert.doesNotMatch(menu, /Dunkle Ansicht|Helle Ansicht/);
+  assert.match(toggle, /role="switch"/);
+  assert.match(toggle, /aria-label="Dunkle Ansicht"/);
+});
+
 test('Apple Health erklärt Datei und Push für Einsteiger', () => {
   const help = fs.readFileSync(new URL('../src/apple-weg.jsx', import.meta.url), 'utf8');
   const settings = fs.readFileSync(new URL('../src/settings.jsx', import.meta.url), 'utf8');

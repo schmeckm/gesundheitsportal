@@ -20,10 +20,18 @@ function average(points, keyOf) {
   const groups = new Map();
   for (const p of points) {
     const key = keyOf(p.day);
-    const g = groups.get(key) || [0, 0];
-    groups.set(key, [g[0] + p.value, g[1] + 1]);
+    const g = groups.get(key) || { sum: 0, n: 0, ref_low: p.ref_low ?? null, ref_high: p.ref_high ?? null, same: true };
+    g.sum += p.value;
+    g.n += 1;
+    if ((p.ref_low ?? null) !== g.ref_low || (p.ref_high ?? null) !== g.ref_high) g.same = false;
+    groups.set(key, g);
   }
-  return [...groups].map(([day, [sum, n]]) => ({ day, value: sum / n }));
+  return [...groups].map(([day, g]) => {
+    const value = g.sum / g.n;
+    if (!g.same || (g.ref_low == null && g.ref_high == null)) return { day, value };
+    const out = (g.ref_low != null && value < g.ref_low) || (g.ref_high != null && value > g.ref_high);
+    return { day, value, ref_low: g.ref_low, ref_high: g.ref_high, out };
+  });
 }
 const monthStart = (day) => `${day.slice(0, 7)}-01`;
 export function weekStart(day) {

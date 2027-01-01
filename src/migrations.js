@@ -134,6 +134,31 @@ export const MIGRATIONS = [
       CREATE INDEX IF NOT EXISTS idx_periods_person ON periods(person_id, start_day);
     `);
   } },
+  // Länge der KI-Antwort, leer = bisherige 16000 Tokens
+  { version: 9, up: (db) => {
+    const cols = db.prepare('PRAGMA table_info(ai_settings)').all().map((c) => c.name);
+    if (!cols.includes('max_tokens')) db.exec('ALTER TABLE ai_settings ADD COLUMN max_tokens INTEGER');
+  } },
+  // Abnehmen: eigene Bandbreite, Soll-Aufteilung und Coach-Tipps
+  { version: 10, up: (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS nutrition_bands (
+        parameter TEXT NOT NULL,
+        low REAL,
+        high REAL,
+        share REAL,
+        person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+        PRIMARY KEY (person_id, parameter)
+      );
+      CREATE TABLE IF NOT EXISTS lose_tips (
+        created_at TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        items TEXT NOT NULL,
+        person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+        PRIMARY KEY (person_id)
+      );
+    `);
+  } },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1).version;
 

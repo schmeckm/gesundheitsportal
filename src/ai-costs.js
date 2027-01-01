@@ -49,6 +49,14 @@ export const MODELS = [
 const envModel = () => process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
 export const currentModel = () => db.prepare('SELECT model FROM ai_settings WHERE id = 1').get().model || envModel();
 
+// Höchstlänge der KI-Antwort. Leer = 16000. Das Nachdenken zählt mit, abgerechnet wird nur der Verbrauch.
+export const TOKEN_CHOICES = [16000, 32000, 64000, 128000];
+const DEFAULT_TOKENS = 16000;
+export const currentMaxTokens = () => {
+  const n = db.prepare('SELECT max_tokens FROM ai_settings WHERE id = 1').get()?.max_tokens;
+  return TOKEN_CHOICES.includes(n) ? n : DEFAULT_TOKENS;
+};
+
 // Die API kennt das Modell nicht (404) oder der Zugang erfüllt dessen Aufbewahrung nicht (400)
 export const modelMissing = (status, text) =>
   (status === 404 && text.includes('not_found_error')) || (status === 400 && text.includes('must have data retention enabled'));
@@ -72,6 +80,8 @@ function modelChoice() {
     current,
     prices_as_of: PRICES_AS_OF,
     models: list.map((m) => ({ ...m, example: exampleCost(m.id) })),
+    max_tokens: currentMaxTokens(),
+    token_choices: TOKEN_CHOICES,
   };
 }
 
@@ -233,8 +243,12 @@ export function aiCostRoutes(app) {
   // Gilt ab dem nächsten Aufruf für alle Konten
   app.put('/api/ai-costs/model', express.json({ limit: '1kb' }), (req, res) => {
     const model = req.body?.model;
-    if (!modelChoice().models.some((m) => m.id === model)) return res.status(400).json({ error: 'Dieses Modell steht nicht zur Auswahl.' });
-    db.prepare('UPDATE ai_settings SET model = ? WHERE id = 1').run(model);
+    const tokens = req.body?.max_tokens;
+    if (model !== undefined && !modelChoice().models.some((m) => m.id === model)) return res.status(400).json({ error: 'Dieses Modell steht nicht zur Auswahl.' });
+    if (tokens !== undefined && !TOKEN_CHOICES.includes(tokens)) return res.status(400).json({ error: 'Diese Länge der KI-Antwort steht nicht zur Auswahl.' });
+    if (model === undefined && tokens === undefined) return res.status(400).json({ error: 'Es fehlt das Modell oder die Länge der KI-Antwort.' });
+    if (model !== undefined) db.prepare('UPDATE ai_settings SET model = ? WHERE id = 1').run(model);
+    if (tokens !== undefined) db.prepare('UPDATE ai_settings SET max_tokens = ? WHERE id = 1').run(tokens);
     res.json(modelChoice());
   });
   // reports, questions: Anzahl pro Tag und Konto oder null für kein Limit

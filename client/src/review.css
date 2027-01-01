@@ -5,6 +5,7 @@
 .upload-list .done > :last-child { color: var(--teal-text); }
 .upload-list .dup > :last-child { color: var(--warn-text); }
 .upload-list .error > :last-child { color: var(--danger); }
+.read-cost { margin: 8px 0 0; }
 .review-open { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--line); }
 .review-open > .btn { margin-top: 10px; }
 

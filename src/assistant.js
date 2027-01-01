@@ -36,7 +36,7 @@ export async function askAssistant({ system, text, seen = CLAUDE.id }) {
     release();
   }
   if (r.refused) throw new Error('Die KI hat die Anfrage abgelehnt.');
-  if (!r.text.trim()) throw new Error(r.cut ? 'Die Antwort war zu lang und wurde abgeschnitten.' : 'Die Antwort war unvollständig. Bitte noch einmal versuchen.');
+  if (!r.text.trim()) throw new Error(r.cut ? 'Die Antwort war zu lang und wurde abgeschnitten. Ein Admin kann unter Einstellungen die Länge der KI-Antwort erhöhen.' : 'Die Antwort war unvollständig. Bitte noch einmal versuchen.');
   return r.cut ? `${r.text}\n\n*Die Antwort war zu lang und bricht hier ab.*` : r.text;
 }
 

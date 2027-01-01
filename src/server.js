@@ -18,6 +18,7 @@ import { careRoutes, careAccessRoutes, canCare, careRecordsOf, countryView } fro
 import { accountSelfRoutes, noteLogin, touchSession } from './account.js';
 import { backupHttpRoutes } from './backup-http.js';
 import { aiCostRoutes, AiLimitError, oneByOne } from './ai-costs.js';
+import { cleanFacts, estimateMany, estimateStored } from './read-estimate.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
 import { practiceRoutes } from './practices.js';
@@ -46,6 +47,7 @@ import { todoRouter } from './todo.js';
 import { vaccinationsRouter, listVaccinations } from './vaccinations.js';
 import { preventionRouter, preventionReminders } from './prevention.js';
 import { goalsRouter } from './goals.js';
+import { applyBandRows, applyBands, loseRouter } from './lose.js';
 import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
 import { initializeFirstUser, setupRoutes } from './setup.js';
@@ -61,7 +63,6 @@ import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from '
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { parseLive, validToken } from './apple-auto.js';
-import { NUTRITION_PARAMETERS, nutritionDays } from './nutrition.js';
 import { FITNESS_PARAMETERS, fitnessView } from './fitness.js';
 import { gmailRoutes } from './gmail.js';
 import { passwordResetPublic, passwordResetRoutes } from './password-reset.js';
@@ -413,6 +414,15 @@ async function storeAndRead({ buffer, mimetype, originalname, print = null }, re
   await readDocument(docId, buffer, mimetype, res);
 }
 
+// Ungefähre Kosten vor dem Auslesen. Ohne Dateiinhalt, ohne Aufruf der KI.
+app.post('/api/documents/estimate', express.json({ limit: '20kb' }), (req, res) => {
+  const files = req.body?.files;
+  if (!Array.isArray(files) || !files.length || files.length > 30) return res.status(400).json({ error: 'Es fehlen die Dateien für die Schätzung.' });
+  const facts = files.map(cleanFacts);
+  if (facts.some((f) => !f)) return res.status(400).json({ error: 'Für die Schätzung braucht es Typ und Grösse jeder Datei.' });
+  res.json(estimateMany(facts));
+});
+
 app.post('/api/documents', receiveFile, (req, res) => storeAndRead(req.file, res));
 
 // Mehrere Fotos oder Dateien als Seiten eines Befunds, in der Reihenfolge des Hochladens. Ergibt ein PDF und kostet einen Aufruf.
@@ -451,6 +461,17 @@ practiceRoutes(app, { chronology: () => chronology(), originals });
 
 const scanPath = (doc) => doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`);
 const readScan = (doc) => decrypt(fs.readFileSync(scanPath(doc)));
+
+// Ungefähre Kosten für einen schon gespeicherten Befund. Liest die Datei, ruft die KI nicht auf.
+app.get('/api/documents/:id/estimate', async (req, res) => {
+  const doc = db.prepare('SELECT id, mime, stored_path FROM documents WHERE id = ?').get(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
+  try {
+    res.json(await estimateStored(readScan(doc), doc.mime));
+  } catch {
+    res.status(500).json({ error: 'Der Scan ist nicht lesbar. Die Kosten lassen sich so nicht schätzen.' });
+  }
+});
 
 // Gescheitertes Einlesen wiederholen, ohne die Datei nochmal hochzuladen
 app.post('/api/documents/:id/read', async (req, res) => {
@@ -746,16 +767,15 @@ app.get('/api/parameters', (req, res) => {
 
 app.get('/api/values', (req, res) => {
   // Auf eine Einheit gebracht. Nicht umrechenbare Zeilen behalten ihre eigene, die Oberfläche blendet sie aus.
-  res.json(
-    unify(db
-      .prepare(`
-        SELECT measured_on, value, value_text, unit, ref_low, ref_high
-        FROM measurements
-        WHERE parameter = ? AND value IS NOT NULL
-        ORDER BY measured_on
-      `)
-      .all(req.query.parameter || ''), req.query.parameter),
-  );
+  const parameter = req.query.parameter || '';
+  res.json(applyBandRows(parameter, unify(db
+    .prepare(`
+      SELECT measured_on, value, value_text, unit, ref_low, ref_high
+      FROM measurements
+      WHERE parameter = ? AND value IS NOT NULL
+      ORDER BY measured_on
+    `)
+    .all(parameter), parameter)));
 });
 
 // Alle Werte auf einmal, dazu Dosisänderungen, neue Präparate und Favoriten
@@ -771,7 +791,7 @@ app.get('/api/trends', (req, res) => {
   const weights = vitals.filter(isWeight).map((v) => ({ measured_on: v.at.slice(0, 10), parameter: v.name, value: v.value, unit: v.unit, lab: 'Von Hand', source: 'manuell' }));
   const { daily, rest } = splitDaily([...rows, ...weights]);
   const single = buildSeries(rest);
-  const series = addVitals([...daily, ...single.series], vitals.filter((v) => !isWeight(v)))
+  const series = applyBands(addVitals([...daily, ...single.series], vitals.filter((v) => !isWeight(v))))
     .sort((a, b) => a.parameter.localeCompare(b.parameter, 'de'));
   const bmi = bmiSeries(series, height);
   res.json({
@@ -809,6 +829,7 @@ app.use('/api', reportsRouter);
 app.use('/api', remindersRouter);
 app.use('/api', todoRouter);
 app.use('/api', goalsRouter);
+app.use('/api', loseRouter);
 app.use('/api', weekReviewRouter);
 
 app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
@@ -843,9 +864,9 @@ app.get('/api/knowledge', (req, res) => {
 // Persönliche Erklärung, nur auf Klick, weil sie Messungen an die Anthropic-API schickt und Guthaben kostet
 app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
   const parameter = String(req.body?.parameter || '');
-  const rows = db
+  const rows = applyBandRows(parameter, db
     .prepare('SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, source FROM measurements WHERE parameter = ?')
-    .all(parameter);
+    .all(parameter));
   if (!rows.length) return res.status(404).json({ error: 'Zu diesem Wert gibt es keine Messungen.' });
 
   const k = findKnowledge(parameter);
@@ -1391,15 +1412,7 @@ app.get('/api/vitals', (req, res) => {
   });
 });
 
-// Nährwerte pro Tag für die Karte «Ernährung»
-app.get('/api/nutrition', (req, res) => {
-  const names = [...NUTRITION_PARAMETERS];
-  res.json(nutritionDays(db.prepare(`
-    SELECT measured_on AS day, parameter, value FROM measurements
-    WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${names.map(() => '?').join(',')})
-    ORDER BY measured_on
-  `).all(...names)));
-});
+// Nährwerte, Bandbreite und Teller: loseRouter unter /api/nutrition
 
 // VO₂max, Ruhepuls, HRV und Trainingsminuten für die Karte «Fitness»
 app.get('/api/fitness', (req, res) => {

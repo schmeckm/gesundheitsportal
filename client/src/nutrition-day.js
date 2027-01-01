@@ -19,3 +19,37 @@ export const neighbours = (days, day) => ({
   prev: days.findLast((d) => d.day < day)?.day ?? null,
   next: days.find((d) => d.day > day)?.day ?? null,
 });
+
+export const KCAL = { 'Eiweiss (Ernährung)': 4, 'Kohlenhydrate (Ernährung)': 4, 'Fett (Ernährung)': 9 };
+export const SHARE_NAMES = Object.keys(KCAL);
+export const SHARE_SLACK = 5;
+
+const round = (x) => Math.round(x);
+
+// Anteile an der Energie aus Eiweiss, Kohlenhydraten und Fett. Fehlt ein Wert, gibt es keinen Teller.
+export function plateOf(values) {
+  if (!values) return null;
+  if (SHARE_NAMES.some((n) => values[n] == null)) return null;
+  const energy = Object.fromEntries(SHARE_NAMES.map((n) => [n, values[n] * KCAL[n]]));
+  const sum = SHARE_NAMES.reduce((a, n) => a + energy[n], 0);
+  if (!(sum > 0)) return null;
+  const share = Object.fromEntries(SHARE_NAMES.map((n) => [n, round((energy[n] / sum) * 100)]));
+  share[SHARE_NAMES[0]] += 100 - SHARE_NAMES.reduce((a, n) => a + share[n], 0);
+  return { share, kcal: round(sum) };
+}
+
+export function ratioOk(ist, soll) {
+  if (!ist || !soll) return null;
+  return SHARE_NAMES.every((n) => Math.abs(ist[n] - soll[n]) <= SHARE_SLACK);
+}
+
+export function bandPlace(value, low, high) {
+  if (value == null || (low == null && high == null)) return null;
+  if (low != null && value < low) return 'under';
+  if (high != null && value > high) return 'over';
+  return 'in';
+}
+
+export function bandText(place) {
+  return { in: 'in der Bandbreite', under: 'unter der Bandbreite', over: 'über der Bandbreite' }[place] || '';
+}

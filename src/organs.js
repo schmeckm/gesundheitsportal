@@ -75,6 +75,13 @@ export const SYSTEMS = [
       ['Magnesium'], ['Calcium', 'Kalzium'], ['Kalium'], ['Natrium'], ['Chlorid'], ['Phosphat', 'Phosphat anorganisch'], ['Zink'], ['Selen'], ['Kupfer'], ['Jod'],
     ],
   },
+  // Knochenwerte aus Dexa und Knochenstoffwechsel. Calcium, Vitamin D und AP bleiben bei den bisherigen Systemen.
+  {
+    id: 'knochen', name: 'Knochen und Gelenke', werte: [
+      ['T-Score', 'T-Wert', 'T Score', 'T-Score LWS', 'T-Score Hüfte'], ['Z-Score', 'Z-Wert', 'Z Score'],
+      ['Knochendichte', 'BMD', 'Bone Mineral Density'], ['Osteocalcin'], ['CTX', 'Beta-CrossLaps', 'β-CrossLaps'], ['P1NP', 'PINP'],
+    ],
+  },
 ];
 
 const norm = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/[^a-z0-9äöüγ]/g, '');
@@ -165,4 +172,68 @@ export function buildBody(rows, apple = []) {
   });
   const used = new Set(SYSTEMS.flatMap((s) => s.apple || []));
   return { systeme, apple: apple.filter((a) => !used.has(a.parameter)), ohne_zuordnung: sorted(latest.get(null)), ohne_datum: undated };
+}
+
+// Angaben aus Arztbriefen und der Krankheitshistorie. Das Portal stellt keine Diagnose, es zeigt nur, was schon in der Akte steht.
+const REPORT_RULES = [
+  ['knochen', /knochen|knöcher|osteopor|osteopen|arthros|arthritis|gelenk|knie|hüft|hueft|wirbel|bandscheib|fraktur|menisk|kreuzband|skolio|hallux|knochendicht|t-score|t score|\bdexa\b|\bdxa\b|schulter|sprunggelenk|handgelenk|ellenbogen/i],
+  ['hormone', /schilddrüs|schilddrues|hashimoto|basedow|thyreo|hypothyre|hyperthyre/i],
+  ['nerven', /migrän|migraen|kopfschmerz|schwindel|depression|schlaganfall|epilep|demenz|parkinson|neuropath/i],
+  ['immun', /allerg|infekt|lupus/i],
+  ['atmung', /asthma|lunge|copd|pneumon|bronch/i],
+  ['herz', /herz|koronar|hyperton|bluthochdruck|vorhofflim|kardi|myokard/i],
+  ['leber', /leber|hepat|steatos|zirrhos/i],
+  ['verdauung', /magen|darm|reflux|gastr|kolitis|colitis|crohn|zöliak|zoeliak/i],
+  ['blut', /anäm|anaem|thrombozyt/i],
+  ['stoffwechsel', /diabetes|adipos/i],
+  ['niere', /niere|nieren|harnweg|prostat/i],
+  ['vitamine', /vitamin[\s-]?d[\s-]?mangel|vitaminmangel/i],
+];
+
+export function findReportSystem(text) {
+  const s = String(text || '');
+  for (const [id, re] of REPORT_RULES) if (re.test(s)) return id;
+  return null;
+}
+
+const reportDay = (d) => (isDay(d) ? d : null);
+const currentReport = (r) => r.art === 'befund' || r.status === 'bestaetigt' || r.status === 'verdacht' || r.art === 'eingriff' || r.art === 'ereignis';
+
+// history: Diagnosen, Eingriffe, Ereignisse. findings: Auffälligkeiten aus übernommenen Berichten.
+export function attachReports(body, { history = [], findings = [] } = {}) {
+  const items = [];
+  const seen = new Set();
+  const add = (item) => {
+    const key = `${item.system || ''}|${norm(item.name)}`;
+    if (!item.name || seen.has(key)) return;
+    seen.add(key);
+    items.push(item);
+  };
+  for (const h of history) {
+    add({
+      art: h.kind || 'diagnose', name: h.name, status: h.status || null,
+      datum: reportDay(h.source_day) || reportDay(h.begin_on) || h.begin_on || h.source_day || null,
+      quelle: h.source_label || null, system: findReportSystem(h.name),
+    });
+  }
+  for (const f of findings) {
+    add({
+      art: 'befund', name: f.text, status: null,
+      datum: reportDay(f.doc_date) || f.doc_date || null,
+      quelle: [f.doc_type, f.provider].filter(Boolean).join(' · ') || null,
+      system: findReportSystem(f.text),
+    });
+  }
+
+  const bySystem = new Map(SYSTEMS.map((s) => [s.id, []]));
+  const ohne = [];
+  for (const item of items) (item.system ? bySystem.get(item.system) : ohne).push(item);
+
+  const systeme = body.systeme.map((s) => {
+    const berichte = bySystem.get(s.id) || [];
+    const days = [s.letzte_messung, ...berichte.map((b) => reportDay(b.datum))].filter(Boolean).sort();
+    const ampel = s.ampel === 'grau' && berichte.some(currentReport) ? 'gelb' : s.ampel;
+    return { ...s, berichte, ampel, letzte_messung: days.at(-1) ?? s.letzte_messung };
+  });
+  return { ...body, systeme, ohne_zuordnung_berichte: ohne };
 }

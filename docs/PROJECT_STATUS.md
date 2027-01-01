@@ -27,7 +27,7 @@ Die frühere Einschätzung stimmt weiterhin:
 - Die öffentliche Railway-Probe ist leer und ersetzt das lokale Portal nicht. Ein Klick aus GitHub ist noch nicht eingerichtet.
 - Native Store-Builds und ein Lauf mit echten HealthKit- oder Health-Connect-Daten sind auf diesem Rechner nicht möglich.
 - Health Auto Export bleibt der bestehende automatische Weg. Das Portal holt Apple Health nicht ab. Die Datei geht im Browser, auch lokal. Der automatische Weg braucht ein Portal, das das iPhone erreicht. Einstellungen und die Apple-Health-Karte erklären das mit einem Bild.
-- Steht der KI-Schlüssel in der `.env`, gilt er für die ganze Installation und alle Konten. Fehlt er, trägt ihn ein Admin unter Einstellungen ein.
+- Steht der KI-Schlüssel in der `.env`, gilt er für die ganze Installation und alle Konten. Fehlt er, trägt ihn ein Admin unter Einstellungen ein. Ist ein Schlüssel gesetzt, zeigt das Feld `********`, nicht den Schlüssel selbst.
 - Die native App kommt später. In diesem Stand gelten Browser, Web-App, Datei-Import und Health Auto Export. «Handy verbinden» bleibt im Benutzermenü ausgeblendet, bis die App da ist.
 - Passwort vergessen: Code an die hinterlegte E-Mail, Zurücksetzen durch einen Admin, Notweg `src/recover.js` auf dem Server. Die Daten bleiben, auch wenn niemand mehr angemeldet ist.
 - Pflege zu Hause: Admin wählt Schweiz oder Deutschland. Seite Heute mit Plan, Gabe und Besuch. Enger Pflegezugang sieht nur diesen Ausschnitt. Papierplan später.
@@ -39,7 +39,13 @@ Die frühere Einschätzung stimmt weiterhin:
 - Ein Klick auf das Heimakte-Zeichen führt zur Übersicht. Admins sehen das letzte Backup unter Einstellungen und unter Verwaltung.
 - Der Chat heisst Akte fragen. Die Adresse bleibt `#assistant`.
 - Befunde kommen als normale Datei. Ein früherer Sammel-Import ohne KI ist entfernt. Schon übernommene Werte bleiben.
+- Im Gmail-Import zeigt «Ansehen» den Anhang, ohne ihn zu speichern und ohne die KI. Ausgelesen wird erst beim Import. Die Suche findet neben Labor auch Arztbrief, Spital und Radiologie. Wahrscheinliche Befunde stehen oben. Der Mailtext bleibt ungelesen.
+- Vor dem Einlesen, vor dem Gmail-Import angekreuzter Dateien und vor «Nochmal einlesen» oder «Mit KI auslesen» zeigt das Portal die ungefähren Kosten. Gerechnet wird mit dem aktuellen Modellpreis, ohne die KI aufzurufen. Beim PDF zählt die Seitenzahl, sonst die Dateigrösse. Die Zahl ist eine Schätzung.
+- Ist ein Befund für die KI-Antwort zu lang, sagt das Portal das. Admins stellen die Länge unter Einstellungen ein, Standard bleiben 16’000 Tokens.
 - Einnahmen zeigen Name und Dosis und lassen sich ändern oder löschen. Ein leerer Name wird nicht mehr als L-Thyroxin gespeichert.
 - Apple-Tageswerte lassen sich einzeln löschen. Ein späterer Import kann denselben Tag wieder bringen.
 - Check-in und Symptome können eine Dauer tragen. Der Beginn einer Periode lässt sich eintragen. Zusammenhänge nutzen die Periode noch nicht.
+- Die Körper-Übersicht zeigt neben Laborwerten auch Knochen und Gelenke: Messwerte wie den T-Score, Angaben aus Arztbriefen und der Krankheitshistorie sowie angetippte Stellen aus dem Check-in. Hinter den Ringen liegt ein selbst gezeichnetes Skelett in der Silhouette.
+- Die dunkle Ansicht steht als Schalter in der Kopfzeile, nicht mehr im Benutzermenü. Die Wahl bleibt in diesem Browser, auch nach An- und Abmelden.
+- Beim Abnehmziel zeigt das Portal, ob Eiweiss reicht und ob die Tage in der eigenen Bandbreite liegen. Unter Ernährung stehen der Teller mit Ist und Soll und, nach Klick, Tipps vom Gesundheitscoach. Die Zahlen setzt die Person selbst. Das Portal empfiehlt keine.
 - Offen bleiben eine Lebensmittel-Datenbank, Zusammenhänge mit der Periode, die native App und der Papierplan.

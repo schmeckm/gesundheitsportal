@@ -155,7 +155,7 @@ export const FORMULAS = {
     title: 'Ringe und Farben der Körper-Übersicht',
     group: 'Laborwerte',
     formula: 'Ring = Anzahl Werte im Bereich ÷ Anzahl Werte mit Referenzbereich\ngrün: alle im Bereich\ngelb: mindestens einer ausserhalb\nrot: weniger als die Hälfte im Bereich\ngrau: nichts zum Vergleichen',
-    text: 'Es zählt der letzte Messtag jedes Laborwerts. Weicht ein Wert aus Apple Health vom eigenen Verlauf ab, wird ein grüner oder grauer Ring gelb. Gibt es keine Laborwerte und alles ist wie üblich, wird er grün. Beim Kopf zählt auch der letzte Check-in (höchstens 7 Tage alt): Gelb gibt es, wenn etwas mit 1 oder 2 von 5 eingeschätzt oder der Kopf angetippt ist.',
+    text: 'Es zählt der letzte Messtag jedes Laborwerts. Weicht ein Wert aus Apple Health vom eigenen Verlauf ab, wird ein grüner oder grauer Ring gelb. Gibt es keine Laborwerte und alles ist wie üblich, wird er grün. Beim Kopf zählt auch der letzte Check-in (höchstens 7 Tage alt): Gelb gibt es, wenn etwas mit 1 oder 2 von 5 eingeschätzt oder der Kopf angetippt ist. Bei Knochen und Gelenken zählt ein angetipptes Knie, Bein oder eine andere Stelle. Angaben aus Arztbriefen und der Krankheitshistorie stehen beim passenden Ring. Ohne Laborwerte wird der Ring dann gelb.',
     limits: 'Die Farben hat das Portal festgelegt, sie sind keine Diagnose.',
     source: null,
   },
@@ -166,6 +166,14 @@ export const FORMULAS = {
     text: 'Wechselt ein Labor die Einheit, rechnet das Portal auf die Einheit der neuesten Messung um, damit alle Werte in ein Diagramm passen. Die molare Masse hängt vom Stoff ab, bei Cholesterin sind es 386.65 g/mol: 205 mg/dl sind 2050 mg/l, geteilt durch 386.65 ergibt 5.302 mmol/l. Bei Einheiten derselben Art verschiebt sich nur das Komma. Der Referenzbereich wird gleich umgerechnet.',
     limits: 'Gespeichert bleibt der Wert aus dem Befund. Kennt das Portal den Faktor nicht, rechnet es nicht um und zeigt zwei getrennte Reihen.',
     source: { name: 'Labcorp, Umrechnungstabelle (englisch)', url: 'https://www.labcorp.com/test-menu/resources/si-unit-conversion-table' },
+  },
+  'teller-anteil': {
+    title: 'Aufteilung auf dem Teller',
+    group: 'Ernährung',
+    formula: 'Energie aus Eiweiss = Gramm × 4\nEnergie aus Kohlenhydraten = Gramm × 4\nEnergie aus Fett = Gramm × 9\nAnteil in % = Energie des Nährstoffs ÷ Summe dieser drei × 100',
+    text: 'Der Teller zeigt nur Eiweiss, Fett und Kohlenhydrate. Die Anteile sind auf ganze Prozent gerundet, die Differenz geht an Eiweiss. Im Soll-Verhältnis liegt der Tag, wenn jeder Anteil höchstens 5 Prozentpunkte vom eigenen Soll abweicht.',
+    limits: 'Die 5 Prozentpunkte hat das Portal festgelegt, sie sind keine medizinische Grenze. Fehlt ein Nährwert, gibt es keinen Teller. Tage ohne Eintrag zählen nicht als 0.',
+    source: null,
   },
   'ernaehrung-schnitt': {
     title: 'Durchschnitt der Nährwerte',
@@ -198,5 +206,13 @@ export const FORMULAS = {
     text: 'Tokens sind Textstücke, der Anbieter meldet sie nach jedem Aufruf. Die Preise gelten je Million Tokens und hängen vom Modell ab. Zusammengezählt werden alle Aufrufe des Monats, auch die anderer KI-Anbieter für Akte fragen. Die lokale KI zählt mit null.',
     limits: 'Eine Schätzung ohne Steuern. Verbindlich ist die Abrechnung des Anbieters.',
     source: { name: 'Anthropic, Preise für Claude (englisch)', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
+  },
+  'befund-kosten': {
+    title: 'Ungefähre Kosten für das Auslesen',
+    group: 'KI-Kosten',
+    formula: 'Kosten ≈ (Tokens Eingabe × Preis + 2000 × Preis Ausgabe) ÷ 1 Million\nPDF-Seite ≈ 1568 Bild-Tokens + 3000 Text-Tokens\nFoto = Bild-Tokens nach Breite und Höhe, gedeckelt',
+    text: 'Vor dem Einlesen schätzt das Portal die Tokens, ohne die KI aufzurufen. Beim PDF zählt die Seitenzahl, sonst die Dateigrösse mit 20 KB je Seite. Ein Foto zählt nach Pixeln, ohne Mass gilt die Obergrenze des Modells. Dazu kommen der Auftrag an die KI und 2000 Tokens für die Antwort. Die Preise sind die des aktuell gewählten Modells.',
+    limits: 'Ungefähr, ohne Steuern. Dichter Text, viele Seiten oder längeres Nachdenken können mehr kosten. Verbindlich ist die Abrechnung des Anbieters nach dem Aufruf.',
+    source: { name: 'Anthropic, PDF und Bilder (englisch)', url: 'https://platform.claude.com/docs/en/build-with-claude/pdf-support' },
   },
 };

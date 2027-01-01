@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Fingerprint, Moon, Sun } from 'lucide-react';
+import { Fingerprint } from 'lucide-react';
 import { Mark } from './Mark.jsx';
 import { api } from './api.js';
 import { supported, signIn } from './passkeys.jsx';
 import { isNativeApp } from './native.js';
+import { ThemeToggle } from './theme-toggle.jsx';
 
 export default function Login({ onLogin, theme, onTheme }) {
   const [username, setUsername] = useState('');
@@ -78,7 +79,7 @@ export default function Login({ onLogin, theme, onTheme }) {
     }
   }
 
-  const themeBtn = onTheme && <button className="btn ghost" type="button" onClick={() => onTheme(theme === 'hell' ? 'dunkel' : 'hell')}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>;
+  const themeBtn = onTheme && <div className="login-theme"><ThemeToggle theme={theme} onTheme={onTheme} /></div>;
 
   if (step !== 'login') {
     return (

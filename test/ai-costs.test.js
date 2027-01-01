@@ -155,11 +155,18 @@ test('KI-Modell: Startwert aus der .env, Auswahl gilt sofort für alle, nur das 
   // Gilt ab dem nächsten Aufruf, für alle Konten und nach einem Neustart
   assert.equal((await call('anna', 'PUT', '/api/ai-costs/model', { model: 'claude-haiku-5-5' })).data.current, 'claude-haiku-5-5');
   assert.equal(await used('berta'), 'claude-haiku-5-5');
+  assert.equal((await call('anna', 'GET', '/api/ai-costs/model')).data.max_tokens, 16000);
+  assert.equal((await call('berta', 'PUT', '/api/ai-costs/model', { max_tokens: 64000 })).status, 403);
+  for (const max_tokens of [1000, 16000.5, '64000', null]) assert.equal((await call('anna', 'PUT', '/api/ai-costs/model', { max_tokens })).status, 400);
+  assert.equal((await call('anna', 'PUT', '/api/ai-costs/model', { max_tokens: 64000 })).data.max_tokens, 64000);
+  assert.equal((await call('anna', 'POST', '/api/chat', { message: 'Frage' })).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(env.MOCK_LOG, 'utf8').trim().split('\n').at(-1)).max_tokens, 64000);
   const ended = new Promise((done) => srv.on('exit', done));
   srv.kill();
   await ended;
   await start();
   assert.equal(await used('anna'), 'claude-haiku-5-5');
+  assert.equal((await call('anna', 'GET', '/api/ai-costs/model')).data.max_tokens, 64000);
 });
 
 test('Meldung nur, wenn das Modell fehlt', async () => {

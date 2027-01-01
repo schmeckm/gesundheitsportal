@@ -133,7 +133,8 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
   fs.writeFileSync(reply, `ABGESCHNITTEN${JSON.stringify(EXTRACTION)}`);
   const cut = await call('POST', '/api/documents/3/read');
   assert.equal(cut.status, 500);
-  assert.match(cut.body.error, /abgeschnitten/);
+  assert.match(cut.body.error, /Bericht ist zu lang/);
+  assert.match(cut.body.error, /Einstellungen/);
   assert.equal((await call('GET', '/api/documents')).body.find((d) => d.id === 3).status, 'error');
   // Akte fragen und Erklärung zeigen den lesbaren Teil mit Hinweis, eine leere Antwort ist ein Fehler
   for (const [p, body] of [['/api/chat', { message: 'Test' }], ['/api/explain', { parameter: 'Testwert A' }]]) {

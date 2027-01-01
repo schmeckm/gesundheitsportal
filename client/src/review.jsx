@@ -6,6 +6,8 @@ import { LoeschDialog, docName, werte } from './cards-b.jsx';
 import { Vorschlaege } from './suggestions.jsx';
 import { dueOf } from './due.js';
 import { sortPages, movePage, fitPages, total, MAX_PAGES_BYTES } from './pages.js';
+import { combinedFacts, estimateFiles, fileFacts } from './read-estimate.js';
+import { KostenHinweis, useEstimate } from './read-cost.jsx';
 import './review.css';
 
 const eintraege = (n) => (n === 1 ? '1 Eintrag' : `${n} Einträge`);
@@ -20,6 +22,11 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, initialFiles = [
   const [items, setItems] = useState([]); // { name, state, text }
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
+  const estimateKey = files.length ? `${asPages ? 'p' : 'f'}:${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join('|')}` : '';
+  const { estimate, pending, error } = useEstimate(async () => {
+    const facts = asPages ? [await combinedFacts(files)] : await Promise.all(files.map(fileFacts));
+    return estimateFiles(facts);
+  }, estimateKey);
 
   // Warnen, solange noch Dateien warten: Beim Schliessen der Seite gingen sie verloren
   useEffect(() => { onBusy?.(busy); }, [busy]);
@@ -128,6 +135,7 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, initialFiles = [
         )}
         {onGmail && <button className="btn" onClick={onGmail} disabled={busy}><Mail size={15} /> Aus Gmail importieren</button>}
       </div>
+      {files.length > 0 && <KostenHinweis estimate={estimate} pending={pending} error={error} many={asPages ? 'diesen Befund' : files.length > 1 ? `${files.length} Befunde` : ''} />}
       <div role="status">
         {items.length > 0 && (
           <ul className="upload-list small">
