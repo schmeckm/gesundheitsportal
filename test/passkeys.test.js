@@ -41,8 +41,8 @@ test('Passkey einrichten, anmelden, missbrauchen und entfernen', async (t) => {
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'anna', APP_PASSWORD: 'passwort-anna', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
   let srv;
   const start = async () => {
-    srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 80; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+    for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   // Ein Neustart leert den Zähler der Fehlversuche
   const restart = async () => { await new Promise((r) => { srv.on('close', r); srv.kill(); }); await start(); };
@@ -80,7 +80,7 @@ test('Passkey einrichten, anmelden, missbrauchen und entfernen', async (t) => {
   assert.equal((await ask()).allowCredentials, undefined);
   const answer = laptop.login(await ask());
   const ok = await post('/api/passkey/login', answer);
-  assert.deepEqual(ok.body, { username: 'anna', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'anna', own: true }], requests: 0 });
+  assert.deepEqual(ok.body, { username: 'anna', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'anna', own: true }], requests: 0, notice: true, ask_ai: false });
   assert.equal((await get('/api/documents', ok.cookie)).status, 200);
 
   // Abgelehnt: wiederholt, falsche Seite, ohne Prüfung am Gerät, falscher Schlüssel, unbekanntes Gerät

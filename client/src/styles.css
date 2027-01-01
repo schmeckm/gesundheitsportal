@@ -103,7 +103,7 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
 .usermenu-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usermenu > .btn { min-height: 44px; }
 .usermenu-list {
-  position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; padding: 6px;
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; padding: 6px; max-height: calc(100dvh - 84px); overflow-y: auto;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: 0 12px 32px rgb(var(--shade) / 15%);
 }
 .usermenu-list button {
@@ -111,7 +111,7 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
   font: inherit; color: var(--text); text-align: left; background: none; border: 0; border-radius: var(--r-s); cursor: pointer;
 }
 .usermenu-list button:hover { background: var(--bg); }
-@media (max-width: 520px) { .usermenu-name { display: none; } }
+@media (max-width: 520px) { .usermenu-name { display: none; } .usermenu-list { max-height: calc(100dvh - 140px); } } /* unten liegt die Navigation */
 .pw-dialog { width: min(400px, calc(100% - 32px)); color: var(--text); }
 .pw-dialog::backdrop { background: rgb(var(--shade) / 40%); }
 .pw-dialog h1 { margin-bottom: 16px; }

@@ -32,6 +32,8 @@ jobs:
           id=$(docker create restic/restic:0.20.0)
           sudo docker cp "$id:/usr/bin/restic" /usr/local/bin/restic
           docker rm "$id" > /dev/null
+      - name: Bekannte Schwachstellen in den Paketen
+        run: npm audit --omit=dev --audit-level=high && npm audit --prefix client --audit-level=high
       - name: Tests des Servers
         # Wie npm test, aber mehrere Dateien gleichzeitig: Sie warten meist, und GitHub gibt hier nur zwei Kerne
         run: node --test --test-concurrency=4 "test/*.test.js"
@@ -50,6 +52,15 @@ jobs:
           for i in $(seq 30); do curl -fs http://127.0.0.1:3000/healthz && break; sleep 1; done
           curl -fs http://127.0.0.1:3000/ | grep -q '<div id="root">'
           docker compose run --rm --no-deps -T backup jetzt
+      - name: Anhalten und neu anlegen, die Daten bleiben
+        run: |
+          curl -fs http://127.0.0.1:3000/readyz
+          docker compose exec -T portal node -e "const D=require('better-sqlite3');new D('/data/health.db').prepare(\"INSERT INTO questions (text, person_id) VALUES ('Probe', 1)\").run()"
+          docker compose stop portal
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq portal)")" = 0
+          docker compose rm -f portal
+          docker compose up -d --wait portal
+          docker compose exec -T portal node -e "const D=require('better-sqlite3');if(new D('/data/health.db').prepare('SELECT COUNT(*) AS n FROM questions').get().n!==1)process.exit(1)"
       - name: Meldungen des Portals
         if: failure()
         run: docker compose logs --tail 50 || true

@@ -17,10 +17,10 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
     PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'anna', APP_PASSWORD: 'passwort-anna', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
     IMPORT_TOKEN: 'x'.repeat(32), TELEGRAM_BOT_TOKEN: '1:test', TELEGRAM_CHAT_ID: '1', ANTHROPIC_API_KEY: 'test', MOCK_MODE: f('mode', 'ok'), MOCK_LOG: f('log'), MOCK_REPLY: f('reply', JSON.stringify({ doc_type: 'Laborbefund', doc_date: '2020-01-01', values: [] })),
   };
-  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   db = new Database(env.DB_PATH);
 
   const call = async (cookie, method, p, body, headers = {}) => {
@@ -40,7 +40,7 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   // Mit dem Startpasswort geht nur der Passwortwechsel
   let r = await login('berta', made.password);
   let berta = r.cookie;
-  assert.deepEqual(r.body, { username: 'berta', account: 2, person: 2, owner: false, admin: false, must_change: true, records: [{ id: 2, name: 'berta', own: true }], requests: 0 });
+  assert.deepEqual(r.body, { username: 'berta', account: 2, person: 2, owner: false, admin: false, must_change: true, records: [{ id: 2, name: 'berta', own: true }], requests: 0, notice: true, ask_ai: false });
   assert.equal((await call(berta, 'GET', '/api/documents')).status, 403);
   assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: made.password })).status, 400);
   assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: 'passwort-berta' })).status, 200);

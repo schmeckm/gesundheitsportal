@@ -1,5 +1,7 @@
 import { currentModel, modelMissing, recordUsage, reserveCall } from './ai-costs.js';
 import { account } from './db.js';
+import { checkConsent } from './consent.js';
+import { CLAUDE } from './providers.js';
 import { DISEASES } from './vaccines.js';
 
 const API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -62,6 +64,7 @@ const MAX_TOKENS = 16000;
 // purpose: befund, chat, erklaerung oder empfehlung, für die Übersicht der KI-Kosten
 export async function callClaude(options) {
   if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in der .env');
+  checkConsent(CLAUDE);
   const release = reserveCall(options.purpose);
   try {
     return await send(options);

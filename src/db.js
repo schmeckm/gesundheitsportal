@@ -2,12 +2,14 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
+import { migrate, prepare } from './migrations.js';
 
 const dbPath = process.env.DB_PATH || './data/health.db';
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 export const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
+const schema = prepare(db, dbPath);
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS documents (
@@ -229,7 +231,7 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'vaccinations', 'prevention'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'vaccinations', 'prevention', 'ai_consents'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
@@ -432,6 +434,24 @@ if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_setting
 // KI-Anbieter und Modell für den Dr. Assistant, leer = Claude
 for (const c of ['chat_provider', 'chat_model']) if (!columnsOf('ai_settings').includes(c)) db.exec(`ALTER TABLE ai_settings ADD COLUMN ${c} TEXT`);
 
+// Bestätigter Nutzungshinweis (notice.js): Fassung und Zeitpunkt
+if (!columnsOf('users').includes('notice_version')) db.exec('ALTER TABLE users ADD COLUMN notice_version TEXT; ALTER TABLE users ADD COLUMN notice_at INTEGER');
+// Entscheidungen zur KI (consent.js), je Anbieter gilt die neueste. decided_by = Konto, das entschieden hat
+db.exec(`
+CREATE TABLE IF NOT EXISTS ai_consents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider TEXT NOT NULL,
+  version TEXT NOT NULL,
+  agreed INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  decided_by INTEGER REFERENCES persons(id) ON DELETE SET NULL,
+  ${PERSON}
+);
+CREATE INDEX IF NOT EXISTS idx_ai_consents_person ON ai_consents(person_id, provider);
+-- Genau eine Zeile: wer das Portal betreibt, für den Datenschutzhinweis (privacy.js)
+CREATE TABLE IF NOT EXISTS portal_settings (id INTEGER PRIMARY KEY CHECK (id = 1), operator_name TEXT, operator_contact TEXT);
+INSERT OR IGNORE INTO portal_settings (id) VALUES (1);
+`);
 // Tageslimit je Konto: Berichte und Fragen. Leer = kein Limit
 if (!columnsOf('ai_settings').includes('daily_reports')) db.exec('ALTER TABLE ai_settings ADD COLUMN daily_reports INTEGER DEFAULT 20');
 if (!columnsOf('ai_settings').includes('daily_questions')) db.exec('ALTER TABLE ai_settings ADD COLUMN daily_questions INTEGER DEFAULT 50');
@@ -439,6 +459,11 @@ if (!columnsOf('ai_settings').includes('daily_questions')) db.exec('ALTER TABLE 
 // Leer bei Aufrufen aus der Zeit davor und bei gelöschten Konten
 if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');
 db.exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_account ON ai_usage(account_id, at)');
+
+// Einrichtung und Verbindungscodes gehören zum Betrieb, nicht zu einer einzelnen Akte.
+db.exec('CREATE TABLE IF NOT EXISTS setup (id INTEGER PRIMARY KEY CHECK (id = 1), completed_at INTEGER)');
+
+migrate(db, schema);
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {

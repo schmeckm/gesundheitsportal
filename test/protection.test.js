@@ -45,10 +45,10 @@ async function portal(t, port, extra = {}) {
     PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(port),
     APP_USER: 'test', APP_PASSWORD: PASSWORD, APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), ...extra,
   };
-  const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   return {
     get: (p, headers) => fetch(url + p, { headers }),
     post: (p, body, headers) => fetch(url + p, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }),
@@ -59,7 +59,7 @@ async function portal(t, port, extra = {}) {
 test('Kopfzeilen, kein Zwischenspeichern, fremde Seiten dürfen nicht schreiben', async (t) => {
   const p = await portal(t, 4082);
   const page = await p.get('/chronologie.html');
-  const script = (await page.text()).match(/<script>([\s\S]*?)<\/script>/)[1];
+  const script = (await page.text()).match(/<script>([\s\S]*?)<\/script>/)[1].replace(/\r\n/g, '\n');
   const csp = page.headers.get('content-security-policy');
   assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`), 'das Skript der Druckseite ist erlaubt');
   assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);

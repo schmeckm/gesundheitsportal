@@ -3,9 +3,9 @@ import express from 'express';
 import { chatChoice, exampleCost, recordUsage, reserveCall, saveChatChoice, PRICES_AS_OF } from './ai-costs.js';
 import { account } from './db.js';
 import { callClaude } from './extract.js';
-import { configured, localModels, PROVIDERS, providerOf } from './providers.js';
+import { checkConsent } from './consent.js';
+import { CLAUDE, configured, localModels, PROVIDERS, providerOf } from './providers.js';
 
-const CLAUDE = { id: 'claude', name: 'Claude von Anthropic', recipient: 'Anthropic (USA)' };
 const current = () => {
   const { provider, model } = chatChoice();
   return { provider: provider ? providerOf(provider) : CLAUDE, model };
@@ -26,6 +26,7 @@ export async function askAssistant({ system, text, seen = CLAUDE.id }) {
       : 'Das ändert jemand mit Admin-Rechten.'}`);
   }
   const local = !provider.recipient;
+  checkConsent(provider);
   const release = local ? () => {} : reserveCall('chat');
   let r;
   try {
@@ -45,7 +46,7 @@ async function choice() {
     provider: now.provider.id,
     model: now.model,
     prices_as_of: PRICES_AS_OF,
-    providers: [{ ...CLAUDE, ready: true }, ...await Promise.all(PROVIDERS.map(async (p) => {
+    providers: [{ id: CLAUDE.id, name: CLAUDE.name, recipient: CLAUDE.recipient, ready: true }, ...await Promise.all(PROVIDERS.map(async (p) => {
       const ready = configured(p);
       let models = p.models?.map(({ id, name, standard }) => ({ id, name, standard, example: exampleCost(id) })) || [];
       let error;

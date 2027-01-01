@@ -42,8 +42,8 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
   let srv;
   let db;
   const start = async () => {
-    srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+    for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   const stop = () => new Promise((r) => { srv.once('exit', r); srv.kill(); });
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

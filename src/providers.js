@@ -2,6 +2,18 @@
 // Jeder Anbieter liefert { text, usage, cut }: usage in den Feldern der Anthropic-API, damit costOf für alle gilt.
 // Eingabe ohne Cache steht in input_tokens, das Nachdenken des Modells zählt zu output_tokens.
 
+// Claude: der Aufruf steht in extract.js, hier nur die Angaben für Auswahl, Zustimmung und Datenschutzhinweis
+export const CLAUDE = {
+  id: 'claude',
+  name: 'Claude von Anthropic',
+  recipient: 'Anthropic (USA)',
+  env: 'ANTHROPIC_API_KEY',
+  // https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data
+  // https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  privacy: ['Anthropic löscht Anfragen und Antworten laut eigener Angabe innert 30 Tagen. Bei Verdacht auf Missbrauch bleiben sie bis zu 2 Jahre. Zum Training nutzt Anthropic sie nur mit ausdrücklicher Erlaubnis.'],
+  privacy_url: 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
+};
+
 const MAX_TOKENS = 16000;
 // Der Browser bricht nach 5 Minuten ohne Antwort ab, die Meldung soll vorher kommen
 const TIMEOUT = 280_000;

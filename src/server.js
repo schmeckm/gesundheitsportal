@@ -1,3 +1,4 @@
+import './boot.js'; // muss der erste Import bleiben
 import express from 'express';
 import { overviewRouter, listHistory, HISTORY_KIND, DIAGNOSIS_STATUS } from './diagnoses.js';
 import multer from 'multer';
@@ -21,6 +22,10 @@ import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN, TRUST_PROXY } from './config.js';
 import { securityHeaders, blockForeign, attemptLimiter } from './protection.js';
 import { askAssistant, assistantRoutes } from './assistant.js';
+import { noticeAccepted, noticeRoutes } from './notice.js';
+import { checkConsent, consentPending, consentRoutes, hasConsent } from './consent.js';
+import { privacyRoutes } from './privacy.js';
+import { CLAUDE, configured } from './providers.js';
 import { extractDocument, callClaude } from './extract.js';
 import { readOrnament, OrnamentError } from './ornament.js';
 import { compare, markDuplicates, adoptNames } from './duplicates.js';
@@ -39,6 +44,8 @@ import { preventionRouter, preventionReminders } from './prevention.js';
 import { goalsRouter } from './goals.js';
 import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
+import { initializeFirstUser, setupRoutes } from './setup.js';
+import { pairClaimRoute, pairRoutes } from './pair.js';
 import { beforeAfter, readChoice } from './before-after.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -87,14 +94,8 @@ app.use(compression()); // mehrere Jahre Tageswerte sind sonst einige MB pro Auf
 app.use('/api', (req, res, next) => { res.set('cache-control', 'private, no-store'); next(); }, blockForeign);
 const DUMMY_HASH = bcrypt.hashSync('dummy-passwort', 12);
 
-// Erster Benutzer kommt aus APP_USER/APP_PASSWORD, solange es noch keinen gibt
-if (process.env.APP_USER && process.env.APP_PASSWORD) {
-  const n = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
-  if (n === 0) {
-    db.prepare('INSERT INTO users (username, pass_hash, person_id) VALUES (?, ?, ?)')
-      .run(process.env.APP_USER, bcrypt.hashSync(process.env.APP_PASSWORD, 12), OWNER);
-  }
-}
+// Erster Benutzer kommt aus APP_USER/APP_PASSWORD oder aus APP_SETUP=generate, solange es noch keinen gibt
+initializeFirstUser();
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -106,7 +107,7 @@ function cookieValue(req) {
 function currentUser(req) {
   const token = cookieValue(req);
   if (!token) return null;
-  return db.prepare('SELECT u.username, u.person_id, u.must_change, u.admin, s.open_person, s.token_hash FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
+  return db.prepare('SELECT u.username, u.person_id, u.must_change, u.admin, u.notice_version, s.open_person, s.token_hash FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
     .get(sha256(token), Date.now()) || null;
 }
 const isAdmin = (user) => user.person_id === OWNER || !!user.admin;
@@ -119,11 +120,26 @@ const byAccount = attemptLimiter({ max: 30, windowMs: 60 * 60 * 1000 });
 const TOO_MANY = { error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' };
 
 app.get('/healthz', (req, res) => res.send('ok'));
+// Bereit heisst: Datenbank lesbar, Datenverzeichnis beschreibbar und nicht gerade am Anhalten
+let stopping = false;
+app.get('/readyz', (req, res) => {
+  try {
+    if (stopping) throw new Error('hält an');
+    db.prepare('SELECT COUNT(*) FROM users').get();
+    fs.accessSync(SCAN_DIR, fs.constants.W_OK);
+    res.send('ok');
+  } catch {
+    res.status(503).send('nicht bereit');
+  }
+});
 
+const inRecord = (user, person, fn) => asAccount({ id: user.person_id, username: user.username, admin: isAdmin(user) }, () => asPerson(person, fn));
 // account = angemeldet, person = offene Akte, records = alle Akten, zwischen denen dieses Konto wechseln kann
 const me = (user) => ({
   username: user.username, account: user.person_id, person: openRecord(user), owner: user.person_id === OWNER, admin: isAdmin(user), must_change: !!user.must_change,
   records: recordsOf(user.person_id, user.username), requests: requestsFor(user.person_id),
+  // notice = Nutzungshinweis bestätigt, ask_ai = für die offene Akte fehlt noch eine Antwort zur KI
+  notice: noticeAccepted(user), ask_ai: inRecord(user, openRecord(user), consentPending),
 });
 
 app.get('/api/me', (req, res) => {
@@ -166,8 +182,9 @@ function startSession(res, user) {
     secure: secure(res.req),
   });
   db.prepare('UPDATE users SET last_login_at = ? WHERE username = ?').run(Date.now(), user.username);
-  res.json(me(db.prepare('SELECT username, person_id, must_change, admin FROM users WHERE username = ?').get(user.username)));
+  res.json(me(db.prepare('SELECT username, person_id, must_change, admin, notice_version FROM users WHERE username = ?').get(user.username)));
 }
+pairClaimRoute(app, startSession);
 passkeyLogin(app, {
   startSession,
   guard: {
@@ -215,7 +232,7 @@ app.post('/api/import/apple', (req, res, next) => {
 publicShare(app, () => chronology());
 
 // Diese Wege gehören zum angemeldeten Konto, auch wenn gerade die Akte einer anderen Person offen ist
-const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family)(\/|$)/i;
+const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family|notice|privacy|setup|pair)(\/|$)/i;
 
 // Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten der offenen Akte (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
@@ -230,11 +247,13 @@ app.use('/api', (req, res, next) => {
     return res.status(401).json({ error: 'In diesem Browser ist inzwischen ein anderes Konto angemeldet.' });
   }
   if (user.must_change && req.path !== '/password') return res.status(403).json({ error: 'Bitte zuerst ein eigenes Passwort setzen.' });
+  // Den Datenschutzhinweis darf man schon vor der Bestätigung lesen
+  if (!noticeAccepted(user) && !/^\/(password|notice|privacy|setup)(\/|$)/i.test(req.path)) return res.status(403).json({ error: 'Bitte zuerst den Nutzungshinweis bestätigen. Lade dafür die Seite neu.' });
   req.user = user.username;
   req.account = user.person_id;
   req.session = user.token_hash;
   req.person = ACCOUNT_PATHS.test(req.path) ? user.person_id : open;
-  asAccount({ id: user.person_id, username: user.username, admin: isAdmin(user) }, () => asPerson(req.person, next));
+  inRecord(user, req.person, next);
 });
 
 // ---- Passwort ändern. Andere Geräte werden dabei abgemeldet. ----
@@ -273,9 +292,14 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 
 accountRoutes(app, confirmPassword);
 familyRoutes(app, confirmPassword);
+setupRoutes(app);
+pairRoutes(app);
 passkeyRoutes(app, confirmPassword);
 aiCostRoutes(app);
 assistantRoutes(app);
+noticeRoutes(app);
+consentRoutes(app);
+privacyRoutes(app);
 versionRoutes(app);
 
 // ---- Dokumente hochladen und auslesen ----
@@ -307,15 +331,21 @@ function receiveFile(req, res, next) {
 }
 
 // Kostet Guthaben: genau ein Aufruf der Anthropic-API. Das Ergebnis wartet danach auf die Prüfung.
+// Ohne Zustimmung zur KI geht nichts hinaus: Der Befund ist gespeichert und wartet darauf, dass jemand die Werte von Hand einträgt.
 // Mehrere Befunde desselben Kontos warten aufeinander.
 const readDocument = (docId, buffer, mime, res) => oneByOne(async () => {
   // Beim Warten gelöscht: kein Aufruf mehr
   if (!db.prepare('SELECT 1 FROM documents WHERE id = ?').get(docId)) return res.status(410).json({ error: 'Der Befund wurde vor dem Auslesen gelöscht.' });
+  if (configured(CLAUDE) && !hasConsent(CLAUDE)) {
+    const json = JSON.stringify({ ...draftFromExtraction({ doc_type: 'Laborbefund' }), warning: 'Ohne Zustimmung zur KI nicht ausgelesen. Trage Datum und Werte von Hand ein.' });
+    db.prepare("UPDATE main.documents SET status = 'review', origin = 'ohne-ki', doc_type = 'Laborbefund', extraction = ?, draft = ? WHERE person_id = person() AND id = ?").run(json, json, docId);
+    return res.json({ id: Number(docId), status: 'review', values: 0, suggestions: 0, unread: true });
+  }
   try {
     const draft = adoptNames(draftFromExtraction(await extractDocument(buffer, mime)), labRows());
     const json = JSON.stringify(draft);
     const saved = db
-      .prepare("UPDATE main.documents SET status = 'review', doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE person_id = person() AND id = ?")
+      .prepare("UPDATE main.documents SET status = 'review', origin = NULL, doc_date = ?, provider = ?, doc_type = ?, extraction = ?, draft = ? WHERE person_id = person() AND id = ?")
       .run(draft.doc_date || null, draft.provider || null, draft.doc_type, json, json, docId).changes;
     if (!saved) return res.status(410).json({ error: 'Der Befund wurde während des Auslesens gelöscht.' });
     res.json({ id: Number(docId), status: 'review', values: draft.values.length, suggestions: draft.suggestions.length });
@@ -446,9 +476,12 @@ const readScan = (doc) => decrypt(fs.readFileSync(scanPath(doc)));
 
 // Gescheitertes Einlesen wiederholen, ohne die Datei nochmal hochzuladen
 app.post('/api/documents/:id/read', async (req, res) => {
-  const doc = db.prepare('SELECT id, mime, stored_path, status FROM documents WHERE id = ?').get(req.params.id);
+  const doc = db.prepare('SELECT id, mime, stored_path, status, origin, draft FROM documents WHERE id = ?').get(req.params.id);
   if (!doc) return res.status(404).json({ error: 'Befund nicht gefunden' });
-  if (doc.status !== 'error') return res.status(409).json({ error: 'Der Befund ist schon eingelesen.' });
+  const unread = doc.status === 'review' && doc.origin === 'ohne-ki';
+  if (doc.status !== 'error' && !unread) return res.status(409).json({ error: 'Der Befund ist schon eingelesen.' });
+  if (unread && JSON.parse(doc.draft).values.length) return res.status(409).json({ error: 'In diesem Befund stehen schon Werte von Hand. Die KI würde sie überschreiben.' });
+  try { checkConsent(CLAUDE); } catch (err) { return res.status(err.status).json({ error: err.message }); }
   let buffer;
   try {
     buffer = readScan(doc);
@@ -1548,3 +1581,22 @@ const server = app.listen(port, '0.0.0.0', (err) => {
 });
 // Ein grosser Apple-Health-Export braucht über eine langsame Verbindung länger als die üblichen 5 Minuten
 server.requestTimeout = 60 * 60 * 1000;
+
+// Docker und Anbieter halten mit SIGTERM an. Laufende Anfragen fertig beantworten, dann die Datenbank sauber schliessen.
+function stop() {
+  if (stopping) return;
+  stopping = true;
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    try { db.close(); } catch (err) { console.error('Datenbank nicht sauber geschlossen:', err.code || err.message); }
+    process.exit(0);
+  };
+  server.close(end);
+  server.closeIdleConnections();
+  // Offene Browser-Verbindungen sonst den Abschluss blockieren, unter Windows bleibt der Prozess dann stehen.
+  server.closeAllConnections();
+  setTimeout(end, 8000); // Docker wartet 10 Sekunden
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, stop);

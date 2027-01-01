@@ -10,6 +10,7 @@ import './review.css';
 
 const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
 const eintraege = (n) => (n === 1 ? '1 Eintrag' : `${n} Einträge`);
+export const UNREAD = 'gespeichert, aber ohne Zustimmung nicht von der KI gelesen. Bitte die Werte von Hand eintragen';
 const MAX_BYTES = 25 * 1024 * 1024;
 
 // ---- Befunde hochladen und Liste der noch nicht geprüften ----
@@ -60,7 +61,7 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
       const fd = new FormData();
       for (const p of pages) fd.append('files', p);
       const r = await api('/api/documents/pages', { method: 'POST', body: fd });
-      set('done', `als ein Befund gelesen, ${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
+      set('done', r.unread ? UNREAD : `als ein Befund gelesen, ${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
     } catch (e) {
       const d = e.data?.duplicate;
       if (d) set('dup', `Schon vorhanden (${d.doc_date ? `Befund vom ${fmtDate(d.doc_date)}` : d.filename}), nicht nochmal gelesen`);
@@ -90,7 +91,8 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
       fd.append('file', file);
       try {
         const r = await api('/api/documents', { method: 'POST', body: fd });
-        if (!r.ornament) set(i, 'done', `${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
+        if (r.unread) set(i, 'done', UNREAD);
+        else if (!r.ornament) set(i, 'done', `${werte(r.values)}${r.suggestions ? ` und ${eintraege(r.suggestions)} aus dem Bericht` : ''} erkannt, bitte prüfen`);
         else if (!r.documents) set(i, 'dup', 'Alle Befunde aus diesem Ornament-Export sind schon vorhanden');
         else {
           set(i, 'done', `Ornament-Export: ${befunde(r.documents)}, ${werte(r.values)}${r.skipped ? `, ${befunde(r.skipped)} schon vorhanden` : ''}`);

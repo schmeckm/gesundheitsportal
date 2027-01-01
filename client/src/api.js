@@ -27,6 +27,7 @@ export async function api(path, opts = {}) {
     data = text;
   }
   if (res.status === 409 && data?.record_changed) window.dispatchEvent(new Event('record-changed'));
+  if (res.status === 428) window.dispatchEvent(new Event('ai-consent-missing')); // Zustimmung zur KI fehlt (privacy.jsx)
   if (!res.ok) throw new ApiError(res.status, (data && data.error) || `Fehler ${res.status}`, data);
   return data;
 }

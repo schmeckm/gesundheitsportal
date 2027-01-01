@@ -46,7 +46,7 @@ test('Viele Vitalwerte: richtig sortiert, die übergebene Reihe bleibt unveränd
 
 test('Grosse Antworten kommen komprimiert', async (t) => {
   const srvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-tempo-srv-'));
-  const srv = spawn(process.execPath, ['src/server.js'], {
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], {
     env: {
       PATH: process.env.PATH, DB_PATH: path.join(srvDir, 't.db'), SCAN_DIR: path.join(srvDir, 'scans'), PORT: String(PORT),
       APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
@@ -54,7 +54,7 @@ test('Grosse Antworten kommen komprimiert', async (t) => {
     stdio: 'ignore',
   });
   t.after(() => { srv.kill(); fs.rmSync(srvDir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const r = await fetch(`${URL_}/chronologie.html`, { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(r.headers.get('content-encoding'), 'gzip');
   assert.match(await r.text(), /Zusammenfassung/);

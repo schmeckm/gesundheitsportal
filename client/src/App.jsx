@@ -6,6 +6,9 @@ import Login from './Login.jsx';
 import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { EigenesPasswort } from './accounts.jsx';
+import { HinweisBestaetigen, KiFragen, KiZustimmung } from './privacy.jsx';
+import { Einrichtung } from './setup.jsx';
+import { HandyVerbinden, PairClaim } from './pair.jsx';
 import { AkteHinweis, AkteWechseln, SWITCHED } from './family.jsx';
 import { Chat, Einnahme, Auswertung } from './cards-a.jsx';
 import { Pruefen } from './review.jsx';
@@ -45,24 +48,31 @@ export default function App() {
   const [plan, setPlan] = useState(0); // To-do «Nächste Kontrolle planen» öffnet das Formular in der Terminkarte
   const [theme, setTheme] = useState(savedTheme);
   const [moved, setMoved] = useState(false); // in einem anderen Tab wurde die Akte gewechselt, oder die Erlaubnis ist beendet
+  const [consent, setConsent] = useState(false); // ein KI-Aufruf braucht noch die Zustimmung
+  const [setup, setSetup] = useState(false);
+  const [pairOpen, setPairOpen] = useState(false);
+  const pairCode = (window.location.hash.match(/^#pair=([A-Za-z0-9_-]+)$/) || [])[1];
   const docsKey = `${refresh}-${docs}`;
   const setUser = (me) => { setPerson(me?.person ?? null); setUserState(me); };
   // Beim Abmelden offene Dialoge schliessen, das nächste Konto fängt sauber an
-  const signedOut = () => { setUser(null); setReview(null); setOrnament(false); setGmail(false); setSeen(new Set()); };
+  const signedOut = () => { setUser(null); setReview(null); setOrnament(false); setGmail(false); setConsent(false); setSeen(new Set()); };
   const bump = () => setRefresh((n) => n + 1);
 
   useEffect(() => {
-    api('/api/me').then((me) => setUser(me)).catch(() => setUser(null));
+    api('/api/me').then((me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }).catch(() => setUser(null));
     const ended = () => signedOut();
     const changed = () => setMoved(true);
+    const ask = () => setConsent(true);
     const otherTab = (e) => { if (e.key === SWITCHED) setMoved(true); };
     window.addEventListener('session-ended', ended);
     window.addEventListener('record-changed', changed);
     window.addEventListener('storage', otherTab);
+    window.addEventListener('ai-consent-missing', ask);
     return () => {
       window.removeEventListener('session-ended', ended);
       window.removeEventListener('record-changed', changed);
       window.removeEventListener('storage', otherTab);
+      window.removeEventListener('ai-consent-missing', ask);
     };
   }, []);
 
@@ -71,6 +81,13 @@ export default function App() {
     window.addEventListener('hashchange', go);
     return () => window.removeEventListener('hashchange', go);
   }, []);
+
+  useEffect(() => {
+    if (!user?.owner || user.must_change || !user.notice) return undefined;
+    let gone = false;
+    api('/api/setup').then((s) => { if (!gone) setSetup(!!s.pending); }).catch(() => {});
+    return () => { gone = true; };
+  }, [user]);
 
   const here = `${page}/${sub}`;
   useEffect(() => { setSeen((s) => (s.has(here) ? s : new Set(s).add(here))); }, [here]);
@@ -87,8 +104,12 @@ export default function App() {
   }
 
   if (user === undefined) return <div className="center muted pad">Lade …</div>;
-  if (!user) return <Login onLogin={setUser} />;
+  if (!user && pairCode) return <PairClaim code={pairCode} onLogin={(me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }} />;
+  if (!user) return <Login onLogin={(me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }} />;
   if (user.must_change) return <EigenesPasswort username={user.username} onDone={() => setUser({ ...user, must_change: false })} onLogout={logout} />;
+  if (!user.notice) return <HinweisBestaetigen onDone={() => setUser({ ...user, notice: true })} onLogout={logout} />;
+  if (setup && user.owner) return <Einrichtung onDone={() => setSetup(false)} onLogout={logout} />;
+  if (pairOpen) return <HandyVerbinden onClose={() => setPairOpen(false)} />;
 
   if (moved) {
     return (
@@ -101,6 +122,8 @@ export default function App() {
       </div>
     );
   }
+
+  if (user.ask_ai) return <KiFragen onDone={() => setUser({ ...user, ask_ai: false })} onLogout={logout} />;
 
   const area = AREAS.find((a) => a.id === page);
   const { tabs } = area;
@@ -161,7 +184,7 @@ export default function App() {
           })}
         </nav>
         <AkteWechseln me={user} />
-        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} me={user} onFamily={() => api('/api/me').then(setUser).catch(() => {})} onProfile={bump} onLogout={logout} />
+        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} me={user} onFamily={() => api('/api/me').then(setUser).catch(() => {})} onProfile={bump} onPair={() => setPairOpen(true)} onLogout={logout} />
       </header>
       <AkteHinweis me={user} />
 
@@ -179,6 +202,7 @@ export default function App() {
       {gmail && <GmailImport onDone={() => setDocs((n) => n + 1)} onReview={(id) => { setGmail(false); setReview(id); }} onOrnament={() => { setGmail(false); setOrnament(true); }} onClose={() => setGmail(false)} />}
       {ornament && !review && <OrnamentVorschau onChange={bump} onReview={setReview} onClose={() => setOrnament(false)} />}
       {review && <Pruefen single={ornament} startId={review} onChange={bump} onClose={() => setReview(null)} />}
+      {consent && <KiZustimmung onClose={() => setConsent(false)} />}
     </>
   );
 }

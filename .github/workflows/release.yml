@@ -1,0 +1,81 @@
+# Veröffentlicht eine Version: Docker-Abbild für PC/Server (amd64) und Raspberry Pi/NAS (arm64) in der GitHub Container Registry.
+# Läuft nur, wenn jemand bewusst eine Versionsnummer setzt (git tag v0.15.0 && git push origin v0.15.0).
+# Von Hand gestartet baut der Ablauf nur zur Probe und veröffentlicht nichts.
+name: Version veröffentlichen
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  image:
+    name: Abbild bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - name: Nummer prüfen
+        id: version
+        run: |
+          v=$(node -p "require('./src/changes.json')[0].version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Die Marke $GITHUB_REF_NAME passt nicht zur Version $v in src/changes.json"; exit 1
+          fi
+      - name: Tests
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix client
+          node --test --test-concurrency=4 "test/*.test.js"
+          npm test --prefix client
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.ref_type == 'tag'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Portal
+        uses: docker/build-push-action@v7
+        with:
+          target: portal
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref_type == 'tag' }}
+          build-args: PORTAL_STAND=${{ steps.version.outputs.version }}
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}
+            ghcr.io/${{ github.repository }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+      - name: Backup-Dienst
+        uses: docker/build-push-action@v7
+        with:
+          target: backup
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref_type == 'tag' }}
+          build-args: PORTAL_STAND=${{ steps.version.outputs.version }}
+          tags: |
+            ghcr.io/${{ github.repository }}-backup:${{ steps.version.outputs.version }}
+            ghcr.io/${{ github.repository }}-backup:latest
+      - name: Versionsseite mit Neuerungen
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -p "require('./src/changes.json')[0].items.map((i) => '- ' + i).join('\n')" > neu.md
+          gh release create "$GITHUB_REF_NAME" --title "Version ${GITHUB_REF_NAME#v}" --notes-file neu.md

@@ -50,9 +50,9 @@ test('Server: gesperrt ohne Schlüssel, 401 bei falschem, Schlüssel öffnet son
   let srv;
   let log = '';
   const start = async (extra) => {
-    srv = spawn(process.execPath, ['src/server.js'], { env: { ...env, ...extra } });
+    srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env: { ...env, ...extra } });
     for (const s of [srv.stdout, srv.stderr]) s.on('data', (d) => { log += d; });
-    for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); return; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); return; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   const stop = () => new Promise((r) => { srv.once('exit', r); srv.kill(); });
   t.after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
