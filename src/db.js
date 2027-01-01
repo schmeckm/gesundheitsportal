@@ -365,6 +365,8 @@ CREATE TABLE IF NOT EXISTS ai_settings (
 );
 INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
 `);
+// Gewähltes KI-Modell, leer = Eintrag aus der .env
+if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_settings ADD COLUMN model TEXT');
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {

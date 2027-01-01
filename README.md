@@ -172,7 +172,7 @@ Wichtige Werte:
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: auf `127.0.0.1` lassen, dann ist das Portal nur auf dem Server selbst erreichbar und Tailscale Serve (Schritt 6) macht es im VPN zugänglich. Nie `0.0.0.0` eintragen, damit wäre es im ganzen Internet offen.
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
-- `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
+- `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung. Das KI-Modell wählst du später im Portal, `ANTHROPIC_MODEL` ist nur der Startwert und darf leer bleiben.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
 - `IMPORT_TOKEN`: Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt, siehe [Automatisch vom iPhone](#automatisch-vom-iphone).
@@ -245,6 +245,14 @@ Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Gutha
 - **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
 - **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell und Tokenzahl, weder Inhalte noch das Konto. Aufrufe vor dem Einbau dieser Funktion fehlen.
 - **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
+
+## KI-Modell wählen
+
+Im Benutzermenü unter „Einstellungen“ wählt, wer das Portal eingerichtet hat, das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart.
+
+- Zur Auswahl stehen Haiku 5.5, Sonnet 5.6, Opus 5.6 und Fable 5.2, jeweils mit den Kosten eines Beispiel-Aufrufs. Die Liste steht in `src/ai-costs.js`.
+- Ohne Auswahl gilt `ANTHROPIC_MODEL` aus der `.env`, ohne Eintrag Sonnet 5.6. Eine Auswahl im Portal geht der `.env` vor.
+- Für Opus 5.6 und Fable 5.2 verlangt Anthropic, [Anfragen und Antworten 30 Tage aufzubewahren](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
 
 ## Mit Passkey anmelden
 
