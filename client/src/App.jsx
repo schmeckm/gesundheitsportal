@@ -23,6 +23,9 @@ import { Gesamtstatus } from './status.jsx';
 import { LetzteDokumente, ToDo } from './home.jsx';
 import { Vorsorge } from './prevention.jsx';
 import { Impfpass } from './vaccinations.jsx';
+import { Ziele } from './goals.jsx';
+import { Wochenrueckblick } from './week-review.jsx';
+import { Notfallblatt } from './emergency.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente, Aenderungen } from './cards-b.jsx';
 
@@ -87,6 +90,7 @@ export default function App() {
         <Gesamtstatus refreshKey={refresh} />
         <LetzteDokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
         <ToDo refreshKey={docsKey} onChange={bump} onReview={setReview} onOrnament={() => setOrnament(true)} onPlan={() => setPlan((n) => n + 1)} />
+        <Ziele refreshKey={refresh} />
         <Erinnerungen refreshKey={refresh} onChange={bump} plan={plan} />
         <Arzttermin />
         <Koerper key={refresh} />
@@ -97,6 +101,7 @@ export default function App() {
     'werte/schilddruese': () => <Schilddruese key={theme} refreshKey={refresh} onChange={bump} />,
     'werte/zusammenhaenge': () => <Zusammenhaenge key={refresh} />,
     'werte/befinden': () => <Checkin key={theme} history refreshKey={refresh} />,
+    'werte/woche': () => <Wochenrueckblick active={here === 'werte/woche'} refreshKey={refresh} onSeen={() => setDocs((n) => n + 1)} />,
     'longevity/': () => <BiologischesAlter key={theme} refreshKey={refresh} onChange={bump} />,
     'longevity/fitness': () => <Fitness key={`${theme}-${refresh}`} />,
     'longevity/vergleich': () => <VorherNachher refreshKey={refresh} />,
@@ -105,6 +110,7 @@ export default function App() {
     'akte/impfpass': () => <Impfpass refreshKey={refresh} onChange={bump} />,
     'akte/dokumente': () => <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />,
     'akte/medikamente': () => <Einnahme history refreshKey={refresh} />,
+    'akte/notfall': () => <Notfallblatt refreshKey={refresh} onChange={() => setDocs((n) => n + 1)} />,
     'akte/zeitachse': () => <Zeitachse key={refresh} />,
     'akte/aenderungen': () => <Aenderungen refreshKey={docsKey} />,
     'assistant/': () => (

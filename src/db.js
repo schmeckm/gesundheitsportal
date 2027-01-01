@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'vaccinations', 'prevention'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'vaccinations', 'prevention'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
@@ -364,6 +364,10 @@ CREATE TABLE IF NOT EXISTS prevention (
   ${PERSON}
 );
 `);
+// Persönliche Ziele (goals.js), eines je Messgrösse. start_value nur beim Gewicht.
+db.exec(`CREATE TABLE IF NOT EXISTS goals (metric TEXT NOT NULL, target REAL NOT NULL, start_value REAL, start_day TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id, metric))`);
+// Notfallblatt (emergency.js) als JSON. data = eigene Angaben, picks = was von den Vorgaben abweichend an- oder abgewählt ist
+db.exec(`CREATE TABLE IF NOT EXISTS emergency_card (data TEXT NOT NULL, picks TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
 
 // KI-Kosten (ai-costs.js). Gehören zum Portal, nicht zu einer Person: ohne Inhalte und ohne Hinweis, welches Konto es war.
 db.exec(`
@@ -389,6 +393,8 @@ CREATE TABLE IF NOT EXISTS ai_settings (
 );
 INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
 `);
+// Gewähltes KI-Modell, leer = Eintrag aus der .env
+if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_settings ADD COLUMN model TEXT');
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {

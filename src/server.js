@@ -33,6 +33,8 @@ import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
 import { vaccinationsRouter, listVaccinations } from './vaccinations.js';
 import { preventionRouter, preventionReminders } from './prevention.js';
+import { goalsRouter } from './goals.js';
+import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
 import { beforeAfter, readChoice } from './before-after.js';
 import { backupReminder } from './backup-status.js';
@@ -48,6 +50,7 @@ import { parseLive, validToken } from './apple-auto.js';
 import { NUTRITION_PARAMETERS, nutritionDays } from './nutrition.js';
 import { FITNESS_PARAMETERS, fitnessView } from './fitness.js';
 import { gmailRoutes } from './gmail.js';
+import { emergencyRouter } from './emergency.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
 const app = express();
@@ -791,6 +794,8 @@ const REPORTS_PROMPT = `
 app.use('/api', reportsRouter);
 app.use('/api', remindersRouter);
 app.use('/api', todoRouter);
+app.use('/api', goalsRouter);
+app.use('/api', weekReviewRouter);
 
 app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   const message = String(req.body?.message || '').slice(0, 2000);
@@ -1097,6 +1102,7 @@ app.get('/api/body', (req, res) => res.json(bodyView()));
 // ---- Überblick: Diagnosen und Empfehlungen ----
 app.use('/api', overviewRouter);
 app.use('/api', questionsRouter);
+app.use('/api', emergencyRouter);
 app.use('/api', sharesRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----
@@ -1482,7 +1488,7 @@ function chronology() {
   };
 }
 
-// ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Montag 8 Uhr ----
+// ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Sonntag 8 Uhr ----
 const runTick = () => asPerson(OWNER, () => tick(() => reminders().length));
 setTimeout(runTick, 20 * 1000);
 setInterval(runTick, 15 * 60 * 1000);

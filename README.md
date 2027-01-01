@@ -66,6 +66,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Medikamente und Einnahmezeiten erfassen.
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
+- Persönliche Ziele für Gewicht, Schritte, Schlaf und Training mit Fortschritt auf der Übersicht. Die Zahlen wählst du selbst. Rechenregeln: `src/goals.js`.
+- Wochenrückblick: jeden Sonntag, was sich bei Schlaf, Bewegung, Gewicht und Befinden gegenüber der Woche davor verändert hat. Ein neuer Rückblick steht im To-do, bis du ihn öffnest. Ziele und Rückblick gehen nicht an die Anthropic-API. Rechenregeln: `src/week-review.js`.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Helle Oberfläche als Standard, dunkle Ansicht im Benutzermenü. Alle Farben stehen in `client/src/styles.css`.
 - Biologisches Alter nach der veröffentlichten Formel PhenoAge (Levine et al. 2018) aus neun Blutwerten derselben Blutentnahme und dem Alter an diesem Tag, mit Verlauf. Fehlt ein Wert oder ist er ungenau, rechnet das Portal nicht und nennt ihn für den nächsten Bluttest. Ein grober Schätzwert, keine ärztliche Beurteilung. Die Auswertung geht nicht an die Anthropic-API. Rechenregeln: `src/phenoage.js`.
@@ -73,8 +75,11 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Letzte drei Dokumente mit Vorschaubild und Status auf der Übersicht, daneben eine To-do-Liste: Befunde prüfen, Gesundheitsprofil vervollständigen (mit Fortschritt) und nächste Kontrolle planen. Erledigtes verschwindet von selbst. Die Schritte des Profils stehen in `src/todo.js`.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
+- Impfpass: Impfausweis fotografieren oder von Hand eintragen. Das Portal liest Datum, Impfstoff und Charge aus, jede Impfung wird vor dem Übernehmen geprüft. Unleserliche Daten bleiben leer. Der amtliche Nachweis bleibt der Ausweis.
+- Vorsorge-Plan: welche Untersuchungen und Impfungen für Alter und Geschlecht allgemein empfohlen sind, wann die letzte war und wann die nächste ansteht. Ist sie fällig, steht sie bei den Erinnerungen. Grundlage sind der Schweizerische Impfplan 2026 (BAG und EKIF) und EviPrev 2026, ab 18 Jahren. Die Regeln mit Stand und Quellen stehen in `src/prevention.js` und müssen jedes Jahr mit den neuen Ausgaben abgeglichen werden. Der Plan ist keine persönliche ärztliche Empfehlung.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
+- Notfallblatt fürs Portemonnaie: Notfallkontakte, Allergien, Medikamente, Diagnosen und Blutgruppe, gefaltet so gross wie eine Bankkarte oder als A4-Seite. Medikamente und Diagnosen kommen aus der Akte und lassen sich einzeln abwählen. Fehlt eine Angabe, steht «nicht erfasst» darauf. Passt nicht alles auf die Karte, sagt das Portal das vor dem Drucken. Allergien und Notfallkontakte gehen nicht an den Dr. Assistant und stehen nicht in der Zusammenfassung für den Arzttermin.
 - Bericht an eine Praxis senden: als PDF mit Passwort über das eigene Gmail-Konto, jeder Versand einzeln bestätigt. Oder das PDF speichern und selbst verschicken.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 - Hilfe «Formel» neben berechneten Werten: Rechenweg mit den eigenen Zahlen, Grenzen und Quelle. Eine Liste der Formeln steht im Benutzermenü.
@@ -84,14 +89,14 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 
 | Bereich | Inhalt |
 | --- | --- |
-| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
-| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
+| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Ziele, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
+| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden, Wochenrückblick |
 | Longevity | Biologisches Alter, Fitness, Vorher und nachher |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
-| Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
+| Akte | Krankheitshistorie, Vorsorge, Impfpass, Dokumente, Medikamente, Notfallblatt, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
 
-Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter), Geschlecht und Blutgruppe stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
+Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter und den Vorsorge-Plan), Geschlecht und Blutgruppe stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
 
 ## Technik
 
@@ -172,7 +177,7 @@ Wichtige Werte:
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: auf `127.0.0.1` lassen, dann ist das Portal nur auf dem Server selbst erreichbar und Tailscale Serve (Schritt 6) macht es im VPN zugänglich. Nie `0.0.0.0` eintragen, damit wäre es im ganzen Internet offen.
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
-- `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
+- `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung. Das KI-Modell wählst du später im Portal, `ANTHROPIC_MODEL` ist nur der Startwert und darf leer bleiben.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
 - `IMPORT_TOKEN`: Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt, siehe [Automatisch vom iPhone](#automatisch-vom-iphone).
@@ -245,6 +250,14 @@ Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Gutha
 - **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
 - **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell und Tokenzahl, weder Inhalte noch das Konto. Aufrufe vor dem Einbau dieser Funktion fehlen.
 - **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
+
+## KI-Modell wählen
+
+Im Benutzermenü unter „Einstellungen“ wählt, wer das Portal eingerichtet hat, das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart.
+
+- Zur Auswahl stehen Haiku 5.5, Sonnet 5.6, Opus 5.6 und Fable 5.2, jeweils mit den Kosten eines Beispiel-Aufrufs. Die Liste steht in `src/ai-costs.js`.
+- Ohne Auswahl gilt `ANTHROPIC_MODEL` aus der `.env`, ohne Eintrag Sonnet 5.6. Eine Auswahl im Portal geht der `.env` vor.
+- Für Opus 5.6 und Fable 5.2 verlangt Anthropic, [Anfragen und Antworten 30 Tage aufzubewahren](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
 
 ## Mit Passkey anmelden
 
@@ -343,7 +356,7 @@ Freiwillig. Ohne Telegram funktioniert alles andere genauso, die Erinnerungen st
 
 - bei neuen Werten ausserhalb des Referenzbereichs, eine pro Befund oder Eingabe,
 - am Tag vor einem Termin oder einer Kontrolle, ab 8 Uhr,
-- einmal pro Woche ab Montag, 8 Uhr,
+- einmal pro Woche ab Sonntag, 8 Uhr, wenn der Wochenrückblick bereit ist,
 - wenn das Backup fehlschlägt.
 
 Bei Terminen stehen Tag und Uhrzeit darin, aber nie Werte, Bezeichnungen, Notizen oder Diagnosen. War der Rechner aus, holt das Portal Termin- und Wochenhinweise nach dem Start nach, solange sie noch aktuell sind.
@@ -538,6 +551,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Das Profilbild wird im Browser verkleinert, dabei fallen Aufnahmeort und Kameradaten weg. Es liegt verschlüsselt in der Datenbank, nur das eigene Konto sieht es. Bild, Geburtsdatum, Geschlecht und Blutgruppe gehen nicht an die Anthropic-API.
+- Ein hochgeladener Impfausweis geht wie ein Befund zur Erkennung an die Anthropic-API. Der Impfpass und der Vorsorge-Plan selbst gehen nicht an den Dr. Assistant.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Der Versand an eine Praxis braucht eine eigene Erlaubnis bei Google und verschickt nur, was du einzeln bestätigst. Das PDF ist verschlüsselt, Empfänger, Betreff und Text sind es nicht.
 - Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.
