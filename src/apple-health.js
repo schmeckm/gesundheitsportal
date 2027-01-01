@@ -158,9 +158,9 @@ const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 const unescape = (s) => (s.includes('&') ? s.replace(/&(lt|gt|amp|quot|apos);/g, (_, e) => ENTITIES[e]) : s);
 // Apple führt die Einträge einer Mahlzeit doppelt auf: einmal innerhalb von <Correlation> und einmal ausserhalb.
 // Es zählen nur die ausserhalb.
-const NEXT = /<(?:Record |Correlation |\/Correlation>)/g;
+const NEXT = /<(?:Record |Correlation |\/Correlation>|Me )/g;
 const NEXT_MAX = '</Correlation>'.length;
-const TAG = /<(?:Record|Correlation)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y;
+const TAG = /<(?:Record|Correlation|Me)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y;
 const ATTR = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const TYPE = /\stype\s*=\s*["']([^"']*)["']/;
 
@@ -168,8 +168,24 @@ class NotHealthData extends AppleHealthError {
   constructor() { super('Das ist kein Export der Health-App.'); }
 }
 
-// Liest alle Record-Einträge der gewünschten Typen aus dem XML-Strom
-async function readRecords(stream, onRecord) {
+// Angaben aus dem Health-Profil. Sie stehen im Element <Me>, die Grösse als normale Messung. Ein Profilbild enthält der Export nicht.
+const HEIGHT = 'HKQuantityTypeIdentifierHeight';
+const CM = { cm: 1, m: 100, ft: 30.48, in: 2.54 };
+const SEX = { HKBiologicalSexFemale: 'weiblich', HKBiologicalSexMale: 'männlich', HKBiologicalSexOther: 'divers' };
+function profileFrom(me, height) {
+  const blood = /^HKBloodType(AB|A|B|O)(Positive|Negative)$/.exec(me.HKCharacteristicTypeIdentifierBloodType);
+  return {
+    height_cm: height ? String(Math.round(height.cm * 10) / 10) : undefined,
+    birth_date: me.HKCharacteristicTypeIdentifierDateOfBirth,
+    sex: SEX[me.HKCharacteristicTypeIdentifierBiologicalSex],
+    blood_type: blood ? `${blood[1] === 'O' ? '0' : blood[1]}${blood[2] === 'Positive' ? '+' : '-'}` : undefined,
+  };
+}
+
+const attributes = (text) => Object.fromEntries([...text.matchAll(ATTR)].map((a) => [a[1], unescape(a[2] ?? a[3])]));
+
+// Liest das Profil und alle Record-Einträge der gewünschten Typen aus dem XML-Strom
+async function readRecords(stream, onRecord, onMe) {
   const decoder = new StringDecoder('utf8');
   let buf = '';
   let seen = 0;
@@ -204,13 +220,12 @@ async function readRecords(stream, onRecord) {
         break;
       }
       pos = TAG.lastIndex;
+      if (next[0][1] === 'M') { onMe(attributes(m[1])); continue; }
       if (next[0][1] === 'C') { inMeal = !m[2]; continue; }
       if (inMeal) continue;
       const type = TYPE.exec(m[1])?.[1];
-      if (type !== SLEEP && !Object.hasOwn(QUANTITIES, type)) continue;
-      const rec = {};
-      for (const a of m[1].matchAll(ATTR)) rec[a[1]] = unescape(a[2] ?? a[3]);
-      onRecord(rec);
+      if (type !== SLEEP && type !== HEIGHT && !Object.hasOwn(QUANTITIES, type)) continue;
+      onRecord(attributes(m[1]));
     }
     buf = buf.slice(pos);
   }
@@ -222,8 +237,15 @@ async function readRecords(stream, onRecord) {
 
 async function aggregate(stream) {
   const agg = createAggregator();
-  await readRecords(stream, agg.add);
-  return agg.result();
+  let me = {};
+  let height = null; // die neuste Messung
+  await readRecords(stream, (r) => {
+    if (r.type !== HEIGHT) return agg.add(r);
+    const at = parseDate(r.startDate)?.abs;
+    const cm = Number(r.value) * CM[r.unit];
+    if (at !== undefined && cm > 0 && (!height || at >= height.at)) height = { at, cm };
+  }, (found) => { me = found; });
+  return { ...agg.result(), profile: profileFrom(me, height) };
 }
 
 // file: Pfad zur Zip aus der Health-App oder zur entpackten XML

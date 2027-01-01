@@ -88,7 +88,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
 
-Grösse (für den BMI) und Geburtsdatum (für das biologische Alter) stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
+Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter), Geschlecht und Blutgruppe stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
 
 ## Technik
 
@@ -365,7 +365,7 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 | Energie, Eiweiss, Kohlenhydrate, Zucker, Ballaststoffe, Fett (Ernährung) | Tagessumme aller Einträge. Schreiben mehrere Ernährungs-Apps in Apple Health, zählt pro Tag und Nährwert nur die mit der höchsten Summe. Tage ohne Eintrag fehlen, sie zählen nicht als 0. |
 | Schlaf | Geschlafene Stunden von 18 bis 18 Uhr, dem Tag des Aufwachens zugeordnet. Zeit im Bett und Wachphasen zählen nicht. Pro Nacht zählt eine Quelle, bevorzugt die mit Schlafphasen. |
 
-Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API. Ernährungswerte, VO₂max und Trainingsminuten gehen dabei nicht mit, auch nicht bei den Empfehlungen. Nur wenn du bei einem dieser Werte selbst auf «Meine Messungen erklären» klickst, gehen dessen Monatsmittel hinaus.
+Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Enthält der Export Grösse, Geburtsdatum, Geschlecht oder Blutgruppe und weichen sie vom Profil ab, schlägt das Portal sie nach dem Import vor und übernimmt nur, was du ankreuzt. Ein Profilbild steht nicht in der Export-Datei, du lädst es unter «Profil» selbst hoch. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API. Ernährungswerte, VO₂max und Trainingsminuten gehen dabei nicht mit, auch nicht bei den Empfehlungen. Nur wenn du bei einem dieser Werte selbst auf «Meine Messungen erklären» klickst, gehen dessen Monatsmittel hinaus.
 
 ### Ernährung aus Yazio
 
@@ -519,6 +519,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
+- Das Profilbild wird im Browser verkleinert, dabei fallen Aufnahmeort und Kameradaten weg. Es liegt verschlüsselt in der Datenbank, nur das eigene Konto sieht es. Bild, Geburtsdatum, Geschlecht und Blutgruppe gehen nicht an die Anthropic-API.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.
 - Telegram ist freiwillig. Die Nachrichten liegen auf Servern von Telegram und nennen deshalb weder Werte noch Bezeichnungen, bei Terminen nur Tag und Uhrzeit.

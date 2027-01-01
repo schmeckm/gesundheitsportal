@@ -30,6 +30,7 @@ import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } fro
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
+import { profileRouter, suggestProfile } from './profile.js';
 import { beforeAfter, readChoice } from './before-after.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
@@ -882,7 +883,7 @@ async function importAppleFile(req) {
   await pipeline(req, limit, fs.createWriteStream(file, { mode: 0o600 }));
   if (!size) throw new AppleHealthError('Keine Datei');
 
-  const { rows, ignored } = await readExport(file);
+  const { rows, ignored, profile } = await readExport(file);
   if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, VO₂max, Trainingsminuten, Ernährung).');
 
   const summary = new Map();
@@ -898,7 +899,7 @@ async function importAppleFile(req) {
     db.prepare("INSERT INTO main.audit_log (entity, parameter, field, new_value, source, person_id) VALUES ('import', 'Apple Health', 'Import', ?, 'apple', person())")
       .run(`${rows.length} Tageswerte`);
   })();
-  return { imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')) };
+  return { imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), profile: suggestProfile(profile) };
 }
 
 app.post('/api/import/apple/file', async (req, res) => {
@@ -932,29 +933,7 @@ app.post('/api/import/apple/file', async (req, res) => {
   fail(500, error.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
 });
 
-// ---- Profil (Größe, Geburtsdatum) ----
-app.get('/api/profile', (req, res) => {
-  const rows = db.prepare('SELECT key, value FROM profile').all();
-  res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])));
-});
-
-// Nur was mitgeschickt wird, ändert sich. Ein leeres Geburtsdatum löscht den Eintrag.
-app.put('/api/profile', express.json({ limit: '2kb' }), (req, res) => {
-  const { height_cm: height, birth_date: birth } = req.body || {};
-  if (height === undefined && birth === undefined) return res.status(400).json({ error: 'Keine Angaben' });
-  const cm = Number(height);
-  if (height !== undefined && (!Number.isFinite(cm) || cm < 100 || cm > 230)) {
-    return res.status(400).json({ error: 'Größe bitte zwischen 100 und 230 cm angeben' });
-  }
-  if (birth !== undefined && birth !== '' && !(typeof birth === 'string' && isDay(birth) && birth >= '1900-01-01' && birth <= zurichToday())) {
-    return res.status(400).json({ error: 'Bitte ein gültiges Geburtsdatum angeben' });
-  }
-  const set = db.prepare('INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value');
-  if (height !== undefined) set.run('height_cm', String(cm));
-  if (birth) set.run('birth_date', birth);
-  else if (birth === '') db.prepare("DELETE FROM main.profile WHERE person_id = person() AND key = 'birth_date'").run();
-  res.json({ ok: true });
-});
+app.use('/api', profileRouter);
 
 // Auswertung pro Präparat und Einnahmezeit (morgens, abends, sonstig)
 app.get('/api/intake-summary', (req, res) => {
