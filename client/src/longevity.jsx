@@ -4,6 +4,7 @@ import { Hourglass } from 'lucide-react';
 import { api, fmtDate } from './api.js';
 import { Card, Profil } from './cards-a.jsx';
 import { Sheet } from './add.jsx';
+import { Formel } from './formula.jsx';
 import { themed } from './theme.js';
 import './thyroid.css';
 import './longevity.css';
@@ -16,6 +17,18 @@ function gapText(t) {
   const n = Math.round(Math.abs(t.abstand));
   return n === 0 ? 'etwa so viel wie dein Alter' : `rund ${years(n)} ${t.abstand < 0 ? 'unter' : 'über'} deinem Alter`;
 }
+
+const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 4, useGrouping: false });
+
+// Dieselbe Rechnung wie in der Formel, mit den eigenen Zahlen
+function calcText(t, { formel: F, marker }) {
+  const value = Object.fromEntries(t.werte.map((w) => [w.key, w.value]));
+  const terms = marker.map((m) => `${m.weight < 0 ? '−' : '+'} ${Math.abs(m.weight)} × ${m.log ? `ln(${num(value[m.key])})` : num(value[m.key])}`);
+  const sum = String(t.summe).replace('-', '−');
+  return [`S = −${Math.abs(F.intercept)}`, `+ ${F.age} × ${t.alter_genau}`, ...terms, `= ${sum}`, '',
+    `${F.offset} + (ln(${F.scale} × ${F.rate} ÷ ${F.gamma}) ${t.summe < 0 ? '−' : '+'} ${Math.abs(t.summe)}) ÷ ${F.divisor} = ${year1(t.bio)} Jahre`].join('\n');
+}
+const inserted = (t) => [['Blutentnahme', fmtDate(t.day)], ['Alter', `${t.alter_genau} Jahre`], ...t.werte.map((w) => [w.name, `${num(w.value)} ${w.unit}${w.original ? ` (Befund: ${w.original})` : ''}`])];
 
 // Durchgezogen das biologische Alter, gestrichelt das tatsächliche
 function Verlauf({ points }) {
@@ -79,10 +92,11 @@ export function BiologischesAlter({ refreshKey, onChange }) {
         <>
           {last && (
             <>
-              <div className="bio-head"><span className="bio-num">rund {years(Math.round(last.bio))}</span><span>{gapText(last)}</span></div>
+              <div className="bio-head"><span className="bio-num">rund {years(Math.round(last.bio))}</span><span>{gapText(last)}</span> <Formel id="phenoage" values={inserted(last)} calc={calcText(last, d)} /></div>
               <div className="small muted">Blutentnahme vom {fmtDate(last.day)}, damals warst du {year1(last.alter)} Jahre alt</div>
             </>
           )}
+          {!last && <p className="muted">Noch nicht berechenbar. <Formel id="phenoage" /></p>}
           {!d.geburtsdatum && (
             <div className="bio-gap">
               <h3>Dein Geburtsdatum fehlt</h3>

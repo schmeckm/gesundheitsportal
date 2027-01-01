@@ -38,6 +38,8 @@ test('Andere Einheiten ergeben dasselbe Alter', () => {
   const si = one();
   assert.equal(si.bio, 41.2);
   assert.equal(si.abstand, -8.8);
+  // Mit den Zahlen aus der Hilfe lässt sich das Ergebnis nachrechnen
+  assert.equal(Math.round((141.50225 + (Math.log((0.0055305 * 1.51714) / 0.007692696) + si.summe) / 0.090165) * 10) / 10, si.bio);
   const other = one({ Albumin: [4.5, 'g/dl'], Kreatinin: [0.905, 'mg/dl'], Glukose: [90.08, 'mg/dl'], CRP: [0.1, 'mg/dl'], Lymphozyten: [0.3, 'l/l'], MCV: [90, 'µm³'], Leukozyten: [5000, '/µl'] });
   assert.equal(other.bio, si.bio);
   assert.equal(other.werte.find((w) => w.key === 'kreatinin').original, '0.905 mg/dl');

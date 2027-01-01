@@ -195,6 +195,10 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
     assert.match((await call('berta', 'GET', p)).text, /BERTAS|1\.234/, p);
   }
 
+  const compared = (await call('berta', 'GET', '/api/before-after?day=2020-01-15&days=90')).text;
+  assert.match(compared, /Laborwert BERTAS/);
+  assert.doesNotMatch(compared, FOREIGN);
+
   // Dann jeder Weg mit den Kennungen von Anna, als Berta
   const all = routes();
   assert.ok(all.length > 70, `nur ${all.length} Wege gefunden`);

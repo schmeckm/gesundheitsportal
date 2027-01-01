@@ -30,6 +30,7 @@ import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } fro
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
+import { beforeAfter, readChoice } from './before-after.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
@@ -1088,6 +1089,20 @@ app.get('/api/audit', (req, res) => {
 // ---- Auswertung (vom Code berechnet) ----
 app.get('/api/analysis', (req, res) => res.json(buildSummary()));
 app.get('/api/correlations', (req, res) => res.json(buildCorrelations()));
+
+// Vorher und nachher: rechnet nur hier, nichts davon geht an die Anthropic-API
+app.get('/api/before-after', (req, res) => {
+  const today = todayHere();
+  const choice = readChoice(req.query, today);
+  if (choice.error) return res.status(400).json(choice);
+  const daily = db.prepare(`
+    SELECT measured_on AS day, parameter, value, unit FROM measurements WHERE source = 'apple' AND parameter IN ('Schlaf', 'Gewicht')
+    UNION ALL SELECT substr(at, 1, 10), name, value, unit FROM entries WHERE kind = 'vital' AND name = 'Gewicht'
+  `).all();
+  const labs = db.prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source FROM measurements WHERE source != 'apple' ORDER BY id").all();
+  res.json(beforeAfter({ daily, labs }, { ...choice, today }));
+});
+
 app.get('/api/body', (req, res) => res.json(bodyView()));
 
 // ---- Überblick: Diagnosen und Empfehlungen ----

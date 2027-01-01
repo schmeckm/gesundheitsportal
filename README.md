@@ -54,6 +54,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Übersicht aller Werte mit Mini-Verlauf, Favoriten, Suche und wählbarem Zeitraum. Antippen öffnet den grossen Verlauf mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln. Apple-Tageswerte erscheinen als Durchschnitt und ohne Ampelpunkt, weil dafür kein Referenzbereich hinterlegt ist. Von Hand erfasste Vitalwerte sind enthalten, Blutdruck als Wertepaar. Der BMI wird aus Gewicht und Grösse im Profil berechnet.
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte, dazu Energie und Nährstoffe aus einer Ernährungs-App wie Yazio. Mit eigenem Schlüssel auch automatisch vom iPhone.
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV), mit der Ernährung und mit Laborwerten, jeweils mit Anzahl der Tage, Belastbarkeit und Unsicherheitsbereich.
+- Vorher und nachher: einen Tag wählen, zum Beispiel den Beginn einer Umstellung, und Schlaf, Gewicht und Laborwerte davor und danach vergleichen.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht (kg oder lbs, gespeichert in kg), Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
 - Karte «Ernährung» mit allen Nährwerten eines Tages und dem eigenen Durchschnitt der 30 Tage davor. Sie steht unter «Werte».
 - Vitalwerte stehen in derselben Übersicht wie die Laborwerte. Von Hand erfasste Werte und Apple Health bleiben im Diagramm und in der Tabelle als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
@@ -79,7 +80,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 | --- | --- |
 | Übersicht | Gesamtstatus, letzte Dokumente, To-do, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
 | Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
-| Longevity | Biologisches Alter |
+| Longevity | Biologisches Alter, Vorher und nachher, weitere Karten folgen |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
@@ -377,6 +378,17 @@ Die Karte «Zusammenhänge» (Bereich «Werte») rechnet nur auf dem eigenen Ser
 - Laborwerte werden mit dem Apple-Mittel der Woche davor verglichen, ab 5 Messungen.
 
 Ein Zusammenhang ist keine Ursache. Wochenende, Krankheit oder Stress können hinter beiden Werten stecken.
+
+### Wie «Vorher und nachher» rechnet
+
+Die Karte (Bereich «Longevity») rechnet nur auf dem eigenen Server, dafür geht nichts an die Anthropic-API. Der Zeitraum ist wählbar (30 Tage bis 1 Jahr) und auf beiden Seiten gleich lang.
+
+- Schlaf und Gewicht: Durchschnitt je Seite, mehrere Werte am selben Tag zählen als ein Tag. Der gewählte Tag selbst zählt nicht. Nötig sind je Seite 7 Nächte oder 3 Tage mit Gewicht, sonst steht dort, was fehlt.
+- Ist der Zeitraum danach noch nicht vorbei, wird für Schlaf und Gewicht auch der davor entsprechend kürzer.
+- Die übliche Abweichung einzelner Tage ist die Standardabweichung der Tageswerte um den Durchschnitt ihrer Seite.
+- Laborwerte: letzte Messung davor gegen letzte Messung danach, jeweils mit Datum. Eine Blutentnahme am gewählten Tag gilt als davor. Ungenaue Werte wie «< 0,6» und widersprüchliche Ergebnisse vom selben Tag ergeben keinen Unterschied.
+
+Ein Unterschied beweist keine Ursache und ist keine ärztliche Beurteilung.
 
 ## Befunde aus Gmail importieren
 

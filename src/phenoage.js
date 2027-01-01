@@ -30,10 +30,10 @@ export const MIN_AGE = 20; // die Formel stammt aus Daten von Erwachsenen
 // Die Studie rechnet über eine Sterbewahrscheinlichkeit M und zurück in Jahre:
 //   M = 1 − exp(−rate · exp(xb) / gamma), PhenoAge = offset + ln(−scale · ln(1 − M)) / divisor
 // Zusammengefasst fällt M weg. Das Ergebnis ist dasselbe, ohne Rundungsfehler bei sehr hohen Werten.
+export const weightedSum = (inputs, age) => MARKERS.reduce((sum, m) => sum + m.weight * (m.log ? Math.log(inputs[m.key]) : inputs[m.key]), FORMULA.intercept + FORMULA.age * age);
 export function phenoAge(inputs, age) {
   const F = FORMULA;
-  const xb = MARKERS.reduce((sum, m) => sum + m.weight * (m.log ? Math.log(inputs[m.key]) : inputs[m.key]), F.intercept + F.age * age);
-  return F.offset + (Math.log((F.scale * F.rate) / F.gamma) + xb) / F.divisor;
+  return F.offset + (Math.log((F.scale * F.rate) / F.gamma) + weightedSum(inputs, age)) / F.divisor;
 }
 
 // Zusätze wie «im Serum» ändern den Wert nicht, «im Urin» schon
@@ -116,8 +116,10 @@ export function buildPhenoAge(rows, birth) {
     out.alter = round1(age);
     if (age < MIN_AGE) out.zu_jung = true;
     else if (!fehlt.length) {
-      const bio = phenoAge(Object.fromEntries(werte.map((w) => [w.key, w.value])), age);
-      Object.assign(out, { bio: round1(bio), abstand: round1(bio - age) });
+      const inputs = Object.fromEntries(werte.map((w) => [w.key, w.value]));
+      const bio = phenoAge(inputs, age);
+      // alter_genau und summe zeigt die Hilfe «Formel», damit sich die Rechnung nachvollziehen lässt
+      Object.assign(out, { bio: round1(bio), abstand: round1(bio - age), alter_genau: Number(age.toFixed(3)), summe: Number(weightedSum(inputs, age).toFixed(4)) });
     }
     return out;
   });
