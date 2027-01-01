@@ -7,7 +7,7 @@ import './settings.css';
 
 const usd = (n) => `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
 
-// ---- Einstellungen des Portals (nur die Person, die es eingerichtet hat) ----
+// ---- Einstellungen des Portals (nur Admins) ----
 export function Einstellungen({ onClose }) {
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);

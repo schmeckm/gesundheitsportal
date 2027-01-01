@@ -233,8 +233,16 @@ export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'phot
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
-// Backup, Telegram und Import-Schlüssel stehen in der .env und gehören deshalb der ersten Person
+// Telegram und Import-Schlüssel stehen in der .env und gehören deshalb zur Akte der ersten Person
 export const isOwner = () => scope.getStore() === OWNER;
+
+// Wer angemeldet ist: { id, username, admin }. Die offene Akte (asPerson) kann die einer anderen Person sein, siehe family.js.
+// In Hintergrundarbeit gibt es kein Konto, account() ist dann null.
+const actor = new AsyncLocalStorage();
+export const asAccount = (user, fn) => actor.run(user, fn);
+export const account = () => actor.getStore() ?? null;
+// Hinweise zum Betrieb, zum Beispiel zum Backup: für Admins in ihrer eigenen Akte und für die Hinweise im Hintergrund
+export const showsOperations = () => (account() ? account().admin && account().id === scope.getStore() : isOwner());
 db.function('person', { deterministic: true }, () => {
   const id = scope.getStore();
   if (!Number.isInteger(id)) throw new Error('Datenzugriff ohne angemeldete Person');
@@ -298,6 +306,31 @@ function addPersons() {
 if (!columnsOf('users').includes('person_id')) db.transaction(addPersons).immediate();
 // must_change: Startpasswort, beim nächsten Anmelden muss ein eigenes gesetzt werden
 if (!columnsOf('users').includes('must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
+
+// ---- Familie und Verwaltung (family.js, accounts.js) ----
+// admin: darf Konten verwalten. Die erste Person darf es immer, auch ohne Eintrag.
+if (!columnsOf('users').includes('admin')) db.exec('ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
+if (!columnsOf('users').includes('last_login_at')) db.exec('ALTER TABLE users ADD COLUMN last_login_at INTEGER');
+// Name einer Akte ohne eigenes Konto, zum Beispiel für ein Kind. Mit Konto gilt der Benutzername.
+if (!columnsOf('persons').includes('name')) db.exec('ALTER TABLE persons ADD COLUMN name TEXT');
+// Die Akte, die in dieser Sitzung offen ist. Leer = die eigene
+if (!columnsOf('sessions').includes('open_person')) db.exec('ALTER TABLE sessions ADD COLUMN open_person INTEGER');
+db.exec(`
+-- carer_id führt die Akte person_id mit. granted_at leer = nur angefragt, noch kein Zugriff
+CREATE TABLE IF NOT EXISTS family (
+  person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+  carer_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+  granted_at INTEGER,
+  PRIMARY KEY (person_id, carer_id),
+  CHECK (person_id != carer_id)
+);
+CREATE INDEX IF NOT EXISTS idx_family_carer ON family(carer_id);
+-- Wer eine Änderung in einer fremden Akte gemacht hat. Ohne Eintrag war es die Person selbst.
+CREATE TABLE IF NOT EXISTS audit_by (
+  audit_id INTEGER PRIMARY KEY REFERENCES audit_log(id) ON DELETE CASCADE,
+  username TEXT NOT NULL
+);
+`);
 
 // Befundliste, Arzt-Zusammenfassung und Löschen suchen die Werte eines Befunds
 db.exec('CREATE INDEX IF NOT EXISTS idx_meas_document ON measurements(document_id)');
@@ -369,7 +402,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS goals (metric TEXT NOT NULL, target REAL NOT
 // Notfallblatt (emergency.js) als JSON. data = eigene Angaben, picks = was von den Vorgaben abweichend an- oder abgewählt ist
 db.exec(`CREATE TABLE IF NOT EXISTS emergency_card (data TEXT NOT NULL, picks TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
 
-// KI-Kosten (ai-costs.js). Gehören zum Portal, nicht zu einer Person: ohne Inhalte und ohne Hinweis, welches Konto es war.
+// KI-Kosten (ai-costs.js). Gehören zum Portal: ohne Inhalte, nur mit dem Konto, das den Aufruf ausgelöst hat.
 db.exec(`
 CREATE TABLE IF NOT EXISTS ai_usage (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -396,8 +429,21 @@ INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
 // Gewähltes KI-Modell, leer = Eintrag aus der .env
 if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_settings ADD COLUMN model TEXT');
 
+// Leer bei Aufrufen aus der Zeit davor und bei gelöschten Konten
+if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');
+
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {
   const cols = columnsOf(table).filter((c) => c !== 'person_id').join(', ');
   db.exec(`CREATE TEMP VIEW ${table} AS SELECT ${cols} FROM main.${table} WHERE person_id = person()`);
 }
+
+// Jede Änderung in einer fremden Akte bekommt den Namen dazu, egal welcher Code sie protokolliert
+db.function('acting_for_other', () => {
+  const user = account();
+  return user && user.id !== scope.getStore() ? user.username : null;
+});
+db.exec(`
+  CREATE TEMP TRIGGER audit_by_other AFTER INSERT ON main.audit_log WHEN acting_for_other() IS NOT NULL
+  BEGIN INSERT INTO audit_by (audit_id, username) VALUES (NEW.id, acting_for_other()); END
+`);

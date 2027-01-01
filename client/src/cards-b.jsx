@@ -306,7 +306,7 @@ export function Aenderungen({ refreshKey }) {
       <Card title="Änderungen (Audit Trail)" icon={<History size={16} />} wide>
         {audit.length ? audit.slice(0, 20).map((r) => {
           const t = new Date(r.at.replace(' ', 'T') + 'Z').toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' });
-          return <div key={r.id ?? r.at + r.parameter + r.field} className="small">{t} · {r.parameter} · {r.field}: {r.old_value ?? '–'} → {r.new_value ?? '–'}</div>;
+          return <div key={r.id ?? r.at + r.parameter + r.field} className="small">{t} · {r.parameter} · {r.field}: {r.old_value ?? '–'} → {r.new_value ?? '–'}{r.by && ` (durch ${r.by})`}</div>;
         }) : <p className="muted">Noch keine manuellen Änderungen</p>}
       </Card>
   );

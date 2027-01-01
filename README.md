@@ -20,6 +20,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
+- [Familie](#familie)
 - [KI-Kosten](#ki-kosten)
 - [Mit Passkey anmelden](#mit-passkey-anmelden)
 - [Zusammenfassung freigeben](#zusammenfassung-freigeben)
@@ -231,29 +232,41 @@ Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten. Eine
 
 ## Konten für weitere Personen
 
-Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt „Konten“.
+Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt „Verwaltung“. Dort stehen alle Konten mit letzter Anmeldung und KI-Kosten im laufenden Monat, dazu der Stand des Backups. Inhalte aus Akten stehen dort nicht.
 
 - **Anlegen:** Benutzername eintragen. Das Portal zeigt einmalig ein Startpasswort. Beim ersten Anmelden muss die Person ein eigenes setzen, vorher zeigt das Portal keine Daten.
 - **Zugang:** Die Person muss den Server erreichen. Mit Tailscale lädst du sie in dein Netz ein oder [teilst nur diesen einen Server](https://tailscale.com/docs/features/sharing) mit ihrem eigenen Tailscale-Konto. Das Teilen ist mit dem Portal noch nicht ausprobiert.
-- **Getrennte Daten:** Jedes Konto hat eine eigene Akte. Auch das Konto der einrichtenden Person sieht die anderen Akten nicht.
+- **Getrennte Daten:** Jedes Konto hat eine eigene Akte. Auch Admins sehen die anderen Akten nicht, ausser die Person erlaubt es unter [Familie](#familie).
+- **Zweiter Admin:** Das erste Konto kann weitere Konten zu Admins machen, zum Beispiel als Vertretung, falls du dein Passwort vergisst. Admins legen Konten an, löschen sie und setzen Passwörter zurück, auch das des ersten Kontos. Löschen lässt sich das erste Konto nicht, und weitere Admins bestimmt nur das erste.
 - **Zurücksetzen:** Vergisst jemand das Passwort, gibt es ein neues Startpasswort. Alle Geräte dieser Person werden abgemeldet, die Daten bleiben.
 - **Löschen:** Entfernt das Konto mit allen Werten und Scans. In älteren Backups bleiben die Daten, bis diese ablaufen.
 
-Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise, der automatische Apple-Import und der Hinweis auf fehlende Backups. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
+Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise und der automatische Apple-Import. Den Hinweis auf fehlende Backups sehen alle Admins. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
 
-Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt.
+Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt. Es steht danach auch in ihrer Akte unter „Änderungen“.
+
+## Familie
+
+Im Benutzermenü unter „Familie“ führst du die Akten anderer Personen mit. Sobald es mehr als eine gibt, wechselst du oben in der Kopfzeile zwischen ihnen. Ein gelber Hinweis zeigt, wenn gerade nicht deine eigene Akte offen ist.
+
+- **Ohne eigenes Konto,** zum Beispiel ein Kind: „Akte anlegen“ genügt. Auf Wunsch führt eine zweite Person die Akte mit. Löschen geht nur, wenn du sie allein führst.
+- **Mit eigenem Konto:** Du fragst an, und die Person stimmt in ihrem Konto mit ihrem Passwort zu. Vorher siehst du nichts. Sie kann es jederzeit beenden, das gilt sofort.
+- **Was erlaubt ist:** Die ganze Akte sehen und ändern, auch löschen und an Praxen senden. Passwort, Passkeys und Gmail-Postfach bleiben privat. Gmail-Import und Versand nutzen immer dein eigenes Postfach. Einen Freigabe-Link erstellt bei einem eigenen Konto nur die Person selbst.
+- **Nachvollziehbar:** Änderungen durch andere stehen mit ihrem Namen in der Akte unter „Änderungen“.
+
+Ein Konto, das allein eine Akte ohne eigenes Konto führt, lässt sich erst löschen, wenn dort noch jemand mitführt. Eine Akte nachträglich mit einem eigenen Konto zu verbinden, geht noch nicht.
 
 ## KI-Kosten
 
-Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic. Wer das Portal eingerichtet hat, sieht im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
+Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic. Admins sehen im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
 
 - **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
-- **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell und Tokenzahl, weder Inhalte noch das Konto. Aufrufe vor dem Einbau dieser Funktion fehlen.
+- **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell, Tokenzahl und das Konto, keine Inhalte. Die Summe je Konto steht unter „Verwaltung“. Ältere Aufrufe haben keine Zuordnung. Aufrufe vor dem Einbau dieser Funktion fehlen.
 - **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
 
 ## KI-Modell wählen
 
-Im Benutzermenü unter „Einstellungen“ wählt, wer das Portal eingerichtet hat, das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart.
+Im Benutzermenü unter „Einstellungen“ wählen Admins das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart.
 
 - Zur Auswahl stehen Haiku 5.5, Sonnet 5.6, Opus 5.6 und Fable 5.2, jeweils mit den Kosten eines Beispiel-Aufrufs. Die Liste steht in `src/ai-costs.js`.
 - Ohne Auswahl gilt `ANTHROPIC_MODEL` aus der `.env`, ohne Eintrag Sonnet 5.6. Eine Auswahl im Portal geht der `.env` vor.
@@ -266,7 +279,7 @@ Oben rechts im Benutzermenü unter „Passkeys“ lässt sich die Anmeldung per 
 - Das Passwort gilt immer weiter, der Passkey ist der bequemere zweite Weg. Fehlt ein Gerät, meldest du dich mit dem Passwort an und entfernst den Passkey.
 - Einrichten verlangt das Passwort. In der Datenbank liegt nur der öffentliche Schlüssel.
 - Ein Passkey gilt für eine Adresse. Unter `localhost` eingerichtet, gilt er nicht auf einem Server. Dort braucht es https und einen neuen Passkey. Mit einer IP-Adresse gehen Passkeys nicht.
-- Ein geändertes Passwort lässt Passkeys bestehen. Setzt die einrichtende Person das Passwort eines Kontos zurück, werden dessen Passkeys entfernt.
+- Ein geändertes Passwort lässt Passkeys bestehen. Setzt ein Admin das Passwort eines Kontos zurück, werden dessen Passkeys entfernt.
 
 ## Zusammenfassung freigeben
 

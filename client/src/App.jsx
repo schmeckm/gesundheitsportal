@@ -6,6 +6,7 @@ import Login from './Login.jsx';
 import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { EigenesPasswort } from './accounts.jsx';
+import { AkteHinweis, AkteWechseln, SWITCHED } from './family.jsx';
 import { Chat, Einnahme, Auswertung } from './cards-a.jsx';
 import { Pruefen } from './review.jsx';
 import { GmailImport, cameFromGoogle } from './gmail.jsx';
@@ -43,6 +44,7 @@ export default function App() {
   const [ornament, setOrnament] = useState(false); // Vorschau eines Ornament-Exports
   const [plan, setPlan] = useState(0); // To-do «Nächste Kontrolle planen» öffnet das Formular in der Terminkarte
   const [theme, setTheme] = useState(savedTheme);
+  const [moved, setMoved] = useState(false); // in einem anderen Tab wurde die Akte gewechselt, oder die Erlaubnis ist beendet
   const docsKey = `${refresh}-${docs}`;
   const setUser = (me) => { setPerson(me?.person ?? null); setUserState(me); };
   // Beim Abmelden offene Dialoge schliessen, das nächste Konto fängt sauber an
@@ -52,8 +54,16 @@ export default function App() {
   useEffect(() => {
     api('/api/me').then((me) => setUser(me)).catch(() => setUser(null));
     const ended = () => signedOut();
+    const changed = () => setMoved(true);
+    const otherTab = (e) => { if (e.key === SWITCHED) setMoved(true); };
     window.addEventListener('session-ended', ended);
-    return () => window.removeEventListener('session-ended', ended);
+    window.addEventListener('record-changed', changed);
+    window.addEventListener('storage', otherTab);
+    return () => {
+      window.removeEventListener('session-ended', ended);
+      window.removeEventListener('record-changed', changed);
+      window.removeEventListener('storage', otherTab);
+    };
   }, []);
 
   useEffect(() => {
@@ -79,6 +89,18 @@ export default function App() {
   if (user === undefined) return <div className="center muted pad">Lade …</div>;
   if (!user) return <Login onLogin={setUser} />;
   if (user.must_change) return <EigenesPasswort username={user.username} onDone={() => setUser({ ...user, must_change: false })} onLogout={logout} />;
+
+  if (moved) {
+    return (
+      <div className="login-wrap">
+        <div className="card login-card" role="alert">
+          <h1>Inzwischen ist eine andere Akte offen</h1>
+          <p>Du hast in einem anderen Fenster die Akte gewechselt, oder du führst diese Akte nicht mehr mit. Damit nichts in der falschen Akte landet, lade die Seite neu.</p>
+          <button className="btn primary" onClick={() => window.location.reload()}>Neu laden</button>
+        </div>
+      </div>
+    );
+  }
 
   const area = AREAS.find((a) => a.id === page);
   const { tabs } = area;
@@ -138,8 +160,10 @@ export default function App() {
             return <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><Icon size={20} /> {label}</a>;
           })}
         </nav>
-        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} username={user.username} owner={user.owner} onProfile={bump} onLogout={logout} />
+        <AkteWechseln me={user} />
+        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} me={user} onFamily={() => api('/api/me').then(setUser).catch(() => {})} onProfile={bump} onLogout={logout} />
       </header>
+      <AkteHinweis me={user} />
 
       {page === 'hinzufuegen' && <Hinzufuegen form={FORMS.includes(sub) ? sub : undefined} refresh={refresh} docsKey={docsKey} onSaved={bump} onDocs={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />}
 

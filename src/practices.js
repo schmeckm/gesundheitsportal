@@ -132,7 +132,7 @@ export function practiceRoutes(app, { chronology, originals }) {
 
     prepared.delete(req.params.id); // ein zweiter Klick verschickt nichts doppelt
     try {
-      await sendMail(req.person, buildMail({ to: practice.email, subject, text, filename: p.filename, pdf: p.pdf }));
+      await sendMail(req.account, buildMail({ to: practice.email, subject, text, filename: p.filename, pdf: p.pdf }));
     } catch (err) {
       if (!(err instanceof GmailError)) throw err;
       if (err.unclear) log(practice, 'Versand unklar', p.content);
