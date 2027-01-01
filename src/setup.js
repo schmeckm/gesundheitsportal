@@ -35,12 +35,29 @@ function writeFirstStart(username, password) {
   console.log('Erste Zugangsdaten liegen in first-start.txt neben der Datenbank. Die Datei nach dem ersten Anmelden löschen.');
 }
 
+// Notausgang, wenn das erste Konto sein Passwort vergessen hat: APP_PASSWORD_RESET setzen und neu starten. Das kann nur, wer ohnehin Zugang zur Installation hat.
+// Jeder Wert wirkt einmal. Bleibt er stehen, gilt nach dem nächsten Start trotzdem das eigene neue Passwort.
+function resetPassword() {
+  const password = process.env.APP_PASSWORD_RESET || '';
+  if (!password) return;
+  const used = db.prepare('SELECT reset_hash FROM setup WHERE id = 1').get()?.reset_hash;
+  if (used && bcrypt.compareSync(password, used)) return;
+  const hash = bcrypt.hashSync(password, 12);
+  db.transaction(() => {
+    db.prepare('DELETE FROM sessions WHERE username = (SELECT username FROM users WHERE person_id = ?)').run(OWNER);
+    db.prepare('UPDATE users SET pass_hash = ?, must_change = 1 WHERE person_id = ?').run(hash, OWNER);
+    db.prepare('UPDATE setup SET reset_hash = ? WHERE id = 1').run(hash);
+  })();
+  console.log('Das Passwort des ersten Kontos ist zurückgesetzt. APP_PASSWORD_RESET jetzt wieder entfernen.');
+}
+
 // Legt den ersten Admin nur an, solange noch kein Konto existiert. Spätere Starts ändern nichts.
 export function initializeFirstUser() {
   db.exec('CREATE TABLE IF NOT EXISTS setup (id INTEGER PRIMARY KEY CHECK (id = 1), completed_at INTEGER)');
   const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   if (users > 0) {
     if (!setupRow()) markSetup(true);
+    resetPassword();
     return;
   }
 

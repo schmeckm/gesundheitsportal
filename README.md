@@ -114,6 +114,8 @@ Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter und
 
 ## Selbst hosten: welcher Weg passt?
 
+**Ohne Vorkenntnisse:** [Installation](docs/INSTALLATION.md), [Apple Health verbinden](docs/APPLE_HEALTH_SETUP.md), [Backup und Umzug](docs/BACKUP_RESTORE.md), [Aktualisieren](docs/UPDATE_GUIDE.md), [Hilfe bei Problemen](docs/TROUBLESHOOTING.md), [Kosten](docs/COST_ANALYSIS.md), [Sicherheit](docs/SECURITY.md), [Datenschutz](docs/PRIVACY.md). Die folgenden Abschnitte richten sich an Leute, die mit der Kommandozeile umgehen.
+
 Jede Installation ist eigenständig, mit eigener Datenbank, eigenen Schlüsseln und eigenem Anthropic-Konto. Es gibt keinen zentralen Dienst, an den Daten gehen.
 
 | Ziel | Weg | Erreichbar von |
@@ -177,6 +179,7 @@ nano .env
 Wichtige Werte:
 
 - `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal oben rechts im Benutzermenü.
+- `APP_PASSWORD_RESET`: nur wenn das erste Konto sein Passwort vergessen hat. Neues Startpasswort eintragen, neu starten, anmelden, wieder leeren.
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: auf `127.0.0.1` lassen, dann ist das Portal nur auf dem Server selbst erreichbar und Tailscale Serve (Schritt 6) macht es im VPN zugänglich. Nie `0.0.0.0` eintragen, damit wäre es im ganzen Internet offen.
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
@@ -342,6 +345,8 @@ Jeder Versand steht mit Praxis und Uhrzeit unter „Akte“, „Änderungen“.
 
 ## Backup
 
+Ein Backup als einzelne Datei lädst du im Benutzermenü unter «System und Backup» herunter und holst es dort auch zurück, siehe [Backup und Wiederherstellen](docs/BACKUP_RESTORE.md). Zusätzlich gibt es das automatische Backup:
+
 Das Backup läuft automatisch als eigener Dienst neben dem Portal. Er sichert Datenbank und Scans alle 24 Stunden, ohne das Portal anzuhalten. War der Rechner aus, holt er das Backup nach dem nächsten Start nach. Aufbewahrt werden 14 tägliche und 8 wöchentliche Stände.
 
 Einmal pro Woche holt der Dienst das letzte Backup probeweise zurück und prüft, ob die Datenbank in Ordnung ist und sich jeder Scan entschlüsseln lässt. Schlägt etwas fehl oder ist das letzte Backup älter als drei Tage, steht das im Portal bei den Erinnerungen. Ist Telegram eingerichtet, kommt bei einem Fehler auch dort ein Hinweis.
@@ -451,23 +456,11 @@ Yazio schreibt Energie und Nährstoffe in Apple Health, wenn du es erlaubst: auf
 
 ### Automatisch vom iPhone
 
-Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale erreicht. Auf dem iPhone braucht es Tailscale und die App [Health Auto Export](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/), deren Automationen kostenpflichtig sind. Dieser Weg ist mit nachgestellten Daten nach der Anleitung der App getestet, noch nicht mit einem echten iPhone.
+Im Benutzermenü «Apple Health verbinden» wählen. Jedes iPhone bekommt einen eigenen Schlüssel, ein Knopf richtet die App [Health Auto Export](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/) fertig ein. Ihre Automationen sind kostenpflichtig. Schritt für Schritt: [Apple Health verbinden](docs/APPLE_HEALTH_SETUP.md). Mit nachgestellten Daten getestet, noch nicht mit einem echten iPhone.
 
-1. Schlüssel erzeugen mit `openssl rand -hex 32`, in der `.env` als `IMPORT_TOKEN` eintragen und mit `docker compose up -d` neu starten.
-2. In Health Auto Export eine Automation vom Typ «REST API» anlegen:
+Auf diesem Weg kommen auch Blutdruck, Blutzucker, Puls, Sauerstoff, Atemfrequenz, Körpertemperatur, Körperfett, Schlafphasen, Wasser und Trainings. Sie bleiben im Portal und gehen nicht an eine KI.
 
-| Einstellung | Wert |
-| --- | --- |
-| URL | `https://<Adresse aus tailscale serve status>/api/import/apple`, ohne https `http://<BIND_ADDRESS>:<PORT>/api/import/apple` |
-| HTTP Headers | Name `Authorization`, Wert `Bearer <IMPORT_TOKEN>` |
-| Data Type, Format | Health Metrics, JSON |
-| Summarize Data, Time Grouping | ein, Day |
-| Date Range | Default (gestern und heute). «Since Last Sync» lehnt das Portal ab, weil damit halbe Tage ganze überschreiben würden. |
-| Health Metrics | Sleep Analysis, Resting Heart Rate, Heart Rate Variability (SDNN), Step Count, Weight & Body Mass, Active Energy, VO2 Max, Apple Exercise Time, Dietary Energy, Protein, Carbohydrates, Dietary Sugar, Fiber, Total Fat |
-
-3. Einmal von Hand auslösen. Unter «Hinzufügen», «Apple Health» steht danach, wann zuletzt Daten ankamen.
-
-iOS lässt die App nur bei entsperrtem iPhone auf die Gesundheitsdaten zugreifen, der Zeitpunkt schwankt deshalb. Frühere Tage holst du einmal mit dem Datei-Upload nach. Der Schlüssel kann nur Tageswerte schreiben, nichts lesen. Zum Sperren `IMPORT_TOKEN` leeren und neu starten.
+Der frühere Weg über `IMPORT_TOKEN` in der `.env` und `/api/import/apple` funktioniert weiter. Er schreibt in die Akte des ersten Kontos.
 
 ### Wie die Zusammenhänge berechnet werden
 
@@ -627,7 +620,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Ein hochgeladener Impfausweis geht wie ein Befund zur Erkennung an die Anthropic-API. Der Impfpass und der Vorsorge-Plan selbst gehen nicht an den Dr. Assistant.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Der Versand an eine Praxis braucht eine eigene Erlaubnis bei Google und verschickt nur, was du einzeln bestätigst. Das PDF ist verschlüsselt, Empfänger, Betreff und Text sind es nicht.
-- Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.
+- Der automatische Apple-Import hat je Gerät einen eigenen Schlüssel statt der Anmeldung. Er kann nur schreiben, ist einzeln sperrbar und wird nur als Prüfsumme gespeichert.
 - Telegram ist freiwillig. Die Nachrichten liegen auf Servern von Telegram und nennen deshalb weder Werte noch Bezeichnungen, bei Terminen nur Tag und Uhrzeit.
 - Die `.env` gehört nie ins Git-Repository.
 - Der Knopf „Empfehlungen erstellen“ schickt die eingetragenen Diagnosen, den letzten Stand aller Laborwerte und die Apple-Health-Durchschnitte der letzten 30 Tage an die Anthropic-API. Die vollständige Liste steht vor dem Klick im Portal. Medikamente, Check-ins, Labor und Praxis gehen dabei nicht mit. Gespeichert wird nur die letzte Fassung.
@@ -636,7 +629,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 
 ## Status
 
-Der zusammengeführte Stand steht in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). Einfache Installation: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Handy: [docs/MOBILE.md](docs/MOBILE.md).
+Der zusammengeführte Stand steht in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). Was vor einer Veröffentlichung fehlt: [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md). Handy: [docs/MOBILE.md](docs/MOBILE.md).
 
 - Im Einsatz: lokal unter Windows mit Docker Desktop, samt Dr. Assistant über die Anthropic-API.
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.

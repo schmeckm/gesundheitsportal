@@ -29,7 +29,7 @@ jobs:
       - name: Nummer prüfen
         id: version
         run: |
-          v=$(node -p "require('./src/changes.json')[0].version")
+          v=$(node -p "require('./src/changes.json')[0].version.split('.').concat('0').slice(0, 3).join('.')")
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::Die Marke $GITHUB_REF_NAME passt nicht zur Version $v in src/changes.json"; exit 1

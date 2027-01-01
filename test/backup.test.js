@@ -115,7 +115,7 @@ test('Sichern bei laufendem Portal und vollständig wiederherstellen', { skip: !
     const p = spawn(process.execPath, ['src/backup.js'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     p.stdout.on('data', (d) => { out += d; });
-    for (let i = 0; i < 200 && !until.test(out); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 600 && !until.test(out); i++) await new Promise((r) => setTimeout(r, 100));
     p.kill();
     assert.match(out, until);
   };

@@ -1,0 +1,24 @@
+# Gesundheitsportal für zu Hause: NAS, Raspberry Pi oder PC. Anleitung: docs/INSTALLATION.md
+# Geht erst, wenn die erste Version als fertiges Abbild veröffentlicht ist (docs/RELEASE_READINESS.md).
+# Nur die zwei Zeilen mit «HIER» ändern. Alles Weitere fragt das Portal beim ersten Anmelden.
+services:
+  portal:
+    image: ghcr.io/schmeckm/gesundheitsportal:latest
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Zurich
+      APP_USER: portal                 # HIER: dein Benutzername
+      APP_PASSWORD: ""                 # HIER: ein Startpasswort mit mindestens 10 Zeichen. Beim ersten Anmelden ersetzt du es.
+      NODE_OPTIONS: --max-old-space-size=384
+    volumes:
+      - portal-data:/data
+    ports:
+      - "3000:3000"                    # Nur im Heimnetz. Im Router keinen Port dafür öffnen.
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  portal-data:

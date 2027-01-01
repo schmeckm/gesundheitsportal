@@ -20,7 +20,7 @@ const start = () => { srv = spawn(process.execPath, ['src/server.js'], { env, st
 start();
 for (let i = 0; i < 200; i++) { try { await fetch(`${URL_}/readyz`); break; } catch { await new Promise((r) => { setTimeout(r, 50); }); } }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: shots ? 2 : 1, acceptDownloads: true });
 page.setDefaultTimeout(8000);
 const problems = [];

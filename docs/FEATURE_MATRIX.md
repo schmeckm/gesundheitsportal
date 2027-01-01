@@ -1,5 +1,7 @@
 # Funktionsmatrix
 
+Stand der Zusammenführung. Ausführlicher und aktueller: [FEATURE_INVENTORY.md](assessment/FEATURE_INVENTORY.md) und [GAP_ANALYSIS.md](assessment/GAP_ANALYSIS.md).
+
 | Bereich | Stand |
 | --- | --- |
 | Befunde, Werte, Medikamente, Check-in, Akte | vorhanden |

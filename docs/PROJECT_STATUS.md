@@ -1,31 +1,28 @@
 # Projektstand
 
-Stand: 1. Januar 2027. Branch: `integration/health-platform-mvp`. Nicht nach `main` gemerged.
+Stand: 1. Januar 2027. Branch `claude/project-thread-rrtarr`, enthält alles von `main` einschliesslich der Zusammenführung aus Cursor. Nicht nach `main` gemergt, nichts veröffentlicht.
 
-## Ausgangslage
+## Arbeitspakete
 
-Die frühere Einschätzung stimmt weiterhin:
-
-- `origin/main` steht auf `6569991626c08bfed5d67bd2b189102b91527fac`.
-- React 19, Vite 8, Node.js, Express 5, SQLite mit better-sqlite3, Docker Compose.
-- Apple Health Auto Export, mehrere Konten, Verwaltung und Passkeys sind vorhanden.
-- Pull Request 63 von `claude/project-thread-awjfjo` war offen und ist in den Integrationsbranch übernommen.
-- `claude/project-thread-rrtarr` war nicht gemerged und ist ebenfalls übernommen.
-
-## Phasen
-
-| Phase | Stand |
+| Paket | Stand |
 | --- | --- |
-| 1 Zusammenführung | Beide Zweige sind im Integrationsbranch. Keine Textkonflikte. |
-| 2 Prüfung | Server-Tests, Oberflächen-Tests, React-Build, Docker-Abbilder, Migration, Speicher, Anmeldung, Konten und Apple-Import mit erfundenen Daten geprüft. |
-| 3 Dokumentation | Diese Dateien und die Cursor-Regel sind angelegt. |
-| 4 Ersteinrichtung | Erstes Konto muss das Passwort wechseln. Assistent für Profil, optionales Alltagskonto und weitere Personen. Wiederholte Anlage ist gesperrt. |
-| 5 Günstiges Hosting | Railway-Vorlage, Einzelcontainer, Erststart-Skript, Messung und Kostenschätzung. Nicht ausgerollt. |
-| 6 Handy | Installierbare PWA. Capacitor, Kopplung, HealthKit und Health Connect sind vorbereitet, native Projekte sind noch nicht gebaut. |
+| Bestandsaufnahme und Lückenliste | fertig, [assessment/](assessment/) |
+| Entscheidungen | fertig, [adr/](adr/). ADR 2 wartet auf den Inhaber |
+| Docker und GitHub Actions | fertig. Veröffentlichung vorbereitet, nicht ausgelöst |
+| Einrichtung in acht Schritten | fertig |
+| Health Auto Export, je Gerät | fertig, Test mit iPhone offen |
+| Backup als Datei, Zurückholen, Umzug | fertig |
+| Systemübersicht, Sitzungen, Export, Löschen, Aufbewahrung | fertig |
+| Messungen und Kosten | fertig, [TEST_REPORT.md](TEST_REPORT.md), [COST_ANALYSIS.md](COST_ANALYSIS.md) |
+| Anleitungen | fertig |
+| Railway-Vorlage | beschrieben, [RAILWAY_SETUP.md](RAILWAY_SETUP.md). Anlegen braucht ein Abbild und ein Konto |
 
-## Bewusst offen
+## Als Nächstes
 
-- Kein Merge nach `main`.
-- Keine Veröffentlichung und kein Produktions-Deployment.
-- Native iOS- und Android-Projekte brauchen die jeweiligen SDKs und sind hier nicht erzeugt.
-- HealthKit und Health Connect sind beschrieben, aber noch nicht nativ angebunden. Health Auto Export bleibt der bestehende Weg.
+Die Liste mit Zuständigkeit steht in [RELEASE_READINESS.md](RELEASE_READINESS.md).
+
+## Für die nächste Sitzung
+
+- Regeln: [AGENTS.md](../AGENTS.md). Tests ausführen wie dort beschrieben.
+- Native Projekte für iOS und Android sind nicht erzeugt, siehe [MOBILE.md](MOBILE.md).
+- Datenbank ist auf Stand 2. Solange der Branch nicht gemergt ist, darf Stand 2 noch wachsen, danach nur noch ein neuer Eintrag.

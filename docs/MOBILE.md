@@ -30,4 +30,4 @@ Im Browser und in der PWA bleiben Passkeys der vorhandene Weg. Native Biometrie 
 - iPhone: Health Auto Export bleibt der bestehende automatische Weg. HealthKit ist die spätere native Ergänzung und soll dieselben Tageswerte liefern.
 - Android: Health Connect ist vorbereitet als spätere Quelle für dieselben Tageswerte.
 
-Beide nativen Anbindungen sind noch nicht eingebaut. Der Import mit `IMPORT_TOKEN` bleibt unverändert.
+Beide nativen Anbindungen sind noch nicht eingebaut. Neue Quellen kommen als Eintrag in `SOURCES` dazu, siehe [ADR 4](adr/0004-import-adapter.md).

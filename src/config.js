@@ -44,6 +44,7 @@ export function checkConfig(userCount) {
     out.push('APP_USER und APP_PASSWORD fehlen. Sie legen beim ersten Start den Benutzer an.');
   }
   else if (userCount === 0 && process.env.APP_PASSWORD && process.env.APP_PASSWORD.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
+  if (process.env.APP_PASSWORD_RESET && process.env.APP_PASSWORD_RESET.length < 10) out.push('APP_PASSWORD_RESET braucht mindestens 10 Zeichen.');
   const problem = keyProblem(userCount === 0 && !out.length);
   if (problem) out.push(problem);
   return out;

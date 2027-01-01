@@ -39,6 +39,12 @@ jobs:
         run: node --test --test-concurrency=4 "test/*.test.js"
       - name: Tests der Oberfläche
         run: npm test --prefix client
+      - name: Einrichtung, Import und Backup im Browser
+        # Der Chrome des Rechners genügt, das spart das Herunterladen
+        run: |
+          npm run build --prefix client
+          npm install --no-save --no-audit --no-fund playwright@1
+          E2E_CHANNEL=chrome node test/e2e/portal.mjs
       - name: Docker-Build
         run: |
           sed -e 's/^APP_USER=.*/APP_USER=test/' -e 's/^APP_PASSWORD=.*/APP_PASSWORD=nur-ein-test/' \

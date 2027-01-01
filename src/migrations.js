@@ -57,6 +57,7 @@ export const MIGRATIONS = [
         ALTER TABLE sessions ADD COLUMN seen_at INTEGER;
         ALTER TABLE sessions ADD COLUMN label TEXT;
         ALTER TABLE setup ADD COLUMN step INTEGER;
+        ALTER TABLE setup ADD COLUMN reset_hash TEXT;
         ALTER TABLE portal_settings ADD COLUMN backup_at INTEGER;
       `);
     },
