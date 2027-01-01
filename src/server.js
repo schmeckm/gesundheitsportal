@@ -11,6 +11,7 @@ import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, asAccount, isOwner, showsOperations } from './db.js';
 import { accountRoutes } from './accounts.js';
+import { versionRoutes } from './version.js';
 import { familyRoutes, canOpen, recordsOf, requestsFor } from './family.js';
 import { aiCostRoutes, AiLimitError } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
@@ -271,6 +272,7 @@ accountRoutes(app, confirmPassword);
 familyRoutes(app, confirmPassword);
 passkeyRoutes(app, confirmPassword);
 aiCostRoutes(app);
+versionRoutes(app);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.

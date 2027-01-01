@@ -1,0 +1,6 @@
+.version h3 { margin: 0 0 4px; }
+.version details { border-top: 1px solid var(--line); }
+.version summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.version summary span { font-weight: 400; font-size: 14px; }
+.version ul { margin: 0 0 12px; padding-left: 20px; }
+.version li { margin: 6px 0; }

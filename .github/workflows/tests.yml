@@ -1,0 +1,54 @@
+# Tests und Docker-Build bei jeder Änderung. Ein einziger Job, weil GitHub jeden Job auf ganze Minuten aufrundet.
+name: Tests
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+permissions:
+  contents: read
+# Kommt schnell etwas Neues nach, zählt nur der neueste Stand
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests und Docker-Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - name: Pakete und restic holen
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix client
+          id=$(docker create restic/restic:0.20.0)
+          sudo docker cp "$id:/usr/bin/restic" /usr/local/bin/restic
+          docker rm "$id" > /dev/null
+      - name: Tests des Servers
+        run: npm test
+      - name: Tests der Oberfläche
+        run: npm test --prefix client
+      - name: Docker-Build
+        run: |
+          sed -e 's/^APP_USER=.*/APP_USER=test/' -e 's/^APP_PASSWORD=.*/APP_PASSWORD=nur-ein-test/' \
+            -e "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32)|" \
+            -e 's/^RESTIC_PASSWORD=.*/RESTIC_PASSWORD=nur-ein-test/' .env.example > .env
+          mkdir backup && sudo chown 1000:1000 backup
+          docker compose build
+      - name: Starten und sichern
+        run: |
+          docker compose up -d portal
+          for i in $(seq 30); do curl -fs http://127.0.0.1:3000/healthz && break; sleep 1; done
+          curl -fs http://127.0.0.1:3000/ | grep -q '<div id="root">'
+          docker compose run --rm --no-deps -T backup jetzt
+      - name: Meldungen des Portals
+        if: failure()
+        run: docker compose logs --tail 50 || true

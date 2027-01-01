@@ -32,6 +32,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [Befunde aus Gmail importieren](#befunde-aus-gmail-importieren)
 - [Lokal ausprobieren](#lokal-ausprobieren)
   - [Mit Docker Desktop unter Windows](#mit-docker-desktop-unter-windows)
+  - [Aktualisieren unter Windows](#aktualisieren-unter-windows)
   - [Ohne Docker](#ohne-docker)
 - [Entwicklung](#entwicklung)
 - [Hinweise zu Sicherheit und Datenschutz](#hinweise-zu-sicherheit-und-datenschutz)
@@ -221,10 +222,10 @@ Ohne https geht es auch: `BIND_ADDRESS` auf die Tailscale-Adresse setzen, `COOKI
 **Aktualisieren**
 
 ```bash
-docker compose exec backup node src/backup.js jetzt   # vorher sichern, wenn das Backup eingerichtet ist
-git pull
-docker compose up -d --build
+docker compose exec backup node src/backup.js jetzt && git pull && docker compose up -d --build
 ```
+
+Die Befehle hängen mit `&&` zusammen: Scheitert das Backup, wird nicht aktualisiert. Unter Windows nimmt dir das [ein eigener Befehl](#aktualisieren-unter-windows) ab.
 
 Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten. Eine neue Version kann die Datenbank umbauen, zurück zur alten Version geht es dann nur mit einem Backup. `docker compose down -v` löscht das Volume samt allen Daten.
 
@@ -512,13 +513,35 @@ Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ih
 docker compose up -d --build
 ```
 
-Im Browser `http://localhost:3000` öffnen. Mit `docker compose down` hältst du das Portal an, die Daten bleiben erhalten.
+Im Browser `http://localhost:3000` öffnen. Spätere Versionen holst du mit einem Befehl, siehe [Aktualisieren unter Windows](#aktualisieren-unter-windows). Mit `docker compose down` hältst du das Portal an, die Daten bleiben erhalten.
 
 **Port 3000 ist schon belegt?** Trage in der `.env` einen anderen Port ein, zum Beispiel `PORT=3001`, und starte noch einmal mit `docker compose up -d`. Das Portal ist dann unter `http://localhost:3001` erreichbar. Welches Programm den Port belegt, zeigt dieser Befehl:
 
 ```powershell
 Get-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess
 ```
+
+### Aktualisieren unter Windows
+
+Docker Desktop starten, dann in der PowerShell im Projektordner:
+
+```powershell
+.\update.cmd
+```
+
+Der Befehl holt die neue Version, baut sie und macht ein Backup. Erst wenn das Backup geprüft ist, stellt er um. So lange läuft das bisherige Portal weiter. Klappt das Bauen oder das Backup nicht, bleibt alles, wie es war. Startet die neue Version nicht, holt er die bisherige und die Daten aus dem Backup von selbst zurück.
+
+Fehlen `RESTIC_PASSWORD` oder `BACKUP_DIR` in der `.env`, fragt er nach dem Ordner, erzeugt das Passwort und trägt beides ein. Er übernimmt auch den Port, unter dem das Portal bisher lief.
+
+**Beim allerersten Mal** ist der Befehl noch nicht im Ordner. Hol ihn vorher so, am laufenden Portal ändert das nichts:
+
+```powershell
+git switch main
+git pull
+.\update.cmd
+```
+
+Welche Version läuft und was neu ist, steht im Benutzermenü unter «Version».
 
 ### Ohne Docker
 
@@ -538,6 +561,10 @@ npm test                        # Tests des Servers (der Backup-Test braucht res
 cd client && npm test           # Tests der Oberfläche
 cd client && npm run dev        # Oberfläche mit automatischem Neuladen
 ```
+
+Bei jeder Änderung laufen diese Tests auf GitHub, dazu der Docker-Build mit Start und Backup (`.github/workflows/tests.yml`). Ändern sich Datenbank, Backup, Docker oder das Update-Skript, wird zusätzlich ein Update von einer alten Version durchgespielt (`test/docker/update-test.sh`) und das Skript unter Windows PowerShell geprüft. Änderungen nur an Anleitungen und Bildern starten nichts, das spart Actions-Minuten.
+
+**Neue Funktion?** Eine Zeile in den obersten Eintrag von `src/changes.json`, sie erscheint im Portal unter «Version». Ist der Eintrag nicht von heute, oben einen neuen mit der nächsten Nummer anlegen.
 
 Für `npm run dev` muss der Server parallel auf Port 3000 laufen.
 
@@ -576,7 +603,8 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Im Einsatz: lokal unter Windows mit Docker Desktop, samt Dr. Assistant über die Anthropic-API.
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
-- Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
+- Mit Docker und Testdaten geprüft: Build, Start, Backup und Update von einer alten Version, samt Rückweg.
+- Noch nicht getestet: ein S3-Speicher als Backup-Ziel.
 - Noch nicht getestet: Installation auf einem echten Server mit Tailscale Serve, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import und Versand an eine Praxis mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export oder automatisch vom iPhone (alles bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte

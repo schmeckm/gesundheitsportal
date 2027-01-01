@@ -27,6 +27,9 @@ USER node
 
 ENV NODE_ENV=production DB_PATH=/data/health.db SCAN_DIR=/data/scans
 EXPOSE 3000
+# Datum und Kennung des Codes, setzt update.ps1. Steht so weit unten, damit die Schritte darüber im Zwischenspeicher bleiben.
+ARG PORTAL_STAND=
+ENV PORTAL_STAND=$PORTAL_STAND
 CMD ["node", "src/server.js"]
 
 # Stufe 3: dasselbe Image mit restic, für den Backup-Dienst

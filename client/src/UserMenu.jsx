@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, KeyRound, LogOut, Moon, Settings, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
-import { post } from './api.js';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Moon, Settings, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
+import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
 import { KiKosten } from './ai-costs.jsx';
 import { Einstellungen } from './settings.jsx';
 import { Passkeys } from './passkeys.jsx';
 import { MenuBild, Profil } from './profile.jsx';
+import { Version } from './version.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 
-// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Familie, Verwaltung, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
 export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
@@ -23,9 +24,12 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
   const [settings, setSettings] = useState(false);
   const [formulas, setFormulas] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
+  const [version, setVersion] = useState(false);
+  const [info, setInfo] = useState(null);
   const wrap = useRef(null);
   const trigger = useRef(null);
 
+  useEffect(() => { api('/api/version').then(setInfo).catch(() => {}); }, []);
   useEffect(() => {
     if (!open) return undefined;
     const outside = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false); };
@@ -57,6 +61,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
           <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> {own ? 'Profil' : `Profil von ${me.records.find((r) => r.id === me.person).name}`}</button>
           <button onClick={() => { setOpen(false); setFamily(true); }}><HeartHandshake size={16} /> Familie{requests > 0 && <span className="badge-dot">{requests}</span>}</button>
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
+          <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> Version {info?.version}</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {admin && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
           {admin && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
@@ -69,6 +74,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
       {profile && <Sheet label="Profil" onClose={() => { setProfile(false); trigger.current?.focus(); }}><Profil onSaved={onProfile} /></Sheet>}
       {formulas && <Formeln onClose={() => { setFormulas(false); trigger.current?.focus(); }} />}
       {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
+      {version && <Version info={info} onClose={() => { setVersion(false); trigger.current?.focus(); }} />}
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
       {family && <Familie me={me} onChange={onFamily} onClose={() => { setFamily(false); trigger.current?.focus(); }} />}
       {accounts && <Verwaltung me={me} onCosts={() => setCosts(true)} onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
