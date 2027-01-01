@@ -9,8 +9,16 @@ const dbPath = process.env.DB_PATH || './data/health.db';
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 applyPendingRestore();
 
+// Lokal bleibt WAL. Auf manchen Volumes, etwa bei Railway, hängt WAL; dann DB_JOURNAL_MODE=DELETE setzen.
+const JOURNAL_MODES = new Set(['DELETE', 'TRUNCATE', 'PERSIST', 'MEMORY', 'WAL', 'OFF']);
+const journalMode = String(process.env.DB_JOURNAL_MODE || 'WAL').trim().toUpperCase();
+if (!JOURNAL_MODES.has(journalMode)) {
+  throw new Error('DB_JOURNAL_MODE muss DELETE, TRUNCATE, PERSIST, MEMORY, WAL oder OFF sein.');
+}
+const applyJournal = (handle) => handle.pragma(`journal_mode = ${journalMode}`);
+
 export let db = openForStartup(dbPath);
-db.pragma('journal_mode = WAL');
+applyJournal(db);
 const schema = prepare(db, dbPath);
 
 db.exec(`
@@ -473,7 +481,7 @@ if (isPlainSqlite(dbPath)) {
   db.close();
   encryptPlainDatabase(dbPath);
   db = openDatabase(dbPath);
-  db.pragma('journal_mode = WAL');
+  applyJournal(db);
   db.function('person', { deterministic: true }, () => {
     const id = scope.getStore();
     if (!Number.isInteger(id)) throw new Error('Datenzugriff ohne angemeldete Person');

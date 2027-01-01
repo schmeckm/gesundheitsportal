@@ -25,7 +25,7 @@ COPY public ./public
 COPY --from=client /app/dist ./dist
 USER node
 
-ENV NODE_ENV=production DB_PATH=/data/health.db SCAN_DIR=/data/scans PORTAL_USER=node
+ENV NODE_ENV=production DB_PATH=/data/health.db SCAN_DIR=/data/scans PORTAL_USER=node DB_JOURNAL_MODE=DELETE
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO /dev/null "http://127.0.0.1:${PORT:-3000}/healthz" || exit 1
 ARG PORTAL_STAND=
