@@ -41,6 +41,7 @@ function seed(db, dir, mark, person) {
   add('audit_log', { entity: 'document', parameter: mark, field: 'neu', new_value: mark, source: 'manuell' });
   add('checkins', { day: TODAY, energie: 1, stimmung: 1, schlaf: 1, notiz: mark });
   add('profile', { key: 'height_cm', value: person === 2 ? '222' : '111' });
+  add('profile', { key: 'birth_date', value: person === 2 ? '1980-02-02' : '1911-11-11' });
   add('profile', { key: 'apple_auto_last', value: `2020-01-01T00:00:00.000Z${mark}` });
   add('favorites', { parameter: 'TSH' });
   add('favorites', { parameter: `Laborwert ${mark}` });
@@ -188,12 +189,16 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   const rowsOf = (person) => JSON.stringify(PERSONAL.map((n) => [n, db.prepare(`SELECT * FROM ${n} WHERE person_id = ?`).all(person).map((r) => JSON.stringify(r)).sort()]));
   const filesOf = (mark) => fs.readdirSync(path.join(dir, 'scans')).filter((n) => n.startsWith(mark)).length;
   const annas = rowsOf(1);
-  const FOREIGN = /ANNAS|\b1111\b|"111"/;
+  const FOREIGN = /ANNAS|\b1111\b|"111"|1911-11-11/;
 
   // Zuerst Lesen ohne Kennung: eigene Daten kommen an
   for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid']) {
     assert.match((await call('berta', 'GET', p)).text, /BERTAS|1\.234/, p);
   }
+
+  const compared = (await call('berta', 'GET', '/api/before-after?day=2020-01-15&days=90')).text;
+  assert.match(compared, /Laborwert BERTAS/);
+  assert.doesNotMatch(compared, FOREIGN);
 
   // Dann jeder Weg mit den Kennungen von Anna, als Berta
   const all = routes();
@@ -203,7 +208,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   // Kennungen, die in einer anderen Tabelle Berta gehören, dürfen dort wirken. Bei Anna darf sich nichts ändern.
   const body = {
     ids, done: true, status: 'abgesetzt', name: 'Neu', due_on: TODAY, due_time: '23:58', note: 'x', kind: 'eingriff', value: '3', unit: 'x', measured_on: '2021-01-01', parameter: 'Laborwert ANNAS'.replace('ANNAS', 'neu'),
-    on: true, height_cm: 180, energie: 5, message: 'Hallo', text: 'Frage neu', medication: 'Testmittel', at: `${TODAY}T09:00`, message_id: 'm1', part_id: '1', values: [], findings: [], suggestions: [], doc_type: 'Arztbericht', doc_date: '2021-01-01', notes: 'neu', provider: 'neu', lab: 'neu', tsh: '2', document_id: ids[0],
+    on: true, height_cm: 180, birth_date: '1980-02-03', energie: 5, message: 'Hallo', text: 'Frage neu', medication: 'Testmittel', at: `${TODAY}T09:00`, message_id: 'm1', part_id: '1', values: [], findings: [], suggestions: [], doc_type: 'Arztbericht', doc_date: '2021-01-01', notes: 'neu', provider: 'neu', lab: 'neu', tsh: '2', document_id: ids[0],
   };
   for (const [method, p] of all.filter(([, x]) => !skip.includes(x))) {
     for (const id of p.includes(':id') ? ids : [0]) {

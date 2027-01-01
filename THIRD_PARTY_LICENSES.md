@@ -43,7 +43,6 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [body-parser](https://www.npmjs.com/package/body-parser) | 2.4.0 | MIT |
 | [brotli](https://www.npmjs.com/package/brotli) | 1.3.3 | MIT |
 | [buffer](https://www.npmjs.com/package/buffer) | 5.7.1 | MIT |
-| [busboy](https://www.npmjs.com/package/busboy) | 1.6.0 | None |
 | [busboy](https://www.npmjs.com/package/busboy) | 1.6.0 | MIT |
 | [bytes](https://www.npmjs.com/package/bytes) | 3.1.2 | MIT |
 | [call-bind-apply-helpers](https://www.npmjs.com/package/call-bind-apply-helpers) | 1.0.2 | MIT |
@@ -150,7 +149,6 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [simple-concat](https://www.npmjs.com/package/simple-concat) | 1.0.1 | MIT |
 | [simple-get](https://www.npmjs.com/package/simple-get) | 4.0.1 | MIT |
 | [statuses](https://www.npmjs.com/package/statuses) | 2.0.2 | MIT |
-| [streamsearch](https://www.npmjs.com/package/streamsearch) | 1.1.0 | None |
 | [streamsearch](https://www.npmjs.com/package/streamsearch) | 1.1.0 | MIT |
 | [string_decoder](https://www.npmjs.com/package/string_decoder) | 1.1.1 | MIT |
 | [strip-json-comments](https://www.npmjs.com/package/strip-json-comments) | 2.0.1 | MIT |

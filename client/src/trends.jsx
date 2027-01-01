@@ -43,7 +43,7 @@ function bounds(p) {
 }
 
 // Achsenstriche auf Jahres- oder Monatsanfängen, passend zur Breite
-function timeTicks(min, max, width) {
+export function timeTicks(min, max, width) {
   const months = (max - min) / (30.44 * DAY_MS);
   const room = Math.max(2, Math.floor(width / 62));
   const step = [1, 2, 3, 6, 12, 24, 60, 120].find((s) => months / s <= room) || 120;
@@ -64,7 +64,7 @@ function timeTicks(min, max, width) {
   return out;
 }
 
-function tickLabel(ms, short) {
+export function tickLabel(ms, short) {
   const d = new Date(ms);
   if (short) return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.`;
   return d.getUTCMonth() === 0

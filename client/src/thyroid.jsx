@@ -8,6 +8,7 @@ import { Sheet } from './add.jsx';
 import { SchilddruesenForm } from './thyroid-form.jsx';
 import './thyroid.css';
 import { themed } from './theme.js';
+import { Formel } from './formula.jsx';
 
 const KINDS = [['tsh', 'TSH'], ['ft3', 'fT3'], ['ft4', 'fT4']];
 const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 });
@@ -33,13 +34,15 @@ function Urteil({ u, none = false }) {
 }
 
 // Der Balken zeigt links und rechts vom Referenzbereich noch je einen Viertelbereich
-function Lage({ v }) {
+function Lage({ v, name }) {
   if (v.lage == null) return null;
   const at = (Math.min(125, Math.max(-25, v.lage)) + 25) / 1.5;
   return (
     <>
       <div className="thy-bar" aria-hidden="true"><i style={{ left: `${at}%` }} /></div>
-      <div className="small">Lage im Referenzbereich: <b>{pct(v.lage)}</b></div>
+      <div className="thy-head small"><span>Lage im Referenzbereich: <b>{pct(v.lage)}</b></span>
+        <Formel id="ft-lage" name={name} values={[[name, show(v)], ['Unterer Referenzwert', num(v.ref_low)], ['Oberer Referenzwert', num(v.ref_high)]]}
+          calc={`(${num(v.wert)} − ${num(v.ref_low)}) ÷ (${num(v.ref_high)} − ${num(v.ref_low)}) × 100 = ${pct(v.lage)}`} /></div>
     </>
   );
 }
@@ -132,7 +135,7 @@ export function Schilddruese({ refreshKey, onChange }) {
                   <div key={i}>
                     <div className="thy-head"><span className="thy-num">{show(v)}</span> <Urteil u={v.urteil} none /></div>
                     <div className="small muted">{fmtDate(t.day)} · {refText(v)}</div>
-                    <Lage v={v} />
+                    <Lage v={v} name={name} />
                   </div>
                 ))}
               </div>
@@ -142,10 +145,12 @@ export function Schilddruese({ refreshKey, onChange }) {
             <span><Urteil u={{ stufe: 'gut' }} /> im Referenzbereich</span>
             <span><Urteil u={{ stufe: 'grenzwertig' }} /> noch im Bereich, aber in den äussersten 10 %</span>
             <span><span className="thy-rate aus">auffällig</span> ausserhalb, zu tief oder zu hoch</span>
+            <Formel id="bewertung" />
           </div>
           <p className="small muted hint">Die Bewertung richtet sich nur nach dem Referenzbereich des jeweiligen Befunds. Die 10 % hat das Portal festgelegt, sie sind keine medizinische Grenze. Was ein Wert für dich bedeutet, klärst du ärztlich.</p>
           {pair && (
-            <p className="hint">Am {fmtDate(pair.day)} liegt fT3 bei <b>{pct(pair.lage.ft3)}</b> und fT4 bei <b>{pct(pair.lage.ft4)}</b>, das sind <b>{pair.abstand} {pair.abstand === 1 ? 'Prozentpunkt' : 'Prozentpunkte'}</b> Abstand.</p>
+            <p className="hint">Am {fmtDate(pair.day)} liegt fT3 bei <b>{pct(pair.lage.ft3)}</b> und fT4 bei <b>{pct(pair.lage.ft4)}</b>, das sind <b>{pair.abstand} {pair.abstand === 1 ? 'Prozentpunkt' : 'Prozentpunkte'}</b> Abstand.{' '}
+              <Formel id="ft-abstand" values={[['Lage fT3', pct(pair.lage.ft3)], ['Lage fT4', pct(pair.lage.ft4)]]} calc={`| ${pct(pair.lage.ft3)} − ${pair.lage.ft4 < 0 ? `(${pct(pair.lage.ft4)})` : pct(pair.lage.ft4)} | = ${pair.abstand} ${pair.abstand === 1 ? 'Prozentpunkt' : 'Prozentpunkte'}`} /></p>
           )}
           {pair?.abstand > 5 && (
             <p className="small muted hint">Die Patientenseite lavida-loca.de nennt mehr als 5 Prozentpunkte Abstand auffällig. Das ist nicht medizinisch belegt, deshalb bewertet das Portal den Abstand nicht.</p>
@@ -163,22 +168,15 @@ export function Schilddruese({ refreshKey, onChange }) {
           <h3 className="thy-title">Jostel-TSH-Index</h3>
           {last ? (
             <>
-              <div className="thy-head"><b className="thy-num">{idx(last.index)}</b> <Urteil u={last.index_urteil} /></div>
+              <div className="thy-head"><b className="thy-num">{idx(last.index)}</b> <Urteil u={last.index_urteil} />
+                <Formel id="jostel-index" values={[['Datum', fmtDate(last.day)], ['TSH', `${num(last.tsh_wert)} mU/l`], ['fT4', `${num(last.ft4_wert)} pmol/l${last.ft4_original ? ` (Befund: ${last.ft4_original})` : ''}`]]}
+                  calc={`ln(${num(last.tsh_wert)}) + 0.1345 × ${num(last.ft4_wert)} = ${idx(last.index)}`} /></div>
               <div className="small muted">{fmtDate(last.day)} · Vergleichsbereich {idx(d.bereich.low)} bis {idx(d.bereich.high)}</div>
               <p className="small thy-caveat"><b>Nur eingeschränkt gültig bei einer Schilddrüsenerkrankung.</b> Der Vergleichsbereich stammt von Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung. Der Index ist eine Forschungskennzahl, keine Diagnose.</p>
               {last.ft4_original && <p className="small muted">fT4 umgerechnet: {last.ft4_original} sind {num(last.ft4_wert)} pmol/l</p>}
               {withIndex.length > 1 && <Chart lines={indexLines} low={d.bereich.low} high={d.bereich.high} format={idx} label={`Verlauf Jostel-TSH-Index, ${withIndex.length} Werte`} />}
             </>
-          ) : <p className="muted">Noch nicht berechenbar. Nötig sind TSH und fT4 vom selben Tag.</p>}
-          <details className="corr-more">
-            <summary>Wie wird gerechnet?</summary>
-            <div>
-              Index = ln(TSH in mU/l) + 0,1345 × fT4 in pmol/l. Er schätzt, wie stark die Hirnanhangdrüse TSH bildet, wenn man die Bremswirkung von fT4 herausrechnet.
-              Steht fT4 in ng/dl oder ng/l im Befund, wird es für den Index in pmol/l umgerechnet (1 ng/dl = 12,87 pmol/l).
-              Der Bereich ist der Mittelwert der Studie (2,70) plus und minus zwei Standardabweichungen (je 0,676).
-              Quelle: <a className="link" href="https://doi.org/10.1111/j.1365-2265.2009.03534.x" target="_blank" rel="noreferrer">Jostel et al. 2009</a>.
-            </div>
-          </details>
+          ) : <p className="muted">Noch nicht berechenbar. Nötig sind TSH und fT4 vom selben Tag. <Formel id="jostel-index" /></p>}
           <details className="corr-more">
             <summary>Alle Werte als Tabelle ({tage.length})</summary>
             <div className="table-wrap"><table className="thy-table">

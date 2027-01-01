@@ -1,0 +1,11 @@
+/* Karte «Fitness» */
+.fit-values { display: grid; gap: 12px; margin: 8px 0 12px; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
+.fit-value { border: 1px solid var(--line); border-radius: var(--r-l); padding: 12px 14px; min-width: 0; }
+.fit-value > h3 { margin: 0 0 4px; font-size: 15px; color: var(--text); }
+.fit-value > p { margin: 4px 0; line-height: 1.5; }
+.fit-num { font-size: 24px; }
+.fit-chart { height: 170px; }
+.fit-key { width: 11px; height: 11px; border: 1.5px solid var(--teal-text); background: var(--teal-text); }
+.fit-key.open { background: none; }
+.fit-key.line { width: 16px; height: 0; border: 0; border-top: 1.5px dashed var(--ref); background: none; }
+.fit-value > * > b { white-space: nowrap; }

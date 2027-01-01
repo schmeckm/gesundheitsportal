@@ -1,19 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Ruler, Sun, User, Users } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Ruler, Sun, User, Users } from 'lucide-react';
 import { post } from './api.js';
 import { Konten } from './accounts.jsx';
 import { KiKosten } from './ai-costs.jsx';
 import { Passkeys } from './passkeys.jsx';
 import { Profil } from './cards-a.jsx';
 import { Sheet } from './add.jsx';
+import { Formeln } from './formula.jsx';
 
-// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, KI-Kosten, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, KI-Kosten, Formeln, hell oder dunkel, Abmelden
 export default function UserMenu({ username, owner, onLogout, theme, onTheme, onProfile }) {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
+  const [formulas, setFormulas] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
   const wrap = useRef(null);
   const trigger = useRef(null);
@@ -46,16 +48,18 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
       </button>
       {open && (
         <div className="usermenu-list">
-          <button onClick={() => { setOpen(false); setProfile(true); }}><Ruler size={16} /> Profil (Grösse)</button>
+          <button onClick={() => { setOpen(false); setProfile(true); }}><Ruler size={16} /> Profil</button>
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {owner && <button onClick={() => { setOpen(false); setAccounts(true); }}><Users size={16} /> Konten</button>}
           {owner && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
+          <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}
       {profile && <Sheet label="Profil" onClose={() => { setProfile(false); trigger.current?.focus(); }}><Profil onSaved={onProfile} /></Sheet>}
+      {formulas && <Formeln onClose={() => { setFormulas(false); trigger.current?.focus(); }} />}
       {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
       {accounts && <Konten onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
