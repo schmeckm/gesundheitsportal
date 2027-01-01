@@ -64,4 +64,20 @@ export const FORMULAS = {
     limits: 'Angebrochene Wochen und Wochen ohne Angaben zählen im Mittel nicht mit. Ob du in einer Woche ohne Angaben nicht trainiert oder die Uhr nicht getragen hast, kann das Portal nicht erkennen.',
     source: { name: 'Apple, Definition der Trainingsminuten', url: 'https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/appleexercisetime' },
   },
+  'vergleich-tageswerte': {
+    title: 'Schlaf und Gewicht vorher und nachher',
+    group: 'Vorher und nachher',
+    formula: 'Durchschnitt = Summe der Tageswerte ÷ Tage mit Daten\nUnterschied = Durchschnitt danach − Durchschnitt davor\nübliche Abweichung = √( Summe der (Tageswert − Durchschnitt der eigenen Seite)² ÷ (Tage davor + Tage danach − 2) )',
+    text: 'Mehrere Werte am selben Tag zählen als ein Tag. Der gewählte Tag selbst zählt nicht mit. Der Unterschied wird aus den gerundeten Durchschnitten gerechnet, damit die angezeigte Rechnung aufgeht. Die übliche Abweichung zeigt, wie stark einzelne Tage um den Durchschnitt streuen.',
+    limits: 'Ein Unterschied beweist keine Ursache. Nötig sind je Seite 7 Nächte mit Schlaf oder 3 Tage mit Gewicht, diese Mindestzahlen hat das Portal festgelegt.',
+    source: null,
+  },
+  'vergleich-labor': {
+    title: 'Laborwerte vorher und nachher',
+    group: 'Vorher und nachher',
+    formula: 'Unterschied = letzte Messung danach − letzte Messung davor',
+    text: 'Beide Messungen liegen im gewählten Zeitraum, eine Blutentnahme am gewählten Tag gilt als davor. Verschiedene Einheiten rechnet das Portal vorher um, der Unterschied wird dann auf drei Stellen gerundet.',
+    limits: 'Ein Unterschied beweist keine Ursache. Laborwerte schwanken auch ohne Umstellung, und ein anderes Labor kann anders messen. Ungenaue Werte wie «< 0.6» und widersprüchliche Ergebnisse vom selben Tag ergeben keinen Unterschied.',
+    source: null,
+  },
 };

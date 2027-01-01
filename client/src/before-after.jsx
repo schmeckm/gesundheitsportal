@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { api, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
+import { Formel } from './formula.jsx';
 import './before-after.css';
 
 const SPANS = [[30, '30 Tage'], [90, '3 Monate'], [180, '6 Monate'], [365, '1 Jahr']];
 const num = (v) => v.toLocaleString('de-CH', { maximumFractionDigits: 4 });
 const diffText = (v) => (v === 0 ? '±0' : `${v > 0 ? '+' : '−'}${num(Math.abs(v))}`);
+// Einzelne Laborwerte wie der Basenüberschuss können negativ sein, dann in Klammern
+const calcText = (after, before, { diff, unit }) => `${num(after)} − ${before < 0 ? `(${num(before)})` : num(before)} = ${diffText(diff)} ${unit}`;
 const range = ([from, to]) => `${fmtDate(from)} bis ${fmtDate(to)}`;
 const pointText = (p, unit) => `${p.sign ? `${p.sign} ` : ''}${p.value == null ? p.text : num(p.value)}${p.value != null && unit ? ` ${unit}` : ''}`;
 const localDay = (offset) => {
@@ -73,6 +76,8 @@ function Ergebnis({ d }) {
         {daily.values.map((v) => (
           <Zeile key={v.parameter} name={v.parameter} before={<Seite s={v.before} unit={v.unit} />} after={<Seite s={v.after} unit={v.unit} />} diff={v.diff != null && `${diffText(v.diff)} ${v.unit}`}>
             {v.diff != null && <div className="muted small">Einzelne Tage weichen üblicherweise um etwa {num(v.spread)} {v.unit} vom Durchschnitt ab</div>}
+            {v.diff != null && <Formel id="vergleich-tageswerte" name={v.parameter} calc={calcText(v.after.mean, v.before.mean, v)}
+              values={[['Durchschnitt davor', `${num(v.before.mean)} ${v.unit}, ${v.before.days} Tage`], ['Durchschnitt danach', `${num(v.after.mean)} ${v.unit}, ${v.after.days} Tage`], ['Übliche Abweichung', `${num(v.spread)} ${v.unit}`]]} />}
             {v.missing.map((m) => <div key={m} className="small">{m}</div>)}
           </Zeile>
         ))}
@@ -88,6 +93,8 @@ function Ergebnis({ d }) {
             {labs.values.map((v) => (
               <Zeile key={`${v.parameter}|${v.unit}`} name={v.parameter} before={<Messungen side={v.before} unit={v.unit} />} after={<Messungen side={v.after} unit={v.unit} />} diff={v.diff != null && `${diffText(v.diff)} ${v.unit}`}>
                 {v.missing && <div className="small">{v.missing}</div>}
+                {v.diff != null && <div><Formel id="vergleich-labor" name={v.parameter} calc={calcText(v.after.used[0].value, v.before.used[0].value, v)}
+                  values={[['Davor', v.before.used[0]], ['Danach', v.after.used[0]]].map(([side, p]) => [`${side}, ${fmtDate(p.day)}`, pointText(p, v.unit) + (p.original ? ` (Befund: ${p.original})` : '')])} /></div>}
               </Zeile>
             ))}
           </Tabelle>
