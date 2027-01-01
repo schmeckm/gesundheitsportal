@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Pill, Ruler, Sparkles, PenLine, Plus, Send, Save, FileText, Watch } from 'lucide-react';
+import { MessageCircle, Pill, Sparkles, PenLine, Plus, Send, Save, FileText, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
 import { themed } from './theme.js';
+import { ProfilVorschlag } from './profile.jsx';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -121,6 +122,7 @@ export function AppleHealth({ onDone, onBusy }) {
         {result && `Fertig: ${result.imported.toLocaleString('de-CH')} Tageswerte übernommen.`}
       </div>
       {error && <div className="alert" role="alert">Fehler: {error}</div>}
+      {result?.profile.length > 0 && <ProfilVorschlag items={result.profile} onSaved={onDone} />}
       {result && (
         <div className="list small">
           {result.parameters.map((p) => (
@@ -216,40 +218,6 @@ export function Einnahme({ onSaved, refreshKey, history = false }) {
           </div>
         </div>
       </div>
-    </Card>
-  );
-}
-
-// ---- Profil ----
-export function Profil({ onSaved }) {
-  const [height, setHeight] = useState('');
-  const [birth, setBirth] = useState('');
-  const [status, setStatus] = useState('');
-  useEffect(() => {
-    api('/api/profile').then((p) => { setHeight(p.height_cm || ''); setBirth(p.birth_date || ''); }).catch(() => {});
-  }, []);
-
-  async function save(e) {
-    e.preventDefault();
-    try {
-      await put('/api/profile', { birth_date: birth, ...(height && { height_cm: Number(height) }) });
-      setStatus('Gespeichert.');
-      onSaved?.(); // BMI und biologisches Alter hängen davon ab
-    } catch (err) {
-      setStatus('Fehler: ' + err.message);
-    }
-  }
-
-  return (
-    <Card title="Profil" icon={<Ruler size={16} />}>
-      <form onSubmit={save}>
-        <label className="field"><span>Grösse in cm, für den BMI</span>
-          <input className="input" type="number" min="100" max="230" step="any" value={height} onChange={(e) => setHeight(e.target.value)} /></label>
-        <label className="field"><span>Geburtsdatum, für das biologische Alter</span>
-          <input className="input" type="date" min="1900-01-01" autoComplete="bday" value={birth} onChange={(e) => setBirth(e.target.value)} /></label>
-        <button className="btn primary">Speichern</button>
-        <div className="status" role="status">{status}</div>
-      </form>
     </Card>
   );
 }

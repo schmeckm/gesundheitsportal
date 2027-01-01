@@ -47,8 +47,8 @@ function zip(files) {
 async function read(content) {
   const f = path.join(dir, 'in');
   fs.writeFileSync(f, content);
-  const { rows, ignored } = await readExport(f);
-  return { ignored, get: (p, day) => rows.find((r) => r.parameter === p && r.day === day)?.value, rows };
+  const { rows, ignored, profile } = await readExport(f);
+  return { ignored, profile, get: (p, day) => rows.find((r) => r.parameter === p && r.day === day)?.value, rows };
 }
 
 test('Schritte: iPhone und Watch zählen nicht doppelt, Mitternacht wird aufgeteilt', async () => {
@@ -113,6 +113,18 @@ test('VO₂max als Mittel, Trainingsminuten als Summe ohne doppelte Geräte', as
   assert.deepEqual(r.rows.map((x) => [x.day, x.parameter, x.value, x.unit]), [['2026-03-01', 'VO₂max', 41.8, 'ml/kg/min'], ['2026-03-01', 'Trainingsminuten', 35, 'min']]);
 });
 
+test('Profil: Angaben aus <Me> und die neuste Grösse, nicht gesetzte Angaben fehlen', async () => {
+  const me = (birth, sex, blood) => `<ExportDate value="2026-03-02 08:00:00 +0100"/>\n<Me HKCharacteristicTypeIdentifierDateOfBirth="${birth}" HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSex${sex}" HKCharacteristicTypeIdentifierBloodType="HKBloodType${blood}" HKCharacteristicTypeIdentifierFitzpatrickSkinType="HKFitzpatrickSkinTypeNotSet" HKCharacteristicTypeIdentifierCardioFitnessMedicationsUse="None"/>\n`;
+  const height = (day, n, unit) => rec(`${Q}Height`, 'Health', `${day} 08:00:00`, `${day} 08:00:00`, n, unit);
+  const walk = steps('iPhone', '2026-03-01 10:00:00', '2026-03-01 10:10:00', 900);
+  const full = await read(wrap(me('1970-01-01', 'Female', 'ONegative') + height('2026-02-01', 1.71, 'm') + height('2020-02-01', 169, 'cm') + walk));
+  assert.deepEqual(full.profile, { height_cm: '171', birth_date: '1970-01-01', sex: 'weiblich', blood_type: '0-' });
+  assert.equal(full.rows.length, 1);
+  assert.equal((await read(wrap(me('1970-01-01', 'Male', 'ABPositive') + height('2026-02-01', 6, 'ft') + walk))).profile.height_cm, '182.9');
+  const none = await read(wrap(me('', 'NotSet', 'NotSet') + walk));
+  assert.deepEqual(Object.values(none.profile).filter(Boolean), []);
+});
+
 test('Einträge über die Grenze eines Leseblocks gehen nicht verloren', async () => {
   let body = '';
   for (let i = 0; i < 12000; i++) body += steps('Zoës iPhone', '2026-03-01 10:00:00', '2026-03-01 10:01:00', 1); // über 3 MB
@@ -152,7 +164,7 @@ test('Upload: Anmeldung nötig, Dateiname egal, Wiederholung ohne Doppelte, Date
   assert.equal((await send(file(900), {})).status, 401);
   const res = await send(file(900));
   gone('nach Erfolg');
-  assert.deepEqual(await res.json(), { imported: 1, ignored: 0, parameters: [{ parameter: 'Schritte', days: 1, from: '2026-03-01', to: '2026-03-01' }] });
+  assert.deepEqual(await res.json(), { imported: 1, ignored: 0, parameters: [{ parameter: 'Schritte', days: 1, from: '2026-03-01', to: '2026-03-01' }], profile: [] });
   assert.equal((await send(file(1200))).status, 200);
   assert.deepEqual((await get('/api/values?parameter=Schritte')).map((v) => v.value), [1200]);
 

@@ -1,0 +1,8 @@
+.avatar { width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover; }
+.avatar.big { display: grid; place-items: center; width: 88px; height: 88px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+.photo { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.profile-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.profile-hint { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-l); }
+.profile-hint legend { padding: 0 6px; font-weight: 600; }
+.profile-hint .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }

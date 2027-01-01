@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Ruler, Sun, User, Users } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Sun, UserRound, Users } from 'lucide-react';
 import { post } from './api.js';
 import { Konten } from './accounts.jsx';
 import { KiKosten } from './ai-costs.jsx';
 import { Passkeys } from './passkeys.jsx';
-import { Profil } from './cards-a.jsx';
+import { MenuBild, Profil } from './profile.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 
@@ -44,11 +44,11 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
   return (
     <div className="usermenu" ref={wrap}>
       <button ref={trigger} className="btn" aria-label={`Benutzermenü ${username}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <User size={18} /> <span className="usermenu-name">{username}</span> <ChevronDown size={15} />
+        <MenuBild /> <span className="usermenu-name">{username}</span> <ChevronDown size={15} />
       </button>
       {open && (
         <div className="usermenu-list">
-          <button onClick={() => { setOpen(false); setProfile(true); }}><Ruler size={16} /> Profil</button>
+          <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> Profil</button>
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {owner && <button onClick={() => { setOpen(false); setAccounts(true); }}><Users size={16} /> Konten</button>}

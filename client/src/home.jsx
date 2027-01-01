@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarPlus, Check, ChevronDown, ChevronRight, Circle, ClipboardCheck, FolderOpen, ListTodo, Plus, UserRound } from 'lucide-react';
 import { api, put, fmtDate } from './api.js';
-import { Card, Profil } from './cards-a.jsx';
+import { Card } from './cards-a.jsx';
+import { Profil } from './profile.jsx';
 import { Sheet } from './add.jsx';
 import { BefundDetail, Status } from './documents.jsx';
 import { Vorschau } from './thumbs.jsx';
