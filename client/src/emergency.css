@@ -1,0 +1,56 @@
+/* Notfallblatt: Auswahl links, Vorschau rechts. Die Vorschau ist auch die Druckvorlage, deshalb Masse in mm und pt. */
+.ec { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .ec { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ec h3 { margin: 18px 0 6px; font-size: 15px; color: var(--text); }
+.ec-pick { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 14px; border-top: 1px solid var(--line); cursor: pointer; overflow-wrap: anywhere; }
+.ec-pick input { flex: none; margin-top: 3px; }
+.ec-pick span { min-width: 0; }
+.ec-pick small { display: block; font-size: 13px; color: var(--muted); }
+.ec-pick small.warn { color: var(--warn); }
+.ec-form fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+.ec-form legend { padding: 0; font-weight: 600; font-size: 15px; }
+.ec-form .row { flex-wrap: nowrap; align-items: center; }
+.ec-form .row .input { flex: 1 1 0; width: 0; }
+.ec-form textarea { width: 100%; resize: vertical; }
+.ec-form .btn { margin-top: 8px; }
+@media (max-width: 520px) {
+  .ec-form .ec-entry { flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  .ec-form .ec-entry .input { flex: 1 1 calc(100% - 60px); }
+}
+.ec-missing { margin: 10px 0; padding: 8px 10px; background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: var(--r-s); font-size: 13px; line-height: 1.5; }
+.ec-view { overflow-x: auto; margin-top: 12px; }
+
+.ec-sheet { background: var(--paper); color: var(--paper-ink); font: 8pt/1.3 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.ec-sheet :is(p, h4, ul) { margin: 0; padding: 0; }
+.ec-sheet ul { list-style: none; }
+.ec-sheet li { margin-bottom: .15em; }
+.ec-sheet h4 { font-size: 1.05em; border-bottom: .3mm solid var(--paper-alert); margin-bottom: .35em; }
+.ec-sheet h4 i { font-weight: 400; font-style: normal; color: var(--paper-soft); }
+.ec-sheet h4:not(:first-child) { margin-top: .6em; }
+.ec-sheet .ec-band { background: var(--paper-alert); color: var(--paper); font-weight: 700; letter-spacing: .06em; padding: .25em .6em; margin-bottom: .5em; }
+.ec-sheet .ec-name { font-size: 1.3em; font-weight: 700; }
+.ec-sheet .ec-soft { color: var(--paper-soft); }
+.ec-sheet .ec-stand { margin-top: .6em; }
+.ec .tabs { justify-content: flex-start; }
+.ec-sheet .ec-note { white-space: pre-line; }
+/* Karte: vier Felder in Bankkartengrösse untereinander, aussen schneiden, gestrichelt falten */
+.ec-card { width: 85mm; border: .2mm solid var(--paper-line); }
+.ec-card .ec-part { height: 54mm; padding: 3mm 3.5mm; overflow: hidden; }
+.ec-card .ec-part + .ec-part { border-top: .2mm dashed var(--paper-line); }
+.ec-card .ec-fit { height: 100%; }
+.ec-page { font-size: 11pt; padding: 16px; border: 1px solid var(--line); }
+.ec-page .ec-part + .ec-part { margin-top: 1.2em; }
+.ec-page h4, .ec-page li { break-inside: avoid; break-after: auto; }
+.ec-page h4 { break-after: avoid; }
+
+/* Beim Drucken liegt eine Kopie direkt im body, alles andere ist weg */
+.ec-print { display: none; }
+@page notfall { size: A4; margin: 12mm; }
+@media print {
+  body:has(> .ec-print) { background: none; min-height: 0; }
+  body:has(> .ec-print) > :not(.ec-print) { display: none; }
+  .ec-print { display: block; page: notfall; }
+  .ec-print .ec-page { border: 0; padding: 0; }
+  .ec-print .ec-part { break-inside: avoid-page; }
+  .ec-print .ec-page .ec-part { break-inside: auto; }
+}
