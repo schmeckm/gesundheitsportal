@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
@@ -327,6 +327,13 @@ CREATE TABLE IF NOT EXISTS passkeys (
   name TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   last_used_at INTEGER,
+  ${PERSON}
+);
+-- Praxen, an die Berichte gehen (practices.js)
+CREATE TABLE IF NOT EXISTS practices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
   ${PERSON}
 );
 `);

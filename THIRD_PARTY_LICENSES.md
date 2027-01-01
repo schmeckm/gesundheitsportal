@@ -10,6 +10,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 
 | Paket | Version | Lizenz |
 | --- | --- | --- |
+| [@cantoo/fontkit](https://www.npmjs.com/package/@cantoo/fontkit) | 2.0.12 | MIT |
 | [@cantoo/pdf-lib](https://www.npmjs.com/package/@cantoo/pdf-lib) | 2.11.1 | MIT |
 | [@hexagon/base64](https://www.npmjs.com/package/@hexagon/base64) | 1.1.28 | MIT |
 | [@levischuck/tiny-cbor](https://www.npmjs.com/package/@levischuck/tiny-cbor) | 0.2.13 | MIT |
@@ -40,7 +41,9 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [bindings](https://www.npmjs.com/package/bindings) | 1.5.0 | MIT |
 | [bl](https://www.npmjs.com/package/bl) | 4.1.0 | MIT |
 | [body-parser](https://www.npmjs.com/package/body-parser) | 2.4.0 | MIT |
+| [brotli](https://www.npmjs.com/package/brotli) | 1.3.3 | MIT |
 | [buffer](https://www.npmjs.com/package/buffer) | 5.7.1 | MIT |
+| [busboy](https://www.npmjs.com/package/busboy) | 1.6.0 | None |
 | [busboy](https://www.npmjs.com/package/busboy) | 1.6.0 | MIT |
 | [bytes](https://www.npmjs.com/package/bytes) | 3.1.2 | MIT |
 | [call-bind-apply-helpers](https://www.npmjs.com/package/call-bind-apply-helpers) | 1.0.2 | MIT |
@@ -60,6 +63,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [depd](https://www.npmjs.com/package/depd) | 2.0.0 | MIT |
 | [destroy](https://www.npmjs.com/package/destroy) | 1.2.0 | MIT |
 | [detect-libc](https://www.npmjs.com/package/detect-libc) | 2.1.2 | Apache-2.0 |
+| [dfa](https://www.npmjs.com/package/dfa) | 1.2.0 | MIT |
 | [dunder-proto](https://www.npmjs.com/package/dunder-proto) | 1.0.1 | MIT |
 | [ee-first](https://www.npmjs.com/package/ee-first) | 1.1.1 | MIT |
 | [encodeurl](https://www.npmjs.com/package/encodeurl) | 2.0.3 | MIT |
@@ -130,6 +134,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [rc](https://www.npmjs.com/package/rc) | 1.2.8 | (BSD-2-Clause OR MIT OR Apache-2.0) |
 | [readable-stream](https://www.npmjs.com/package/readable-stream) | 3.6.2 | MIT |
 | [reflect-metadata](https://www.npmjs.com/package/reflect-metadata) | 0.2.2 | Apache-2.0 |
+| [restructure](https://www.npmjs.com/package/restructure) | 3.0.2 | MIT |
 | [router](https://www.npmjs.com/package/router) | 2.3.0 | MIT |
 | [safe-buffer](https://www.npmjs.com/package/safe-buffer) | 5.2.1 | MIT |
 | [safe-buffer](https://www.npmjs.com/package/safe-buffer) | 5.1.2 | MIT |
@@ -145,6 +150,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [simple-concat](https://www.npmjs.com/package/simple-concat) | 1.0.1 | MIT |
 | [simple-get](https://www.npmjs.com/package/simple-get) | 4.0.1 | MIT |
 | [statuses](https://www.npmjs.com/package/statuses) | 2.0.2 | MIT |
+| [streamsearch](https://www.npmjs.com/package/streamsearch) | 1.1.0 | None |
 | [streamsearch](https://www.npmjs.com/package/streamsearch) | 1.1.0 | MIT |
 | [string_decoder](https://www.npmjs.com/package/string_decoder) | 1.1.1 | MIT |
 | [strip-json-comments](https://www.npmjs.com/package/strip-json-comments) | 2.0.1 | MIT |

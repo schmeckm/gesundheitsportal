@@ -32,7 +32,7 @@ export default function App() {
   const [refresh, setRefresh] = useState(0);
   const [docs, setDocs] = useState(0); // nur Befundlisten neu laden, solange keine Werte dazukommen
   const [review, setReview] = useState(null); // Befund, mit dem die Prüfung beginnt
-  const [gmail, setGmail] = useState(cameFromGoogle); // nach der Google-Anmeldung gleich wieder offen
+  const [gmail, setGmail] = useState(cameFromGoogle === 'import'); // nach der Google-Anmeldung gleich wieder offen
   const [ornament, setOrnament] = useState(false); // Vorschau eines Ornament-Exports
   const [plan, setPlan] = useState(0); // To-do «Nächste Kontrolle planen» öffnet das Formular in der Terminkarte
   const [theme, setTheme] = useState(savedTheme);
