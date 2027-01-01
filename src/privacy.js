@@ -61,13 +61,13 @@ export function privacyView() {
     sections: [
       { title: 'Was gespeichert wird', items: [
         'Was du einträgst oder hochlädst: Befunde, Messwerte, Diagnosen, Medikamente, Impfungen, Termine, Befinden, Ziele, Notfallangaben und Profil',
-        'Was du importierst, zum Beispiel aus Apple Health, Yazio oder Ornament',
-        'Benutzername, letzte Anmeldung, deine Zustimmungen und ein Prüfwert deines Passworts, nicht das Passwort selbst',
+        'Was du importierst, zum Beispiel aus Apple Health oder Yazio',
+        'Benutzername, letzte Anmeldung, deine Zustimmungen, eine Wiederherstellungs-E-Mail falls hinterlegt und ein Prüfwert deines Passworts, nicht das Passwort selbst',
         'Ein Protokoll der Änderungen und je KI-Aufruf Zeitpunkt, Zweck und Kosten, ohne Inhalt',
       ] },
       { title: 'Wo es liegt', items: [
         'Auf dem Rechner, auf dem der Betreiber das Portal laufen lässt. Das kann auch ein gemieteter Server sein',
-        'Befunddateien, Bilder und der Gmail-Zugang sind dort zusätzlich verschlüsselt. Messwerte und Texte in der Datenbank sind es nicht',
+        'Die Datenbank, Befunddateien, Bilder und der Gmail-Zugang sind mit dem Schlüssel des Betreibers verschlüsselt. Ohne diesen Schlüssel bleiben die Werte unlesbar',
         'Ein Cookie hält dich bis zu 7 Tage angemeldet. Das Portal nutzt keine Werbung und keine Besucherzählung',
       ] },
       { title: 'Wer es sehen kann', items: [
@@ -76,7 +76,7 @@ export function privacyView() {
         'Admins sehen Benutzernamen, letzte Anmeldung und KI-Kosten. Setzt ein Admin dein Passwort zurück, könnte er sich in deinem Konto anmelden. Du merkst es, weil dein Passwort dann nicht mehr gilt',
       ] },
       { title: 'Wie lange es bleibt', items: [
-        'Bis du es löschst oder ein Admin auf deinen Wunsch dein Konto löscht. Dann verschwinden auch alle Befunde',
+        'Bis du dein Konto selbst löschst oder ein Admin es auf deinen Wunsch löscht. Das erste Konto bleibt. Dann verschwinden auch alle Befunde',
         'Das Löschen eines Kontos bleibt mit dem Benutzernamen im Protokoll des Admins',
         backup
           ? 'In Backups bleibt Gelöschtes länger: aufbewahrt werden 14 Tagesstände und 8 Wochenstände, also rund zwei Monate. War der Rechner länger aus, auch länger'
@@ -84,6 +84,7 @@ export function privacyView() {
       ] },
       { title: 'Was du tun kannst', items: [
         'Einträge selbst ansehen, ändern und löschen, Befunde als PDF speichern',
+        'Die eigenen Daten als Datei exportieren, Sitzungen sehen und beenden, das eigene Konto löschen',
         'Die Zustimmung zur KI hier jederzeit zurückziehen. Was schon gesendet wurde, lässt sich damit nicht zurückholen',
         'Für Auskunft, Berichtigung oder Löschung den Betreiber fragen',
       ] },

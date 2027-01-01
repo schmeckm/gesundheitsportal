@@ -17,7 +17,7 @@ export function Checkin({ onSaved, refreshKey, history = false }) {
   const [sex, setSex] = useState(localStorage.getItem('figSex') || 'm');
   const [view, setView] = useState(localStorage.getItem('figView') || 'front');
   const [sel, setSel] = useState(new Set());
-  const [f, setF] = useState({ energie: '', stimmung: '', schlaf: '', konzentration: '', notiz: '' });
+  const [f, setF] = useState({ energie: '', stimmung: '', schlaf: '', konzentration: '', notiz: '', dauer: '' });
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState('');
 
@@ -45,6 +45,7 @@ export function Checkin({ onSaved, refreshKey, history = false }) {
         konzentration: n(f.konzentration),
         regionen: [...sel],
         notiz: f.notiz,
+        dauer: f.dauer,
       });
       setStatus('Check-in gespeichert.');
       load();
@@ -83,7 +84,7 @@ export function Checkin({ onSaved, refreshKey, history = false }) {
       </div>
       <div className="list small">
         {rows.slice(0, 5).map((r) => (
-          <div key={r.day}>{fmtDate(r.day)} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen.split(',').map((k) => REGION_LABEL[k] || k).join(', ') : ''}</div>
+          <div key={r.day}>{fmtDate(r.day)} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.dauer ? ' · ' + r.dauer : ''}{r.regionen ? ' · ' + r.regionen.split(',').map((k) => REGION_LABEL[k] || k).join(', ') : ''}</div>
         ))}
       </div>
     </>
@@ -122,6 +123,16 @@ export function Checkin({ onSaved, refreshKey, history = false }) {
             {scaleSelect('schlaf', 'Schlaf')}
             {scaleSelect('konzentration', 'Konzentration')}
           </div>
+          <label className="field">
+            <span>Wie lange schon, optional</span>
+            <select className="input" value={f.dauer} onChange={(e) => setF({ ...f, dauer: e.target.value })}>
+              <option value="">ohne Angabe</option>
+              <option>unter 1 Stunde</option>
+              <option>einige Stunden</option>
+              <option>1 Tag</option>
+              <option>mehrere Tage</option>
+            </select>
+          </label>
           <div className="row">
             <input className="input grow" placeholder="Notiz, optional" value={f.notiz} onChange={(e) => setF({ ...f, notiz: e.target.value })} />
             <button className="btn primary" onClick={save}><Save size={15} /> Speichern</button>

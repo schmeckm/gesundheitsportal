@@ -195,7 +195,7 @@ export const FORMULAS = {
     title: 'Geschätzte KI-Kosten',
     group: 'KI-Kosten',
     formula: 'Kosten = (Tokens Eingabe × Preis + Tokens Ausgabe × Preis + Tokens Cache × Preis) ÷ 1 Million',
-    text: 'Tokens sind Textstücke, der Anbieter meldet sie nach jedem Aufruf. Die Preise gelten je Million Tokens und hängen vom Modell ab. Zusammengezählt werden alle Aufrufe des Monats, auch die anderer KI-Anbieter für den Dr. Assistant. Die lokale KI zählt mit null.',
+    text: 'Tokens sind Textstücke, der Anbieter meldet sie nach jedem Aufruf. Die Preise gelten je Million Tokens und hängen vom Modell ab. Zusammengezählt werden alle Aufrufe des Monats, auch die anderer KI-Anbieter für Akte fragen. Die lokale KI zählt mit null.',
     limits: 'Eine Schätzung ohne Steuern. Verbindlich ist die Abrechnung des Anbieters.',
     source: { name: 'Anthropic, Preise für Claude (englisch)', url: 'https://platform.claude.com/docs/en/about-claude/pricing' },
   },

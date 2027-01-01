@@ -1,0 +1,20 @@
+{
+  "name": "portal-health",
+  "version": "1.0.0",
+  "description": "HealthKit und Health Connect als Tageswerte für das Gesundheitsportal",
+  "main": "src/index.js",
+  "module": "src/index.js",
+  "type": "module",
+  "license": "MIT",
+  "peerDependencies": {
+    "@capacitor/core": "^8.0.0"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  }
+}

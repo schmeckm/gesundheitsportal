@@ -132,7 +132,7 @@ export function BiologischesAlter({ refreshKey, onChange }) {
               Gerechnet wird nur, wenn alle neun Werte vom selben Tag stammen. Das Portal schätzt nichts und mischt keine Blutentnahmen.
               Andere Einheiten werden umgerechnet. Angaben wie «&lt;&nbsp;0,6» und verschiedene Ergebnisse vom selben Tag zählen nicht.
               Lymphozyten und RDW zählen nur als Prozentwert. Gibt es CRP und hs-CRP, geht hs-CRP vor.
-              Diese Auswertung geht nicht an den Dr. Assistant.
+              Diese Auswertung geht nicht an Akte fragen.
             </div>
           </details>
           {points.length > 1 && (

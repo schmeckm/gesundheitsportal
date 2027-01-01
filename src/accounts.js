@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { db, OWNER, account, asPerson } from './db.js';
 import { costsByAccount } from './ai-costs.js';
-import { readStatus, backupReminder } from './backup-status.js';
+import { backupView } from './backup-status.js';
 import { onlyCarerOf } from './family.js';
 import { removeScans, scansOf } from './scans.js';
 
@@ -39,9 +39,10 @@ export function accountRoutes(app, confirmPassword) {
 
   // Alles für die Seite «Verwaltung». Keine Inhalte und keine Namen aus Akten.
   app.get('/api/admin', (req, res) => {
-    const status = readStatus();
-    res.json({ accounts: list(), costs: costsByAccount(), backup: { last: status.lastSuccess || null, problem: backupReminder(status) } });
+    res.json({ accounts: list(), costs: costsByAccount(), backup: backupView() });
   });
+
+  app.get('/api/admin/backup', (req, res) => res.json(backupView()));
 
   app.post('/api/accounts/:id/admin', json, (req, res) => {
     if (req.account !== OWNER) return res.status(403).json({ error: 'Admins bestimmt nur, wer das Portal eingerichtet hat.' });
@@ -79,6 +80,7 @@ export function accountRoutes(app, confirmPassword) {
       db.prepare('UPDATE users SET pass_hash = ?, must_change = 1 WHERE person_id = ?').run(hash, user.person_id);
       db.prepare('DELETE FROM sessions WHERE username = ?').run(user.username);
       db.prepare('DELETE FROM main.passkeys WHERE person_id = ?').run(user.person_id); // sonst bliebe ein alter Zugang offen
+      db.prepare('DELETE FROM password_resets WHERE username = ?').run(user.username);
       logFor(user, 'Passwort zurückgesetzt');
     })();
     res.json({ username: user.username, password, accounts: list() });
@@ -96,6 +98,7 @@ export function accountRoutes(app, confirmPassword) {
     const files = scansOf(user.person_id);
     db.transaction(() => {
       db.prepare('DELETE FROM sessions WHERE username = ?').run(user.username);
+      db.prepare('DELETE FROM password_resets WHERE username = ?').run(user.username);
       db.prepare('DELETE FROM persons WHERE id = ?').run(user.person_id);
       log('Konto gelöscht', user.username);
     })();

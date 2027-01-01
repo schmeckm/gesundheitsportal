@@ -73,12 +73,13 @@ export function splitDaily(rows) {
   for (const r of rows) {
     const days = daily.get(key(r));
     if (!days || r.value == null || !isDay(r.measured_on)) { rest.push(r); continue; }
-    const [sum, n] = days.get(r.measured_on) || [0, 0];
-    days.set(r.measured_on, [sum + r.value, n + 1]);
+    const cur = days.get(r.measured_on) || { sum: 0, n: 0, ids: [] };
+    if (r.source === 'apple' && Number.isInteger(r.id)) cur.ids.push(r.id);
+    days.set(r.measured_on, { sum: cur.sum + r.value, n: cur.n + 1, ids: cur.ids });
   }
   const series = [...daily].filter(([, days]) => days.size).map(([k, days]) => {
     const [parameter, unit] = JSON.parse(k);
-    const points = [...days].map(([day, [sum, n]]) => ({ day, value: sum / n })).sort((a, b) => a.day.localeCompare(b.day));
+    const points = [...days].map(([day, p]) => ({ day, value: p.sum / p.n, ...(p.ids.length && { ids: p.ids }) })).sort((a, b) => a.day.localeCompare(b.day));
     return { parameter, unit, daily: true, points };
   });
   return { daily: series.sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), rest };

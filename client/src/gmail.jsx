@@ -30,7 +30,7 @@ const mb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `
 const keyOf = (f) => `${f.message_id}/${f.part_id}`;
 const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
 
-export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
+export function GmailImport({ onDone, onReview, onClose }) {
   const ref = useRef(null);
   const [acc, setAcc] = useState(null);
   const [error, setError] = useState('');
@@ -107,7 +107,7 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
             <span>Verbunden{acc.email ? ` mit ${acc.email}` : ''}, {acc.send ? 'Lesen und Senden' : 'nur Lesezugriff'}</span>
             <button className="btn" onClick={disconnect} disabled={locked}><Unplug size={15} /> Trennen</button>
           </div>
-          <Treffer run={run} locked={locked} setLocked={setLocked} onDone={onDone} onReview={onReview} onOrnament={onOrnament} />
+          <Treffer run={run} locked={locked} setLocked={setLocked} onDone={onDone} onReview={onReview} />
         </>
       )}
     </dialog>
@@ -137,7 +137,7 @@ export function Setup({ onSave }) {
 }
 
 // ---- Trefferliste mit Auswahl ----
-function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
+function Treffer({ run, locked, setLocked, onDone, onReview }) {
   const [term, setTerm] = useState('');
   const [list, setList] = useState(null); // { files, next, term }
   const [busy, setBusy] = useState(false);
@@ -145,7 +145,6 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
   const [state, setState] = useState({}); // je Anhang: { kind, text }
   const [first, setFirst] = useState(null); // erster importierter Befund
   const [count, setCount] = useState(0);
-  const [exported, setExported] = useState(0); // Befunde aus einem Ornament-Export, die haben eine eigene Vorschau
 
   const search = (page) => run(async () => {
     setBusy(true);
@@ -173,15 +172,9 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
       set(f, 'busy', 'wird gelesen …');
       try {
         const r = await post('/api/gmail/import', { message_id: f.message_id, part_id: f.part_id });
-        if (r.ornament) {
-          if (r.documents) set(f, 'done', `Ornament-Export: ${befunde(r.documents)}, ${werte(r.values)}`);
-          else set(f, 'dup', 'Alle Befunde aus diesem Ornament-Export sind schon vorhanden');
-          setExported((n) => n + r.documents);
-        } else {
-          set(f, 'done', r.unread ? UNREAD : `${werte(r.values)} erkannt, bitte prüfen`);
-          setFirst((id) => id ?? r.id);
-          setCount((n) => n + 1);
-        }
+        set(f, 'done', r.unread ? UNREAD : `${werte(r.values)} erkannt, bitte prüfen`);
+        setFirst((id) => id ?? r.id);
+        setCount((n) => n + 1);
       } catch (e) {
         if (e.data?.duplicate) set(f, 'dup', 'Schon im Portal, nicht nochmal gelesen');
         else set(f, 'error', `Fehler: ${e.message}`);
@@ -231,8 +224,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
           <p className="small muted">Zum Auslesen geht jede angekreuzte Datei an die Anthropic-API.</p>
           <div className="row">
             {count > 0 && !locked && <button className={`btn${chosen.length ? '' : ' primary'}`} onClick={() => onReview(first)}><ClipboardCheck size={15} /> {befunde(count)} prüfen</button>}
-            {exported > 0 && !locked && <button className="btn" onClick={onOrnament}><ClipboardCheck size={15} /> {befunde(exported)} aus Ornament prüfen</button>}
-            {(chosen.length > 0 || locked || !(count + exported)) && <button className="btn primary" onClick={start} disabled={off || !chosen.length}>{locked ? 'Importiere …' : chosen.length ? `${befunde(chosen.length)} importieren` : 'Befunde ankreuzen'}</button>}
+            {(chosen.length > 0 || locked || !count) && <button className="btn primary" onClick={start} disabled={off || !chosen.length}>{locked ? 'Importiere …' : chosen.length ? `${befunde(chosen.length)} importieren` : 'Befunde ankreuzen'}</button>}
           </div>
           <div className="sr-only" role="status">{locked ? 'Import läuft' : count ? `${befunde(count)} importiert` : ''}</div>
         </footer>

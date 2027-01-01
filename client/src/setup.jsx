@@ -68,7 +68,7 @@ export function Einrichtung({ onDone, onLogout }) {
     <div className="login-wrap">
       <div className="card login-card">
         <h1>Portal einrichten</h1>
-        <p className="muted">Schritt {step} von 3. Du kannst Angaben überspringen und später im Menü ergänzen.</p>
+        <p className="muted">Schritt {step} von 3. Du kannst Angaben überspringen und später im Menü ergänzen. KI-Schlüssel und Health Auto Export trägst du danach im Benutzermenü unter Einstellungen ein.</p>
         {step === 1 && (
           <form onSubmit={saveProfile}>
             <p>Dein Gesundheitsprofil. Diese Angaben bleiben im Portal und gehen nicht an die KI.</p>

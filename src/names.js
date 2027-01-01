@@ -57,7 +57,7 @@ export function valueKey(parameter) {
   return KNOWN.get(n) || n;
 }
 
-// Name aus einem Ornament-Export in den Standardnamen des Portals übersetzen
+// Name aus einem Labor-Export in den Standardnamen des Portals übersetzen
 export function portalName(name) {
   const urine = name.match(/^(.+), (?:qualitativer )?Urin$/);
   if (urine) return `${urine[1] === 'pH-Wert' ? 'pH' : urine[1]} im Urin`;

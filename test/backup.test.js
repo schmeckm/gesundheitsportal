@@ -4,13 +4,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 
 // crypto.js liest den Schlüssel beim Laden, darum erst danach importieren
 process.env.APP_ENCRYPTION_KEY = Buffer.alloc(32, 1).toString('base64');
 const { encrypt } = await import('../src/crypto.js');
 const { isDue } = await import('../src/backup.js');
-const { backupReminder } = await import('../src/backup-status.js');
+const { backupReminder, backupView } = await import('../src/backup-status.js');
 
 const HOUR = 3600000;
 const hasRestic = spawnSync('restic', ['version']).status === 0;
@@ -32,6 +32,12 @@ test('Das Portal erinnert an ein fehlendes, altes oder fehlgeschlagenes Backup',
   assert.equal(backupReminder({ lastSuccess: now - 48 * HOUR }, now), null);
   assert.match(backupReminder({ lastSuccess: now - 72 * HOUR }, now), /vor 3 Tagen/);
   assert.match(backupReminder({ lastSuccess: now, error: 'Ziel fehlt.' }, now), /fehlgeschlagen: Ziel fehlt/);
+});
+
+test('Der angezeigte Backup-Stand nennt Zeitpunkt und Prüfung, ohne Pfade', () => {
+  const last = 1e12;
+  assert.deepEqual(backupView({}), { last: null, verified: null, problem: 'Das automatische Backup ist noch nicht eingerichtet oder noch nie gelaufen.' });
+  assert.deepEqual(backupView({ lastSuccess: last, lastVerified: last + 1000, target: 'geheim' }), { last, verified: last + 1000, problem: backupReminder({ lastSuccess: last }) });
 });
 
 // Alle Daten sind erfunden. Braucht restic auf dem Rechner, sonst wird der Test übersprungen.

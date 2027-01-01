@@ -1,8 +1,14 @@
 {
   "appId": "app.gesundheitsportal.mobile",
-  "appName": "Gesundheitsportal",
+  "appName": "Heimakte",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "iosScheme": "https",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true
   }
 }

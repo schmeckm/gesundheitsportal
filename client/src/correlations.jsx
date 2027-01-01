@@ -25,6 +25,7 @@ export function Zusammenhaenge() {
   return (
     <Card title="Zusammenhänge" icon={<GitCompareArrows size={16} />} wide>
       {error && <div className="alert" role="alert">Fehler: {error}</div>}
+      <p className="small muted">Eine eingetragene Periode steht in der Akte. In diese Zusammenhänge fliesst sie noch nicht ein.</p>
       {d && !d.from && <p className="muted">Noch keine Apple-Daten. Nach dem Import erscheint hier, welche Werte zusammenhängen, zum Beispiel Schlaf und HRV.</p>}
       {d?.from && (
         <>

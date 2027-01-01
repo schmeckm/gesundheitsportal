@@ -50,7 +50,7 @@ export function Explanation({ param, rows, answer, onAsk }) {
       )}
       <div className="row">
         <button className="btn primary" type="button" onClick={onAsk} disabled={answer?.busy}>
-          <Sparkles size={15} /> {answer?.busy ? 'Dr. Assistant erklärt …' : answer?.text ? 'Neu erklären' : 'Meine Messungen erklären'}
+          <Sparkles size={15} /> {answer?.busy ? 'Akte fragen erklärt …' : answer?.text ? 'Neu erklären' : 'Meine Messungen erklären'}
         </button>
       </div>
       <p className="muted small">Schickt die Messungen dieses Werts an die Anthropic-API und braucht etwas Guthaben.</p>

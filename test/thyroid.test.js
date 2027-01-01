@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import { buildThyroid, thyroidKind, lage, bewerte, tshIndex, INDEX_RANGE } from '../src/thyroid.js';
 
 // Alle Werte sind erfunden

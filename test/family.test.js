@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import bcrypt from 'bcryptjs';
 
 // Personen und Werte sind erfunden. anna = 1 (erste Person), berta = 2, carla = 3
@@ -159,6 +159,7 @@ test('Verwaltung: zweiter Admin, letzte Anmeldung, Kosten, keine Akten', async (
   const anna = { password: 'passwort-anna' };
   const berta = { password: 'passwort-berta' };
   assert.equal((await call('berta', 'GET', '/api/admin')).status, 403);
+  assert.equal((await call('carla', 'GET', '/api/admin/backup')).status, 403);
   assert.equal((await call('anna', 'POST', '/api/accounts/2/admin', { admin: true, password: 'falsch' })).status, 403);
   assert.equal((await call('anna', 'POST', '/api/accounts/2/admin', { admin: 'ja', ...anna })).status, 400);
   assert.equal((await call('anna', 'POST', '/api/accounts/2/admin', { admin: true, ...anna })).status, 200);
@@ -171,6 +172,7 @@ test('Verwaltung: zweiter Admin, letzte Anmeldung, Kosten, keine Akten', async (
   assert.ok(d.accounts.every((a) => Date.now() - a.last_login_at < 60_000));
   assert.deepEqual(d.costs.by.map((c) => [c.id, c.calls]), [[3, 1]]);
   assert.match(d.backup.problem, /noch nie gelaufen/);
+  assert.deepEqual((await call('berta', 'GET', '/api/admin/backup')).body, d.backup);
   assert.doesNotMatch(JSON.stringify(d), /GEHEIM|t\.pdf|pass_hash/);
 
   // Admin heisst nicht: Akten sehen. Weitere Admins bestimmt nur Anna, ihr Konto bleibt geschützt.
