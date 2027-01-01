@@ -51,4 +51,5 @@ CMD []
 # Ohne --target, etwa bei Railway, muss die letzte Stufe das Portal sein.
 # Compose bleibt bei target: portal und target: backup.
 FROM portal AS railway
-CMD ["node", "src/server.js"]
+COPY --from=restic /usr/bin/restic /usr/local/bin/restic
+CMD ["node", "src/single.js"]

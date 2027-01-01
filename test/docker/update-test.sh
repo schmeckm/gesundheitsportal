@@ -22,7 +22,7 @@ fehler() { echo "FEHLER: $*" >&2; exit 1; }
 titel() { echo; echo "######## $*"; }
 
 warte() { for _ in $(seq 40); do curl -fs http://127.0.0.1:3981/healthz >/dev/null && return; sleep 1; done; docker compose logs portal; fehler 'Portal antwortet nicht'; }
-sql() { docker compose exec -T portal node -e "const D=require('better-sqlite3');const d=new D('/data/health.db');$1"; }
+sql() { docker compose exec -T portal node --input-type=module -e "import fs from 'node:fs'; const file='/data/health.db'; const d=fs.existsSync('./src/sqlite.js') ? (await import('./src/sqlite.js')).openDatabase(file,{fileMustExist:true}) : new (await import('better-sqlite3')).default(file); $1"; }
 wert() { sql "console.log(d.prepare(\"SELECT value FROM main.measurements WHERE parameter='TSH'\").get().value)"; }
 laufend() { docker inspect -f '{{.Image}}' "$(docker compose ps -q portal)"; }
 neuer_stand() { git -C "$TMP/quelle" add -A; git -C "$TMP/quelle" -c user.name=Test -c user.email=test@example.com commit -qm "$1"; }
@@ -73,7 +73,7 @@ docker compose exec -T portal printenv PORTAL_STAND | grep -q "$(git rev-parse -
 GUTES_IMAGE=$(laufend); GUTER_STAND=$(git rev-parse HEAD)
 
 titel 'Neuer Stand verändert Daten und startet nicht: alles kommt zurück'
-sed -i "1i import kaputt from 'better-sqlite3'; new kaputt(process.env.DB_PATH).exec('UPDATE main.measurements SET value = 9'); process.exit(1);" "$TMP/quelle/src/server.js"
+sed -i "1i import { openDatabase } from './sqlite.js'; openDatabase(process.env.DB_PATH).exec('UPDATE main.measurements SET value = 9'); process.exit(1);" "$TMP/quelle/src/server.js"
 neuer_stand 'kaputt'
 if aktualisiere; then fehler 'Kaputter Stand gilt als Erfolg'; fi
 warte
