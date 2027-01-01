@@ -1,0 +1,22 @@
+# Sucht einmal pro Woche nach bekannten Schwachstellen in den Paketen und im Docker-Abbild.
+name: Sicherheit
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Bekannte Schwachstellen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pakete
+        run: npm audit --omit=dev --audit-level=high && npm audit --prefix client --audit-level=high
+      - run: docker build --target portal -t portal:scan .
+      # Fest auf einen geprüften Stand gesetzt, damit ein ausgetauschtes Abbild nicht unbemerkt läuft
+      - name: Docker-Abbild
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln portal:scan

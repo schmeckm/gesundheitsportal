@@ -1,3 +1,4 @@
+import './boot.js'; // muss der erste Import bleiben
 import express from 'express';
 import { overviewRouter, listHistory, HISTORY_KIND, DIAGNOSIS_STATUS } from './diagnoses.js';
 import multer from 'multer';
@@ -119,6 +120,18 @@ const byAccount = attemptLimiter({ max: 30, windowMs: 60 * 60 * 1000 });
 const TOO_MANY = { error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' };
 
 app.get('/healthz', (req, res) => res.send('ok'));
+// Bereit heisst: Datenbank lesbar, Datenverzeichnis beschreibbar und nicht gerade am Anhalten
+let stopping = false;
+app.get('/readyz', (req, res) => {
+  try {
+    if (stopping) throw new Error('hält an');
+    db.prepare('SELECT COUNT(*) FROM users').get();
+    fs.accessSync(SCAN_DIR, fs.constants.W_OK);
+    res.send('ok');
+  } catch {
+    res.status(503).send('nicht bereit');
+  }
+});
 
 // account = angemeldet, person = offene Akte, records = alle Akten, zwischen denen dieses Konto wechseln kann
 const me = (user) => ({
@@ -1545,3 +1558,17 @@ const server = app.listen(port, '0.0.0.0', (err) => {
 });
 // Ein grosser Apple-Health-Export braucht über eine langsame Verbindung länger als die üblichen 5 Minuten
 server.requestTimeout = 60 * 60 * 1000;
+
+// Docker und Anbieter halten mit SIGTERM an. Laufende Anfragen fertig beantworten, dann die Datenbank sauber schliessen.
+function stop() {
+  if (stopping) return;
+  stopping = true;
+  const end = () => {
+    try { db.close(); } catch (err) { console.error('Datenbank nicht sauber geschlossen:', err.code || err.message); }
+    process.exit(0);
+  };
+  server.close(end);
+  server.closeIdleConnections();
+  setTimeout(end, 8000).unref(); // Docker wartet 10 Sekunden
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, stop);
