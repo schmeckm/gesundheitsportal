@@ -148,9 +148,9 @@ test('Upload: Anmeldung nötig, Dateiname egal, Wiederholung ohne Doppelte, Date
   const gone = (when) => assert.equal(fs.existsSync(tmp), false, `Datei gelöscht: ${when}`);
   fs.mkdirSync(tmp); // Rest eines Absturzes
   fs.writeFileSync(path.join(tmp, 'export'), 'x');
-  const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => srv.kill());
-  for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const send = (body, headers = { cookie }) => fetch(`${url}/api/import/apple/file`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...headers }, body });

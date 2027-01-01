@@ -1,0 +1,29 @@
+# Einfach selbst hosten
+
+Nicht in Produktion ausrollen, bevor der Stand freigegeben ist.
+
+## Einzelner Rechner
+
+1. Docker installieren.
+2. `node scripts/first-start.mjs` ausführen. Das Skript legt fehlende Werte in `.env` an und gibt keine Geheimnisse aus.
+3. `docker compose -f docker-compose.single.yml up -d --build`
+4. `http://127.0.0.1:3000` öffnen.
+5. Wenn `APP_SETUP=generate` gesetzt war, stehen Benutzername und Startpasswort in `data/first-start.txt` beziehungsweise im Volume. Nach dem eigenen Passwort die Datei löschen.
+
+Das Volume `portal-data` bleibt beim Neu-Anlegen des Containers erhalten.
+
+## Railway
+
+`railway.toml` beschreibt Build und Healthcheck. Im Projekt ein Volume auf `/data` legen und mindestens `APP_ENCRYPTION_KEY` setzen. Für den ersten Start entweder `APP_USER` und `APP_PASSWORD` oder `APP_SETUP=generate`. `COOKIE_SECURE=true` und `TRUST_PROXY=1` setzen, weil Railway HTTPS und einen Proxy davor hat.
+
+Diese Vorlage wurde nicht ausgerollt.
+
+## Messung und Kosten
+
+Am 1. Januar 2027 brauchte der laufende Portal-Container im Leerlauf etwa 45 MiB Arbeitsspeicher. Ein Limit von 512 MB ist für den Leerlauf und die geprüften Anfragen ausreichend. Grosse PDF-Erkennung und KI-Aufrufe brauchen mehr Reserve.
+
+Railway Hobby kostet 5 USD im Monat und enthält 5 USD Nutzung. Speicher kostet dort 10 USD pro GB und Monat, Volume 0,15 USD pro GB und Monat. Ein dauerhaft laufender Container mit 0,5 GB reserviertem Speicher läge rechnerisch bei etwa 5 USD Speicher plus kleinem CPU- und Volume-Anteil. Die tatsächliche Abrechnung folgt der gemessenen Nutzung, nicht dem Limit.
+
+## 512 MB
+
+`docker-compose.single.yml` setzt `mem_limit: 512m` und `NODE_OPTIONS=--max-old-space-size=384`. Das ist eine Obergrenze für kleine Hosts, keine Zusage für jede gleichzeitige Auswertung.

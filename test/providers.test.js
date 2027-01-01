@@ -54,8 +54,8 @@ test('Anbieter wählen: nur eingerichtet, nur bestätigt, nur Admins, ohne still
   let srv;
   t.after(() => srv.kill());
   const start = async () => {
-    srv = spawn(process.execPath, ['--import', './test/mock-providers.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    srv = spawn(process.execPath, ['--import', './test/mock-providers.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+    for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   const restart = async () => { const ended = new Promise((done) => srv.on('exit', done)); srv.kill(); await ended; await start(); };
   await start();

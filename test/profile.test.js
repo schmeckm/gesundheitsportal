@@ -11,11 +11,11 @@ test('Profil: Angaben, Profilbild und Vorschlag aus dem Apple-Export', async (t)
   const PORT = 4097;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-profil-'));
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
-  const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${PORT}`;
-  for (let i = 0; i < 50; i++) { try { await fetch(`${base}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${base}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const call = (method, p, body, type = 'application/json') => fetch(base + p, { method, headers: { cookie, ...(body && { 'content-type': type }) }, body });

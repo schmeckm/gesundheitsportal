@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Mail, X, Search, ClipboardCheck, ExternalLink, Unplug } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { werte } from './cards-b.jsx';
+import { UNREAD } from './review.jsx';
 import './review.css';
 import './gmail.css';
 
@@ -177,7 +178,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
           else set(f, 'dup', 'Alle Befunde aus diesem Ornament-Export sind schon vorhanden');
           setExported((n) => n + r.documents);
         } else {
-          set(f, 'done', `${werte(r.values)} erkannt, bitte prüfen`);
+          set(f, 'done', r.unread ? UNREAD : `${werte(r.values)} erkannt, bitte prüfen`);
           setFirst((id) => id ?? r.id);
           setCount((n) => n + 1);
         }

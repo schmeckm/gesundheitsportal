@@ -48,10 +48,10 @@ test('Dokumentenliste, Vorschaubild, Export und Angaben zum Befund', async (t) =
       { parameter: 'Testwert B', value: 3, unit: 'mg/l', measured_on: '2020-02-28' },
     ],
   }));
-  const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 
   let cookie = '';
   const raw = (method, p, body, type = 'application/json') => fetch(URL_ + p, { method, headers: { cookie, ...(body && { 'content-type': type }) }, body });

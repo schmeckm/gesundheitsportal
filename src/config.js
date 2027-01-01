@@ -33,18 +33,19 @@ export const TRUST_PROXY = (() => {
   return false;
 })();
 
-// Schützt die Einrichtung: Nur wer ihn kennt, kann das erste Konto anlegen. Ohne Eintrag erzeugt das Portal einen und schreibt ihn ins Log.
-export const SETUP_CODE = (process.env.SETUP_CODE || '').trim();
-if (SETUP_CODE && SETUP_CODE.length < 10) errors.push('SETUP_CODE braucht mindestens 10 Zeichen.');
-
-// userCount: Anzahl bereits angelegter Benutzer. Ohne Benutzer und ohne APP_USER beginnt die Einrichtung im Browser (setup.js).
+// userCount: Anzahl bereits angelegter Benutzer. Beim ersten Start braucht es APP_USER und APP_PASSWORD.
+// APP_SETUP=generate erzeugt fehlende Zugangsdaten und legt sie in first-start.txt. Bestehende Konten bleiben unberührt.
+// Ohne APP_ENCRYPTION_KEY erzeugt eine neue Installation ihren Schlüssel selbst (keys.js).
 export function checkConfig(userCount) {
   const out = [...errors];
-  const problem = keyProblem(userCount === 0);
+  const setup = (process.env.APP_SETUP || '').trim();
+  if (setup && setup !== 'generate') out.push('APP_SETUP darf nur leer oder generate sein.');
+  if (userCount === 0 && setup !== 'generate' && !(process.env.APP_USER && process.env.APP_PASSWORD)) {
+    out.push('APP_USER und APP_PASSWORD fehlen. Sie legen beim ersten Start den Benutzer an.');
+  }
+  else if (userCount === 0 && process.env.APP_PASSWORD && process.env.APP_PASSWORD.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
+  const problem = keyProblem(userCount === 0 && !out.length);
   if (problem) out.push(problem);
-  const { APP_USER: user, APP_PASSWORD: password } = process.env;
-  if (userCount === 0 && !user !== !password) out.push('APP_USER und APP_PASSWORD gehören zusammen. Für die Einrichtung im Browser beide leer lassen.');
-  else if (userCount === 0 && password && password.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
   return out;
 }
 

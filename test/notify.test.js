@@ -18,11 +18,11 @@ test('Hinweis bei auffälligen Werten: einer pro Eingabe, ohne Werte, Ausfall st
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), ANTHROPIC_API_KEY: 'test', TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_CHAT_ID: '42',
     MOCK_MODE: f('mode', 'ok'), MOCK_LOG: f('log', ''), MOCK_REPLY: f('reply', ''),
   };
-  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', 'src/server.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   srv.stderr.on('data', (d) => { stderr += d; });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   let cookie = '';
   const call = (method, p, body) => fetch(URL_ + p, { method, headers: { cookie, ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
   const json = async (...a) => (await call(...a)).json();

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Settings, X } from 'lucide-react';
 import { api, fmtDate, put } from './api.js';
 import { Formel } from './formula.jsx';
+import { Betreiber } from './privacy.jsx';
 import './accounts.css';
 import './settings.css';
 
@@ -19,6 +20,7 @@ export function Einstellungen({ onClose }) {
       </div>
       <KiModell />
       <ChatAnbieter />
+      <Betreiber />
     </dialog>
   );
 }
@@ -146,7 +148,7 @@ function ChatAnbieter() {
           {ask && (
             <label>
               <input type="checkbox" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>Bei jeder Frage dürfen Laborwerte, Apple-Durchschnitte und Zusammenfassungen von Arztberichten <b>an {chosen.recipient}</b> gehen, auch die der anderen Konten.</span>
+              <span>Bei jeder Frage dürfen Laborwerte, Apple-Durchschnitte und Zusammenfassungen von Arztberichten <b>an {chosen.recipient}</b> gehen. Jedes Konto stimmt danach für seine eigenen Daten selbst zu, auch deines.</span>
             </label>
           )}
         </div>

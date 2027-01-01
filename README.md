@@ -21,6 +21,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
 - [Familie](#familie)
+- [Nutzungshinweis, Datenschutz und Zustimmung zur KI](#nutzungshinweis-datenschutz-und-zustimmung-zur-ki)
 - [KI-Kosten](#ki-kosten)
 - [Mit Passkey anmelden](#mit-passkey-anmelden)
 - [Zusammenfassung freigeben](#zusammenfassung-freigeben)
@@ -256,6 +257,16 @@ Im Benutzermenü unter „Familie“ führst du die Akten anderer Personen mit. 
 - **Nachvollziehbar:** Änderungen durch andere stehen mit ihrem Namen in der Akte unter „Änderungen“.
 
 Ein Konto, das allein eine Akte ohne eigenes Konto führt, lässt sich erst löschen, wenn dort noch jemand mitführt. Eine Akte nachträglich mit einem eigenen Konto zu verbinden, geht noch nicht.
+
+## Nutzungshinweis, Datenschutz und Zustimmung zur KI
+
+- **Nutzungshinweis:** Jedes Konto, auch ein bestehendes, bestätigt ihn einmal, bevor es weitergeht. Datum und Fassung sind gespeichert. Später steht er im Benutzermenü. Er ist kein vollständiger Haftungsausschluss und nicht juristisch geprüft.
+- **Datenschutz:** Der Punkt im Benutzermenü zeigt, was gespeichert wird, wer es sehen kann, wie lange es bleibt und auf welchen Wegen Daten das Portal verlassen. Trage unter „Einstellungen“ ein, wer das Portal betreibt und wie man dich erreicht.
+- **Zustimmung zur KI:** Ohne sie geht für diese Akte nichts an einen KI-Anbieter, der Server prüft das vor jedem Aufruf. Sie gilt je Anbieter und lässt sich unter „Datenschutz“ zurückziehen. Die lokale KI braucht keine.
+- **Ohne KI:** Befunde werden gespeichert, Datum und Werte trägst du unter „Prüfen“ von Hand ein. Später lassen sie sich mit „Mit KI auslesen“ nachholen.
+- **Mitgeführte Akten:** Für eine Akte ohne eigenes Konto, etwa die eines Kindes, entscheidet, wer sie führt. Wer ein eigenes Konto hat, entscheidet nur selbst.
+
+Die Texte stehen in `src/notice.js`, `src/consent.js` und `src/privacy.js`. Ändert sich einer der ersten beiden wesentlich, die Fassung dort hochsetzen, dann fragt das Portal alle erneut.
 
 ## KI-Kosten
 
@@ -609,7 +620,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Mit `BIND_ADDRESS=127.0.0.1` und Tailscale Serve (oder der Tailscale-Adresse als `BIND_ADDRESS`) ist das Portal nur im VPN erreichbar, es ist kein Port ins offene Internet geöffnet. Auf eine Firewall wie ufw allein nicht verlassen: [Docker umgeht deren Regeln](https://docs.docker.com/engine/install/ubuntu/) für veröffentlichte Ports.
 - Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
 - Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
-- Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API, Fragen auf Wunsch an einen [anderen Anbieter oder an eine lokale KI](#anderer-ki-anbieter-für-den-dr-assistant). Das ist eine bewusste Entscheidung, die du kennen solltest.
+- Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API, Fragen auf Wunsch an einen [anderen Anbieter oder an eine lokale KI](#anderer-ki-anbieter-für-den-dr-assistant). Das geschieht nur, wenn die Person [zugestimmt hat](#nutzungshinweis-datenschutz-und-zustimmung-zur-ki).
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Das Profilbild wird im Browser verkleinert, dabei fallen Aufnahmeort und Kameradaten weg. Es liegt verschlüsselt in der Datenbank, nur das eigene Konto sieht es. Bild, Geburtsdatum, Geschlecht und Blutgruppe gehen nicht an die Anthropic-API.
@@ -624,6 +635,8 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Die Hinweise im Portal sind Forschungskennzahlen und Anhaltspunkte, keine Diagnose.
 
 ## Status
+
+Der zusammengeführte Stand steht in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). Einfache Installation: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Handy: [docs/MOBILE.md](docs/MOBILE.md).
 
 - Im Einsatz: lokal unter Windows mit Docker Desktop, samt Dr. Assistant über die Anthropic-API.
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.

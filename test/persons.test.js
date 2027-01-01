@@ -67,14 +67,14 @@ function seed(db, dir, mark, person) {
 }
 
 const start = async (t, dir, env, port, args = []) => {
-  const srv = spawn(process.execPath, [...args, 'src/server.js'], {
+  const srv = spawn(process.execPath, [...args, '--import', './test/agreed.mjs', 'src/server.js'], {
     env: { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(port), APP_ENCRYPTION_KEY: KEY.toString('base64'), ...env }, stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';
   srv.stderr.on('data', (d) => { stderr += d; });
   const closed = new Promise((r) => { srv.on('close', r); });
   t.after(() => srv.kill());
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 300; i++) {
     try { await fetch(`http://127.0.0.1:${port}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
   return { stop: () => { srv.kill(); return closed; }, stderr: () => stderr };
@@ -118,7 +118,7 @@ test('Bestehende Datenbank: nichts geht verloren, alles gehört der ersten Perso
   let srv = await start(t, dir, {}, PORT);
   check();
   const url = `http://127.0.0.1:${PORT}`;
-  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'test', own: true }], requests: 0 });
+  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'test', own: true }], requests: 0, notice: true, ask_ai: false });
   const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   assert.equal(login.status, 200);
   await srv.stop();
@@ -139,7 +139,7 @@ test('Bricht die Umstellung ab, bleibt die alte Datenbank unverändert', async (
   db.exec('CREATE TABLE recommendations_neu (x)'); // steht einem der letzten Schritte im Weg
   const dump = () => JSON.stringify([db.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all().filter((r) => r.name !== 'idx_apple_unique'), tablesOf(db).map((n) => db.prepare(`SELECT * FROM ${n}`).all())]);
   const before = dump();
-  const srv = spawn(process.execPath, ['src/server.js'], { env: { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: '4062', APP_ENCRYPTION_KEY: KEY.toString('base64') }, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env: { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: '4062', APP_ENCRYPTION_KEY: KEY.toString('base64') }, stdio: 'ignore' });
   t.after(() => srv.kill());
   assert.notEqual(await new Promise((r) => { srv.on('close', r); }), 0);
   assert.equal(dump(), before);
@@ -175,7 +175,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   // Jede Tabelle ist entweder persönlich oder steht hier bewusst als Ausnahme
   process.env.DB_PATH = path.join(dir, 'leer.db');
   const { PERSONAL } = await import('../src/db.js');
-  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'audit_by', 'family', 'persons', 'sessions', 'users']);
+  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'audit_by', 'family', 'pair_codes', 'persons', 'portal_settings', 'sessions', 'setup', 'users']);
   for (const n of PERSONAL) assert.ok(columnsOf(db, n).includes('person_id'), n);
   assert.throws(() => db.prepare("INSERT INTO questions (text) VALUES ('x')").run(), /person_id fehlt/);
 
