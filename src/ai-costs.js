@@ -1,4 +1,4 @@
-// KI-Kosten: Verbrauch je KI-Aufruf, geschätzte Kosten und Grenze pro Monat. Dazu das gewählte KI-Modell.
+// KI-Kosten: Verbrauch je KI-Aufruf, geschätzte Kosten, Grenze pro Monat und Tageslimit je Konto. Dazu das gewählte KI-Modell.
 // Gespeichert werden nur Zeitpunkt, Zweck, Modell, Tokenzahlen und das Konto, das den Aufruf ausgelöst hat, keine Inhalte.
 import express from 'express';
 import { db, account } from './db.js';
@@ -91,7 +91,8 @@ export function costOf(model, usage) {
   return { cost: usage.inference_geo === 'us' ? sum * 1.1 : sum, known };
 }
 
-const monthOf = (date) => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }).slice(0, 7);
+const dayOf = (date) => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+const monthOf = (date) => dayOf(date).slice(0, 7);
 const limitOf = () => db.prepare('SELECT limit_usd FROM ai_settings WHERE id = 1').get().limit_usd;
 const spentIn = (month) => db.prepare('SELECT COALESCE(SUM(cost_usd), 0) AS n FROM ai_usage WHERE month = ?').get(month).n;
 
@@ -99,8 +100,65 @@ export class AiLimitError extends Error {
   status = 429;
 }
 
-// Vor jedem Aufruf. Ist die Grenze erreicht, geht nichts mehr an die API.
-export function checkLimit() {
+// ---- Tageslimit je Konto ----
+// Berichte zählen einzeln, alles andere (Dr. Assistant, Erklärungen, Empfehlungen) zusammen als Fragen.
+// Die lokale KI kostet nichts und zählt nicht.
+const kindOf = (purpose) => (purpose === 'befund' ? 'reports' : 'questions');
+const KIND_NAME = { reports: ['Bericht', 'Berichte'], questions: ['Frage', 'Fragen'] };
+const dailyLimits = () => db.prepare('SELECT daily_reports AS reports, daily_questions AS questions FROM ai_settings WHERE id = 1').get();
+
+// Heute verbraucht, je Konto: Map id -> { reports, questions }
+function usedToday() {
+  const now = new Date();
+  const today = dayOf(now);
+  const used = new Map();
+  // Ein Schweizer Tag dauert höchstens 25 Stunden, genau trennt danach dayOf
+  for (const r of db.prepare("SELECT account_id AS id, at, purpose FROM ai_usage WHERE at >= ? AND account_id IS NOT NULL AND model NOT LIKE 'ollama/%'").all(new Date(now - 25 * 3600_000).toISOString())) {
+    if (dayOf(new Date(r.at)) !== today) continue;
+    if (!used.has(r.id)) used.set(r.id, { reports: 0, questions: 0 });
+    used.get(r.id)[kindOf(r.purpose)]++;
+  }
+  return used;
+}
+const usedBy = (id) => usedToday().get(id) || { reports: 0, questions: 0 };
+
+// Laufende Aufrufe zählen schon mit, sonst rutschen viele gleichzeitige durch
+const running = new Map();
+
+// Vor jedem Aufruf, der etwas kostet: prüft Monatsgrenze und Tageslimit und belegt einen Platz.
+// Die Rückgabe gibt den Platz wieder frei, immer in finally aufrufen. Ein gescheiterter Aufruf zählt so nicht.
+export function reserveCall(purpose) {
+  checkLimit();
+  const user = account();
+  if (!user) return () => {};
+  const kind = kindOf(purpose);
+  const key = `${user.id} ${kind}`;
+  const limit = dailyLimits()[kind];
+  if (limit != null && usedBy(user.id)[kind] + (running.get(key) || 0) >= limit) {
+    throw new AiLimitError(`Dein Tageslimit für die KI ist erreicht (${limit} ${KIND_NAME[kind][limit === 1 ? 0 : 1]}). Weiter geht es morgen oder sobald ${user.admin
+      ? 'du das Limit im Benutzermenü unter «KI-Kosten» änderst'
+      : 'jemand mit Admin-Rechten das Limit ändert'}.`);
+  }
+  running.set(key, (running.get(key) || 0) + 1);
+  return () => {
+    const left = running.get(key) - 1;
+    if (left) running.set(key, left);
+    else running.delete(key);
+  };
+}
+
+// Berichte desselben Kontos nacheinander lesen. Wer viele auf einmal schickt, wartet statt abgelehnt zu werden.
+const queues = new Map();
+export function oneByOne(job) {
+  const id = account()?.id;
+  const turn = (queues.get(id) || Promise.resolve()).then(job);
+  const end = turn.catch(() => {}).then(() => { if (queues.get(id) === end) queues.delete(id); });
+  queues.set(id, end);
+  return turn;
+}
+
+// Ist die Monatsgrenze erreicht, geht nichts mehr an die API.
+function checkLimit() {
   const month = monthOf(new Date());
   const limit = limitOf();
   if (limit == null || spentIn(month) < limit) return;
@@ -133,11 +191,12 @@ function overview() {
     month,
     spent: spentIn(month),
     limit: limitOf(),
+    daily: dailyLimits(),
     since: db.prepare('SELECT since FROM ai_settings WHERE id = 1').get().since,
     prices_as_of: PRICES_AS_OF,
     unknown: db.prepare('SELECT DISTINCT model FROM ai_usage WHERE month = ? AND known_price = 0').all(month).map((r) => r.model),
     by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY purpose ORDER BY cost DESC').all(month),
-    earlier: db.prepare('SELECT month, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month < ? GROUP BY month ORDER BY month DESC LIMIT 6').all(month),
+    earlier: db.prepare('SELECT month, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month < ? GROUP BY month ORDER BY month DESC LIMIT 11').all(month),
   };
 }
 
@@ -145,13 +204,26 @@ function overview() {
 export function costsByAccount() {
   const month = monthOf(new Date());
   return {
-    month, spent: spentIn(month), limit: limitOf(),
+    month, spent: spentIn(month), limit: limitOf(), daily: dailyLimits(), today: Object.fromEntries(usedToday()),
     by: db.prepare('SELECT account_id AS id, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY account_id').all(month),
+  };
+}
+
+// Nur der eigene Verbrauch: heute mit Limit, dazu der laufende Monat nach Zweck
+function ownUsage(id) {
+  const month = monthOf(new Date());
+  return {
+    month,
+    today: usedBy(id),
+    daily: dailyLimits(),
+    by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? AND account_id = ? GROUP BY purpose ORDER BY cost DESC').all(month, id),
   };
 }
 
 // Alle Konten verbrauchen dasselbe Guthaben, die Übersicht gehört zur Verwaltung
 export function aiCostRoutes(app) {
+  // Für alle Konten, ohne Gesamtkosten und Monatsgrenze
+  app.get('/api/ai-usage', (req, res) => res.json(ownUsage(req.account)));
   app.use('/api/ai-costs', (req, res, next) => {
     if (!account().admin) return res.status(403).json({ error: 'KI-Kosten und KI-Modell sehen und ändern nur Admins.' });
     next();
@@ -164,6 +236,15 @@ export function aiCostRoutes(app) {
     if (!modelChoice().models.some((m) => m.id === model)) return res.status(400).json({ error: 'Dieses Modell steht nicht zur Auswahl.' });
     db.prepare('UPDATE ai_settings SET model = ? WHERE id = 1').run(model);
     res.json(modelChoice());
+  });
+  // reports, questions: Anzahl pro Tag und Konto oder null für kein Limit
+  app.put('/api/ai-costs/daily', express.json({ limit: '1kb' }), (req, res) => {
+    const { reports, questions } = req.body || {};
+    if (![reports, questions].every((n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 10_000))) {
+      return res.status(400).json({ error: 'Die Tageslimits müssen ganze Zahlen zwischen 1 und 10000 sein.' });
+    }
+    db.prepare('UPDATE ai_settings SET daily_reports = ?, daily_questions = ? WHERE id = 1').run(reports, questions);
+    res.json(overview());
   });
   // limit: Betrag in US-Dollar oder null für keine Grenze
   app.put('/api/ai-costs/limit', express.json({ limit: '1kb' }), (req, res) => {

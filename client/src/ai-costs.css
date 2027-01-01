@@ -5,3 +5,17 @@
 .costs-form { margin: 16px 0; padding: 12px; background: var(--bg); border-radius: var(--r-s); }
 .costs-form .field .input { width: 100%; }
 .costs-form p { margin: 8px 0 0; }
+.costs-bar.near span { background: var(--state-warn); }
+.costs-warn { display: flex; gap: 8px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--warn-line); border-radius: var(--r-s); background: var(--warn-soft); color: var(--warn-text); }
+.costs-warn svg { flex: none; margin-top: 2px; }
+.costs-today { display: grid; gap: 12px 20px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 8px 0 16px; }
+.costs-today p { margin: 0; }
+.costs-pair { display: grid; gap: 0 12px; grid-template-columns: 1fr 1fr; }
+.costs-months { display: grid; gap: 10px; margin: 10px 0 16px; padding: 0; list-style: none; }
+.costs-months li { display: grid; grid-template-columns: 8.5em 1fr 5.5em; align-items: center; gap: 10px; font-size: 14px; }
+.costs-months li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.costs-month { height: 12px; }
+.costs-month span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--teal); }
+.usermenu-list .costs-dot { margin-left: auto; }
+.costs-dot { color: var(--warn); }
+.costs-form .costs-form-title { margin: 0 0 8px; }
