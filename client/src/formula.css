@@ -1,0 +1,17 @@
+/* Hilfe mit Formel neben berechneten Werten */
+.formula-btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; font: inherit; font-size: 13px; font-weight: 600; color: var(--teal-text); background: none; border: 1px solid var(--line-strong); border-radius: 999px; cursor: pointer; white-space: nowrap; vertical-align: middle; }
+.formula-btn:hover { background: var(--teal-soft); }
+.formula { line-height: 1.5; font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.formula h3 { padding-right: 44px; }
+.formula h4 { margin: 18px 0 6px; font-size: 14px; }
+.formula p { margin: 0 0 10px; }
+.formula .formula-box { padding: 12px 14px; border-radius: var(--r-m); background: var(--code); font-weight: 600; white-space: pre-line; }
+.formula .formula-box.own { background: var(--teal-soft); }
+.formula dl { margin: 0 0 10px; }
+.formula dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.formula dt { color: var(--muted); }
+.formula dd { margin: 0; font-weight: 600; text-align: right; }
+.formula details { border-bottom: 1px solid var(--line); }
+.formula summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+/* Kleine Taste, aber auf dem Handy mit 44 px Tippfläche */
+@media (max-width: 700px), (pointer: coarse) { .formula-btn { position: relative; } .formula-btn::after { content: ''; position: absolute; inset: -9px -4px; } }
