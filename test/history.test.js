@@ -130,7 +130,7 @@ test('Krankheitshistorie und mehrseitige Scans', async (t) => {
   assert.equal((await add({ kind: 'diagnose', name: 'Testbefund A', status: 'bestaetigt', document_id: 1 })).status, 200);
   assert.equal((await add({ kind: 'diagnose', name: 'Testbefund B', status: 'bestaetigt', document_id: 1 })).status, 200);
   const c = await get('/api/chronology');
-  assert.deepEqual(c.zeitachse.map((z) => z.day), ['2015-03', '2018', '2019', '2020-01-31', '2020-03', '2021']);
+  assert.deepEqual(c.zeitachse.map((z) => z.day), ['2021', '2020-03', '2020-01-31', '2019', '2018', '2015-03']);
   assert.deepEqual(c.historie.find((h) => h.name === 'Testereignis'), { art: 'Ereignis', name: 'Testereignis', status: '', datum: '03.2020', beginn: '03.2020', ende: '', notiz: 'Testnotiz', quelle: 'Arztbrief, Praxis Muster', block: '2020-03|1|Arztbrief, Praxis Muster' });
   assert.equal(c.historie.find((h) => h.name === 'Falsch zugeordnet').datum, '31.01.2020');
   const sameDay = c.historie.filter((h) => h.name === 'Testbefund A' || h.name === 'Testbefund B');

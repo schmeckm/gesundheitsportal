@@ -53,4 +53,5 @@ Die frühere Einschätzung stimmt weiterhin:
 - In der Arzt-Zusammenfassung erscheint derselbe Laborwert einmal, auch wenn er unter anderem Namen, in anderer Einheit oder aus einem zweiten Import noch einmal gelesen wurde.
 - Beim Abnehmziel zeigt das Portal, ob Eiweiss reicht und ob die Tage in der eigenen Bandbreite liegen. Unter Ernährung stehen der Teller mit Ist und Soll und, nach Klick, Tipps vom Gesundheitscoach. Eiweiss lässt sich aus dem gewählten Gewicht und einem gewählten Faktor rechnen und als Untergrenze übernehmen. Ob die Tage in der Bandbreite liegen, steht auf der Ernährungskarte und auf der Zeitachse. Die übrigen Zahlen setzt die Person selbst.
 - Die Fitnesskurven sind grün, wenn VO₂max, HRV oder Trainingsminuten steigen oder der Ruhepuls sinkt, und rot in die andere Richtung. Das vergleicht nur mit dem eigenen Verlauf.
+- In der Arzt-Zusammenfassung stehen Zeitachse und Jostel-TSH-Index mit dem neuesten Datum zuerst, wie die Krankheitshistorie.
 - Offen bleiben eine Lebensmittel-Datenbank, Zusammenhänge mit der Periode, die native App und der Papierplan.

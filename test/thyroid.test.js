@@ -116,16 +116,17 @@ test('Eintragen, doppelte Werte, Löschen und Chronologie', async (t) => {
   assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-01-01', tsh, ft4 }), { saved: ['fT4'], existing: ['TSH'] });
   assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-02-01', tsh: { ...tsh, value: '3' } }), { saved: ['TSH'], existing: [] });
   assert.deepEqual(db.prepare("SELECT parameter, unit FROM measurements WHERE measured_on = '2020-02-01'").get(), { parameter: 'TSH basal', unit: 'mIU/l' });
+  assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-03-01', tsh: { ...tsh, value: '2,5' }, ft4 }), { saved: ['TSH', 'fT4'], existing: [] });
 
   // Derselbe Wert in anderer Einheit zählt nur einmal
   assert.deepEqual(await json('/api/thyroid', { measured_on: '2020-01-01', ft4: { value: '1,165', unit: 'ng/dl' } }), { saved: [], existing: ['fT4'] });
 
   const { tage } = await json('/api/thyroid');
-  assert.deepEqual(tage.map((d) => [d.day, d.index]), [['2020-02-01', null], ['2020-01-01', 2.71]]);
-  assert.equal(tage[1].ft4[0].lage, 50);
-  assert.deepEqual((await json('/api/chronology')).schilddruese.tage.map((d) => [d.day, d.index]), [['2020-01-01', 2.71]]);
+  assert.deepEqual(tage.map((d) => [d.day, d.index]), [['2020-03-01', 2.93], ['2020-02-01', null], ['2020-01-01', 2.71]]);
+  assert.equal(tage[2].ft4[0].lage, 50);
+  assert.deepEqual((await json('/api/chronology')).schilddruese.tage.map((d) => [d.day, d.index]), [['2020-03-01', 2.93], ['2020-01-01', 2.71]]);
 
   // Werte aus Befunden bleiben, nur die Eingabe von Hand geht weg
   assert.deepEqual(await json('/api/thyroid/delete', { ids: [Number(lab), ...tage[0].tsh[0].manuell] }), { deleted: 1 });
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM measurements').get().n, 2);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM measurements').get().n, 4);
 });

@@ -1589,6 +1589,8 @@ function chronology() {
   const labor = buildSeries(laborZeilen);
 
   const byDay = (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+  // Wie die Krankheitshistorie: das neueste Datum zuerst. Ein blosses Jahr zählt ab Jahresbeginn.
+  const newestFirst = (a, b) => firstDay(b.day).localeCompare(firstDay(a.day));
   return {
     erstellt: new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich' }),
     tag: zurichToday(),
@@ -1598,7 +1600,7 @@ function chronology() {
     // Qualitative Angaben wie «negativ» gehören in den Befund, nicht in die Arzt-Zusammenfassung.
     labor_ohne_zahl: [],
     berichtsmedikamente: listMedications().map(({ name, dose, status, source_label, source_day }) => ({ name, dose, status, quelle: source_label, quelle_tag: source_day })),
-    zeitachse: zeitachse.sort(byDay),
+    zeitachse: zeitachse.sort(newestFirst),
     // Datum zuerst: Beginn, sonst das Briefdatum. Gleicher Tag und dieselbe Quelle bilden einen Block.
     historie: historie.map((h) => {
       const tag = h.begin_on || h.source_day || h.end_on || '';
@@ -1615,7 +1617,7 @@ function chronology() {
     }).map(({ tag, ...h }) => h),
     medikamente,
     ausreisser: ausreisser.sort(byDay),
-    schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null).reverse(), bereich: INDEX_RANGE },
+    schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null), bereich: INDEX_RANGE },
   };
 }
 
