@@ -1,6 +1,7 @@
-// Läuft vor allem anderen (erster Import in server.js): Rechte abgeben, Format des Logs.
+// Läuft vor allem anderen (erster Import in server.js): Rechte abgeben, Format des Logs, ein vorbereitetes Backup einsetzen.
 import fs from 'node:fs';
 import path from 'node:path';
+import { swapIn } from './restore-swap.js';
 
 const DATA_DIR = path.dirname(process.env.DB_PATH || './data/health.db');
 
@@ -32,3 +33,6 @@ if (process.env.LOG_FORMAT === 'json') {
     console[method] = (...args) => out.write(`${JSON.stringify({ time: new Date().toISOString(), level, message: args.map((a) => (a instanceof Error ? a.stack : String(a))).join(' ') })}\n`);
   }
 }
+
+const old = swapIn();
+if (old) console.log(`Backup eingesetzt. Der bisherige Stand liegt im Datenverzeichnis unter ${old}.`);

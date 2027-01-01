@@ -11,7 +11,8 @@ import { lookup } from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { decrypt } from './crypto.js';
+import { envKey, keyFromFile, KEY_FILE, open } from './keys.js';
+import { markReady, STAGE, swapIn } from './restore-swap.js';
 import { notify } from './notify.js';
 import { DATA_DIR, readStatus, writeStatus } from './backup-status.js';
 
@@ -113,10 +114,13 @@ export async function snapshot(dir) {
     db.close();
   }
   linkScans(scans);
+  // Gibt es nur, wenn APP_ENCRYPTION_KEY allein nicht genügt (keys.js)
+  const keyFile = path.join(DATA_DIR, KEY_FILE);
+  if (fs.existsSync(keyFile)) fs.copyFileSync(keyFile, path.join(dir, KEY_FILE));
   checkDatabase(path.join(dir, 'health.db'));
 }
 
-function checkDatabase(file) {
+export function checkDatabase(file) {
   let db;
   try {
     db = new Database(file, { fileMustExist: true });
@@ -137,12 +141,15 @@ async function restoreAndCheck(dir, id = 'latest', ignoreScans = false) {
   await run(['restore', id, ...filter, '--target', dir, '--verify'], 'Das Backup lässt sich nicht lesen.', { quiet: true });
 
   const names = checkDatabase(path.join(dir, 'health.db'));
+  const keyFile = path.join(dir, KEY_FILE);
+  let key = null;
+  try { key = fs.existsSync(keyFile) ? keyFromFile(fs.readFileSync(keyFile, 'utf8')) : envKey(); } catch { /* dann sind alle Scans unlesbar */ }
   let missing = 0;
   let unreadable = 0;
   for (const name of names) {
     const file = path.join(dir, 'scans', name);
     if (!fs.existsSync(file)) { missing++; continue; }
-    try { decrypt(fs.readFileSync(file)); } catch { unreadable++; }
+    try { open(key, fs.readFileSync(file)); } catch { unreadable++; }
   }
   const problem = [
     missing && `${missing} von ${names.length} Scans fehlen im Backup.`,
@@ -172,7 +179,7 @@ async function backup({ manual = false } = {}) {
 
       const dir = path.join(TMP, 'stand');
       await snapshot(dir);
-      await run(['backup', '--host', HOST, '--quiet', 'health.db', 'scans'], 'Das Backup konnte nicht geschrieben werden.', { cwd: dir });
+      await run(['backup', '--host', HOST, '--quiet', 'health.db', 'scans', ...(fs.existsSync(path.join(dir, KEY_FILE)) ? [KEY_FILE] : [])], 'Das Backup konnte nicht geschrieben werden.', { cwd: dir });
       save({ lastSuccess: Date.now() });
       await run(['forget', '--host', HOST, '--group-by', 'host', '--keep-daily', '14', '--keep-weekly', '8', '--prune', '--quiet'], 'Alte Backups konnten nicht aufgeräumt werden.');
       log('Backup erstellt.');
@@ -242,26 +249,19 @@ async function restore(args) {
     await restoreAndCheck(dir, id, force);
     fs.mkdirSync(path.join(dir, 'scans'), { recursive: true });
 
-    // Bisherige Daten nicht löschen, sondern beiseitelegen. Geht etwas schief, kommt alles zurück.
-    const old = path.join(DATA_DIR, `vor-wiederherstellung-${new Date().toISOString().slice(0, 19).replace(/:/g, '')}`);
-    fs.mkdirSync(old, { mode: 0o700 });
-    const moves = [
-      [SCAN_DIR, path.join(old, 'scans')],
-      ...['', '-wal', '-shm'].map((s) => [DB_PATH + s, path.join(old, `health.db${s}`)]),
-    ].filter(([from]) => fs.existsSync(from));
-    moves.push([path.join(dir, 'scans'), SCAN_DIR], [path.join(dir, 'health.db'), DB_PATH]);
-    const done = [];
+    const keyFile = path.join(dir, KEY_FILE);
+    const key = fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8') : null;
+    let old;
     try {
-      for (const [from, to] of moves) {
-        fs.renameSync(from, to);
-        done.unshift([to, from]);
-      }
+      fs.rmSync(STAGE, { recursive: true, force: true });
+      fs.renameSync(dir, STAGE);
+      markReady(key);
+      old = swapIn();
     } catch (err) {
-      for (const [from, to] of done) fs.renameSync(from, to);
       console.error(err.message);
-      throw new BackupError('Die Daten konnten nicht ersetzt werden. Der bisherige Stand ist unverändert.');
+      throw new BackupError('Die Daten konnten nicht vollständig ersetzt werden. Den Befehl bitte nicht wiederholen: Das Portal macht beim nächsten Start dort weiter.');
     }
-    log(`Wiederhergestellt. Der bisherige Stand liegt im Datenverzeichnis unter ${path.basename(old)}.`);
+    log(`Wiederhergestellt. Der bisherige Stand liegt im Datenverzeichnis unter ${old}.`);
   });
 }
 
