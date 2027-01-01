@@ -1,3 +1,4 @@
+import { HealthDevices } from './HealthDevices.jsx';
 import React, { useEffect, useState } from 'react';
 import { Download, LogOut, Trash2 } from 'lucide-react';
 import { api, post } from './api.js';
@@ -42,6 +43,8 @@ export function KontoDaten({ me, onClose, onLogout }) {
       <h4>Eigene Daten</h4>
       <p className="small muted">Die Datei enthält deine Einträge und die Befunde im Original. Bewahre sie sicher auf.</p>
       <button className="btn" onClick={download}><Download size={16} /> Daten exportieren</button>
+
+      {me.person === me.account && <HealthDevices />}
 
       <h4>Sitzungen</h4>
       {data?.sessions.map((s) => (

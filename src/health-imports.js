@@ -49,7 +49,7 @@ export function createHealthImports() {
       return n;
     })();
     const kept = result.rows.length - imported;
-    res.json({ imported, ignored: result.ignored + kept, skipped: result.skipped, ...(kept ? { protected: kept } : {}) });
+    res.json({ imported, ignored: result.ignored, skipped: result.skipped, ...(kept ? { protected: kept } : {}) });
   }
 
   function registerTokenImport(app) {
@@ -135,7 +135,7 @@ export function createHealthImports() {
           .run(`${imported} Tageswerte`);
         recordSync('file', null, imported, ignored, rows.length - imported);
       })();
-      return { imported, ignored: ignored + rows.length - imported, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), profile: suggestProfile(profile) };
+      return { imported, ignored, ...(rows.length > imported ? { protected: rows.length - imported } : {}), parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), profile: suggestProfile(profile) };
     }
 
     app.post('/api/import/apple/file', async (req, res) => {

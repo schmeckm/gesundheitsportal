@@ -114,6 +114,18 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   assert.equal((await send(second.token, 1)).status, 200);
   assert.equal((await device('remove', second.devices[1].id)).status, 200);
 
+  for (const channel of ['healthkit', 'connect']) {
+    const incoming = { channel, data: { metrics: [{ name: 'step_count', units: 'count', data: [{ date: '2026-03-01', qty: 9 }] }] } };
+    const result = await call(berta, 'POST', '/api/import/health', incoming);
+    assert.equal(result.body.protected, 1);
+    const history = (await call(berta, 'GET', route)).body.history;
+    assert.equal(history[0].channel, channel);
+    assert.equal(history[0].protected_count, 1);
+    assert.equal(history[0].ignored, 0);
+  }
+  assert.deepEqual((await call(anna, 'GET', route)).body.history, []);
+  assert.equal(daily()[0].value, 3210);
+
   // Eine noch offene Seite von Anna schreibt nicht in Bertas Akte
   assert.equal((await call(berta, 'POST', '/api/questions', { text: 'x' }, { 'x-person': '1' })).status, 401);
   assert.equal((await call(berta, 'POST', '/api/questions', { text: 'x' }, { 'x-person': '2' })).status, 200);

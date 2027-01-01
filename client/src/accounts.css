@@ -25,3 +25,11 @@
 .admin .ops-space { display: grid; gap: 4px; margin-top: 8px; }
 .admin .ops progress { width: 100%; height: 8px; accent-color: var(--teal-text); }
 .admin .ops .link-btn { min-height: 44px; }
+
+.health-devices { margin: 18px 0; border-block: 1px solid var(--line); padding-bottom: 8px; overflow-wrap: anywhere; }
+.health-devices .link-btn { min-height: 44px; }
+.health-devices .field { flex: 1 1 12rem; min-width: 0; }
+.health-devices .input { width: 100%; }
+.health-devices .accounts-new code { font-size: 14px; }
+.health-devices .accounts-new p { margin: 10px 0; }
+.health-devices .accounts-list { list-style: none; }

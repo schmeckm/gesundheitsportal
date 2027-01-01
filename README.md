@@ -744,13 +744,13 @@ Danach unter «Hinzufügen», Karte Apple Health, «Vom Telefon übernehmen». D
 
 Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale erreicht. Auf dem iPhone braucht es Tailscale und die App [Health Auto Export](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/), deren Automationen kostenpflichtig sind. Dieser Weg ist mit nachgestellten Daten nach der Anleitung der App getestet, noch nicht mit einem echten iPhone.
 
-1. Im Benutzermenü unter «Einstellungen» Health Auto Export einschalten. Das Portal erzeugt den Schlüssel und zeigt URL und Header. Wer den Schlüssel weiter in der `.env` halten will, erzeugt ihn mit `openssl rand -hex 32`, trägt `IMPORT_TOKEN` ein und startet mit `docker compose up -d` neu.
+1. In der eigenen Akte unter «Konto und Daten» → «Geräte und Synchronisation» für jedes Gerät einen Namen vergeben und «Schlüssel erstellen» wählen. Den einmal angezeigten Header direkt in die Automation übernehmen. Der bisherige Schlüssel unter «Einstellungen» oder aus `IMPORT_TOKEN` gilt unabhängig davon weiterhin nur für die erste Person.
 2. In Health Auto Export eine Automation vom Typ «REST API» anlegen:
 
 | Einstellung | Wert |
 | --- | --- |
 | URL | `https://<Adresse aus tailscale serve status>/api/import/apple`, ohne https `http://<BIND_ADDRESS>:<PORT>/api/import/apple` |
-| HTTP Headers | Name `Authorization`, Wert `Bearer <Schlüssel aus den Einstellungen oder IMPORT_TOKEN>` |
+| HTTP Headers | Name `Authorization`, Wert `Bearer <persönlicher Geräteschlüssel>` |
 | Data Type, Format | Health Metrics, JSON |
 | Summarize Data, Time Grouping | ein, Day |
 | Date Range | Default (gestern und heute). «Since Last Sync» lehnt das Portal ab, weil damit halbe Tage ganze überschreiben würden. |
@@ -758,7 +758,11 @@ Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale e
 
 3. Einmal von Hand auslösen. Unter «Hinzufügen», «Apple Health» steht danach, wann zuletzt Daten ankamen.
 
-iOS lässt die App nur bei entsperrtem iPhone auf die Gesundheitsdaten zugreifen, der Zeitpunkt schwankt deshalb. Frühere Tage holst du einmal mit dem Datei-Upload nach. Der Schlüssel kann nur Tageswerte schreiben, nichts lesen. Zum Sperren in den Einstellungen ausschalten, oder `IMPORT_TOKEN` leeren und neu starten. Die native App kommt später; bis dahin ist Health Auto Export der automatische Weg vom iPhone.
+iOS lässt die App nur bei entsperrtem iPhone auf die Gesundheitsdaten zugreifen, der Zeitpunkt schwankt deshalb. Frühere Tage holst du einmal mit dem Datei-Upload nach. Der Schlüssel kann nur Tageswerte schreiben, nichts lesen. Persönliche Schlüssel lassen sich unter «Konto und Daten» einzeln erneuern oder durch «Trennen» widerrufen. Das Abschalten des bisherigen Schlüssels in den Admin-Einstellungen wirkt nur auf diesen einen Schlüssel. Eine ältere vollständige Sicherung kann damals gültige Schlüssel wiederherstellen. Nach einer Wiederherstellung die Geräte prüfen und bei Bedarf die Schlüssel erneuern.
+
+Unter «Konto und Daten» zeigt das Portal die letzten 30 Importvorgänge mit Zeit, Quelle und Zählern an. Nach 48 Stunden ohne Übernahme erscheint beim Öffnen oder Aktualisieren ein Hinweis. Es wird keine Push-Nachricht verschickt. Die App auf dem Telefon muss die Daten senden. Für fehlende Tage den vollständigen Zeitraum am Gerät erneut senden oder eine Exportdatei einlesen.
+
+«Bevorzugen» schützt bereits empfangene Tageswerte dieses Geräts vor anderen Quellen, solange das Gerät Vorrang hat. Es kann seine eigenen Werte aktualisieren. Änderungen an Wert, Einheit oder Datum über die Wertetabelle schützen den betreffenden Datensatz bei allen Importen. Gelöschte Datensätze können bei einer erneuten Übertragung wiederkehren. Historische Einträge ohne Herkunftsangabe erhalten die Quelle erst bei der nächsten Übernahme.
 
 ### Wie die Zusammenhänge berechnet werden
 

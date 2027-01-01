@@ -3,6 +3,8 @@
     "version": "0.7",
     "date": "2027-01-01",
     "items": [
+      "Unter Konto und Daten kannst du Geräteschlüssel für Health Auto Export verwalten und die letzten 30 Importe prüfen.",
+      "Korrigierte Tageswerte und Werte eines bevorzugten Geräts sind vor Überschreiben durch andere Importe geschützt.",
       "Die Verwaltung zeigt Serverlaufzeit, freien Speicher, Datenbankstatus und wartende Wiederherstellungen.",
       "Einnahmen zeigen Medikament und Dosis und lassen sich ändern oder löschen.",
       "Ein falscher Apple-Tageswert lässt sich in der Wertetabelle löschen.",
