@@ -95,7 +95,7 @@ export default function App() {
     'werte/schilddruese': () => <Schilddruese key={theme} refreshKey={refresh} onChange={bump} />,
     'werte/zusammenhaenge': () => <Zusammenhaenge key={refresh} />,
     'werte/befinden': () => <Checkin key={theme} history refreshKey={refresh} />,
-    'longevity/': () => <BiologischesAlter key={theme} refreshKey={refresh} />,
+    'longevity/': () => <BiologischesAlter key={theme} refreshKey={refresh} onChange={bump} />,
     'longevity/fitness': () => <Fitness key={`${theme}-${refresh}`} />,
     'longevity/vergleich': () => <VorherNachher refreshKey={refresh} />,
     'akte/': () => <Ueberblick part="historie" refreshKey={refresh} onChange={bump} />,

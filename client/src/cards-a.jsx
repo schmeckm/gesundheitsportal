@@ -223,28 +223,33 @@ export function Einnahme({ onSaved, refreshKey, history = false }) {
 // ---- Profil ----
 export function Profil({ onSaved }) {
   const [height, setHeight] = useState('');
+  const [birth, setBirth] = useState('');
   const [status, setStatus] = useState('');
   useEffect(() => {
-    api('/api/profile').then((p) => p.height_cm && setHeight(String(p.height_cm))).catch(() => {});
+    api('/api/profile').then((p) => { setHeight(p.height_cm || ''); setBirth(p.birth_date || ''); }).catch(() => {});
   }, []);
 
-  async function save() {
+  async function save(e) {
+    e.preventDefault();
     try {
-      await put('/api/profile', { height_cm: Number(height) });
-      setStatus('Größe gespeichert.');
-      onSaved?.(); // der BMI hängt davon ab
-    } catch (e) {
-      setStatus('Fehler: ' + e.message);
+      await put('/api/profile', { birth_date: birth, ...(height && { height_cm: Number(height) }) });
+      setStatus('Gespeichert.');
+      onSaved?.(); // BMI und biologisches Alter hängen davon ab
+    } catch (err) {
+      setStatus('Fehler: ' + err.message);
     }
   }
 
   return (
     <Card title="Profil" icon={<Ruler size={16} />}>
-      <div className="row">
-        <input className="input grow" type="number" min="100" max="230" placeholder="Größe in cm" value={height} onChange={(e) => setHeight(e.target.value)} />
-        <button className="btn" onClick={save}>Speichern</button>
-      </div>
-      <div className="status">{status}</div>
+      <form onSubmit={save}>
+        <label className="field"><span>Grösse in cm, für den BMI</span>
+          <input className="input" type="number" min="100" max="230" step="any" value={height} onChange={(e) => setHeight(e.target.value)} /></label>
+        <label className="field"><span>Geburtsdatum, für das biologische Alter</span>
+          <input className="input" type="date" min="1900-01-01" autoComplete="bday" value={birth} onChange={(e) => setBirth(e.target.value)} /></label>
+        <button className="btn primary">Speichern</button>
+        <div className="status" role="status">{status}</div>
+      </form>
     </Card>
   );
 }
