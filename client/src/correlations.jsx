@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { GitCompareArrows } from 'lucide-react';
 import { api, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
+import { Formel } from './formula.jsx';
 
 const pair = (p) => `${p.a} und ${p.b}`;
 const spanne = ([von, bis]) => `95-%-Bereich ${von.toFixed(2)} bis ${bis.toFixed(2)}`;
@@ -39,10 +40,11 @@ export function Zusammenhaenge() {
                   <p>{f.text}</p>
                   {f.note && <p>{f.note}</p>}
                   <p className="muted small">{tage(f.days)} · Belastbarkeit {f.reliability} · Zusammenhang {f.strength} (r = {f.r.toFixed(2)}, {spanne(f.range)})</p>
+                  <Formel id="zusammenhang" name={pair(f)} values={[['Gemeinsame Tage', f.days], ['Verglichen', f.lag ? 'mit dem Folgetag' : 'am gleichen Tag'], ['Geprüfte Vergleiche insgesamt', d.tests]]} calc={`r = ${f.r.toFixed(2)}\n${spanne(f.range)}`} />
                 </li>
               ))}
             </ul>
-          ) : <p>{d.none.length ? 'In deinen Tageswerten ist bisher kein belastbarer Zusammenhang zu erkennen.' : 'Noch zu wenige gemeinsame Tage für eine Aussage.'}</p>}
+          ) : <p>{d.none.length ? 'In deinen Tageswerten ist bisher kein belastbarer Zusammenhang zu erkennen.' : 'Noch zu wenige gemeinsame Tage für eine Aussage.'} <Formel id="zusammenhang" /></p>}
           {d.none.length > 0 && (
             <details className="corr-more">
               <summary>Kein Zusammenhang erkennbar ({d.none.length})</summary>
@@ -55,24 +57,14 @@ export function Zusammenhaenge() {
               {d.too_few.map((p) => <div key={pair(p)}>{pair(p)} · {tage(p.days)}</div>)}
             </details>
           )}
-          {d.tests > 0 && (
-            <details className="corr-more">
-              <summary>Wie wird gerechnet?</summary>
-              <div>
-                Geprüft wurden {d.tests} Vergleiche, am gleichen Tag und am Folgetag. Bei so vielen Vergleichen passt immer etwas zufällig zusammen,
-                deshalb erscheint oben nur, was eine entsprechend strenge Schwelle schafft. Der genannte Unterschied vergleicht das Drittel der Tage
-                mit den höchsten Werten mit dem Drittel mit den tiefsten. r reicht von −1 bis 1, bei 0 gibt es keinen Zusammenhang.
-                Der 95-%-Bereich zeigt, wie unsicher r ist: je breiter, desto unsicherer.
-              </div>
-            </details>
-          )}
         </>
       )}
       {labor.length > 0 && (
         <details className="corr-more">
           <summary>Laborwerte und Apple-Daten der Woche davor ({labor.length})</summary>
           <p className="muted">Wenige Messungen, deshalb schwach belastbar: Auch ein hohes r ist hier oft Zufall.</p>
-          {labor.map((c) => <div key={c.laborwert + c.apple}>{c.laborwert} und {c.apple} · {c.paare} Messungen · r = {c.korrelation.toFixed(2)}, {spanne(c.bereich_95)}</div>)}
+          {labor.map((c) => <div key={c.laborwert + c.apple}>{c.laborwert} und {c.apple} · {c.paare} Messungen · r = {c.korrelation.toFixed(2)}, {spanne(c.bereich_95)}{' '}
+            <Formel id="zusammenhang-labor" name={`${c.laborwert} und ${c.apple}`} values={[['Messungen', c.paare]]} calc={`r = ${c.korrelation.toFixed(2)}\ntanh( artanh(${c.korrelation.toFixed(2)}) ± 1.96 ÷ √(${c.paare} − 3) ) = ${c.bereich_95.map((v) => v.toFixed(2)).join(' bis ')}`} /></div>)}
         </details>
       )}
       {offen.size > 0 && (

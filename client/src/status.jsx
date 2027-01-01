@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { ChartLine } from 'lucide-react';
 import { api } from './api.js';
 import { headline } from './status-text.js';
+import { Formel, VerlaufFormel } from './formula.jsx';
 import './status.css';
 
 const num = (n) => n.toLocaleString('de-CH', { maximumFractionDigits: Math.abs(n) < 100 ? 1 : 0 });
 const UNIT = { count: '', h: 'Std.' };
 
-// Kennwert als Ring: grosse Zahl, kleine Einheit. share = gefüllter Anteil des Rings
-export function Kennwert({ name, value, unit, note, share = 1, tone }) {
+// Kennwert als Ring: grosse Zahl, kleine Einheit. share = gefüllter Anteil des Rings, help = Hilfe mit Formel
+export function Kennwert({ name, value, unit, note, share = 1, tone, help }) {
   const r = 45;
   const len = 2 * Math.PI * r;
   return (
@@ -23,6 +24,7 @@ export function Kennwert({ name, value, unit, note, share = 1, tone }) {
       </div>
       <b>{name}</b>
       <span className="small muted">{note}</span>
+      {help}
     </li>
   );
 }
@@ -46,9 +48,10 @@ export function Gesamtstatus({ refreshKey }) {
       {g?.aktualisiert && <p className="small muted state-detail">Daten zuletzt aktualisiert am {new Date(g.aktualisiert).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}</p>}
       {(g?.bewertet > 0 || course.length > 0) && (
         <ul className="kpis">
-          {g.bewertet > 0 && <Kennwert name="Laborwerte" value={g.im_bereich} unit={`von ${g.bewertet}`} note="im Referenzbereich" share={g.im_bereich / g.bewertet} tone={g.ausserhalb.length ? 'gelb' : 'gruen'} />}
+          {g.bewertet > 0 && <Kennwert name="Laborwerte" value={g.im_bereich} unit={`von ${g.bewertet}`} note="im Referenzbereich" share={g.im_bereich / g.bewertet} tone={g.ausserhalb.length ? 'gelb' : 'gruen'}
+            help={<Formel id="gesamtstatus" values={[['Im Referenzbereich', g.im_bereich], ['Mit Referenzbereich', g.bewertet]]} calc={`${g.im_bereich} von ${g.bewertet} im Bereich`} />} />}
           {course.map((a) => (
-            <Kennwert key={a.parameter} name={a.parameter} value={num(a.verlauf.letzte_7_tage)} unit={UNIT[a.einheit] ?? a.einheit} note={a.verlauf.weicht_ab ? 'weicht ab' : 'wie üblich'} tone={a.verlauf.weicht_ab ? 'gelb' : 'gruen'} />
+            <Kennwert key={a.parameter} name={a.parameter} value={num(a.verlauf.letzte_7_tage)} unit={UNIT[a.einheit] ?? a.einheit} note={a.verlauf.weicht_ab ? 'weicht ab' : 'wie üblich'} tone={a.verlauf.weicht_ab ? 'gelb' : 'gruen'} help={<VerlaufFormel a={a} />} />
           ))}
         </ul>
       )}

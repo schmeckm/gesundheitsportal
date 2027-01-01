@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Coins, X } from 'lucide-react';
 import { api, fmtDate, put } from './api.js';
+import { Formel } from './formula.jsx';
 import './accounts.css';
 import './ai-costs.css';
 
@@ -51,7 +52,7 @@ export function KiKosten({ onClose }) {
       {data && (
         <>
           <p className="costs-total">{usd(data.spent)}</p>
-          <p className="muted">geschätzt für {monthName(data.month)}{data.limit != null && `, Grenze ${usd(data.limit)}`}</p>
+          <p className="muted">geschätzt für {monthName(data.month)}{data.limit != null && `, Grenze ${usd(data.limit)}`} <Formel id="ki-kosten" /></p>
           {data.limit != null && <div className={`costs-bar${reached ? ' full' : ''}`} aria-hidden="true"><span style={{ width: `${Math.min(100, (data.spent / data.limit) * 100)}%` }} /></div>}
           {reached && <p><b>Die Grenze ist erreicht.</b> Neue KI-Aufrufe warten bis zum nächsten Monat oder bis du die Grenze änderst. Hochgeladene Befunde bleiben gespeichert.</p>}
 

@@ -118,6 +118,8 @@ export function bmiSeries(series, heightCm) {
     unit: 'kg/m²',
     derived: true,
     ...(weight.daily && { daily: true }),
+    // Für die Hilfe mit Formel: die Zahlen hinter dem letzten Punkt
+    basis: { day: weight.points.at(-1).day, gewicht: weight.points.at(-1).value, groesse_cm: Number(heightCm) },
     points: weight.points.map((p) => ({ day: p.day, value: Math.round((p.value / (m * m)) * 10) / 10 })),
   };
 }
