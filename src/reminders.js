@@ -93,10 +93,10 @@ export function appointmentText(list, now = new Date()) {
 
 const setProfile = db.prepare('INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value');
 
-// Montag dieser Woche, sobald es dort 8 Uhr war
+// Sonntag dieser Woche, sobald es dort 8 Uhr war. Dann ist auch der Wochenrückblick fertig.
 export function weekKey(now = new Date()) {
   const [day, time] = localNow(now).split(' ');
-  const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Montag
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 = Sonntag
   return weekday === 0 && time < FROM_HOUR ? null : addDays(day, -weekday);
 }
 
@@ -113,8 +113,8 @@ export async function tick(countReminders, now = new Date()) {
     const week = weekKey(now);
     if (week && db.prepare("SELECT value FROM profile WHERE key = 'last_weekly'").get()?.value !== week) {
       const sent = await notify(countReminders()
-        ? 'Gesundheitsportal: Wochenauswertung ist bereit und es gibt offene Erinnerungen. Bitte Portal öffnen.'
-        : 'Gesundheitsportal: Wochenauswertung ist bereit. Bitte Portal öffnen.');
+        ? 'Gesundheitsportal: Dein Wochenrückblick ist bereit und es gibt offene Erinnerungen. Bitte Portal öffnen.'
+        : 'Gesundheitsportal: Dein Wochenrückblick ist bereit. Bitte Portal öffnen.');
       if (sent) setProfile.run('last_weekly', week);
     }
   } catch (err) {

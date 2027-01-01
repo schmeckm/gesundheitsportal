@@ -31,6 +31,8 @@ import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } fro
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
+import { goalsRouter } from './goals.js';
+import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
 import { beforeAfter, readChoice } from './before-after.js';
 import { backupReminder } from './backup-status.js';
@@ -790,6 +792,8 @@ const REPORTS_PROMPT = `
 app.use('/api', reportsRouter);
 app.use('/api', remindersRouter);
 app.use('/api', todoRouter);
+app.use('/api', goalsRouter);
+app.use('/api', weekReviewRouter);
 
 app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   const message = String(req.body?.message || '').slice(0, 2000);
@@ -1480,7 +1484,7 @@ function chronology() {
   };
 }
 
-// ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Montag 8 Uhr ----
+// ---- Telegram-Hinweise nach Uhrzeit: Termine am Vortag, Wochenhinweis ab Sonntag 8 Uhr ----
 const runTick = () => asPerson(OWNER, () => tick(() => reminders().length));
 setTimeout(runTick, 20 * 1000);
 setInterval(runTick, 15 * 60 * 1000);

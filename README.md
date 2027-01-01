@@ -66,6 +66,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Medikamente und Einnahmezeiten erfassen.
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
+- Persönliche Ziele für Gewicht, Schritte, Schlaf und Training mit Fortschritt auf der Übersicht. Die Zahlen wählst du selbst. Rechenregeln: `src/goals.js`.
+- Wochenrückblick: jeden Sonntag, was sich bei Schlaf, Bewegung, Gewicht und Befinden gegenüber der Woche davor verändert hat. Ein neuer Rückblick steht im To-do, bis du ihn öffnest. Ziele und Rückblick gehen nicht an die Anthropic-API. Rechenregeln: `src/week-review.js`.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Helle Oberfläche als Standard, dunkle Ansicht im Benutzermenü. Alle Farben stehen in `client/src/styles.css`.
 - Biologisches Alter nach der veröffentlichten Formel PhenoAge (Levine et al. 2018) aus neun Blutwerten derselben Blutentnahme und dem Alter an diesem Tag, mit Verlauf. Fehlt ein Wert oder ist er ungenau, rechnet das Portal nicht und nennt ihn für den nächsten Bluttest. Ein grober Schätzwert, keine ärztliche Beurteilung. Die Auswertung geht nicht an die Anthropic-API. Rechenregeln: `src/phenoage.js`.
@@ -85,8 +87,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 
 | Bereich | Inhalt |
 | --- | --- |
-| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
-| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
+| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Ziele, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
+| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden, Wochenrückblick |
 | Longevity | Biologisches Alter, Fitness, Vorher und nachher |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Notfallblatt, Zeitachse, Änderungen |
@@ -352,7 +354,7 @@ Freiwillig. Ohne Telegram funktioniert alles andere genauso, die Erinnerungen st
 
 - bei neuen Werten ausserhalb des Referenzbereichs, eine pro Befund oder Eingabe,
 - am Tag vor einem Termin oder einer Kontrolle, ab 8 Uhr,
-- einmal pro Woche ab Montag, 8 Uhr,
+- einmal pro Woche ab Sonntag, 8 Uhr, wenn der Wochenrückblick bereit ist,
 - wenn das Backup fehlschlägt.
 
 Bei Terminen stehen Tag und Uhrzeit darin, aber nie Werte, Bezeichnungen, Notizen oder Diagnosen. War der Rechner aus, holt das Portal Termin- und Wochenhinweise nach dem Start nach, solange sie noch aktuell sind.
