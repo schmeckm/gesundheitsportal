@@ -2,12 +2,14 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
+import { migrate, prepare } from './migrations.js';
 
 const dbPath = process.env.DB_PATH || './data/health.db';
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 export const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
+const schema = prepare(db, dbPath);
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS documents (
@@ -457,6 +459,8 @@ if (!columnsOf('ai_settings').includes('daily_questions')) db.exec('ALTER TABLE 
 // Leer bei Aufrufen aus der Zeit davor und bei gelöschten Konten
 if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');
 db.exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_account ON ai_usage(account_id, at)');
+
+migrate(db, schema);
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {
