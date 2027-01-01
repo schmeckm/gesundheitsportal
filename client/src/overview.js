@@ -26,7 +26,7 @@ function average(points, keyOf) {
   return [...groups].map(([day, [sum, n]]) => ({ day, value: sum / n }));
 }
 const monthStart = (day) => `${day.slice(0, 7)}-01`;
-function weekStart(day) {
+export function weekStart(day) {
   const ms = toMs(day);
   return new Date(ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
 }
