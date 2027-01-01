@@ -24,6 +24,8 @@
   --state-warn: #d97706; --state-warn-tint: #f0b968;
   --state-low: #a8507a; --state-low-tint: #dda6be;
   --state-none: #a3abbf; --state-none-tint: #ccd2df;
+  /* Bewertung mit Wort: gut, grenzwertig, auffällig */
+  --rate-good: #dcfce7; --rate-good-text: #166534; --rate-edge: #fde047; --rate-edge-text: #422006; --rate-out: #c2410c; --rate-out-text: #fff;
 
   /* Texte von Dr. Assistant und eigene Fragen */
   --info-soft: #f1f5ff; --info-line: #dbe4ff; --code: #e6ecfb; --mine: #eef1f8;
@@ -50,6 +52,7 @@
   --state-warn: #e0912f; --state-warn-tint: #b9833c;
   --state-low: #cf7aa2; --state-low-tint: #a9648a;
   --state-none: #6d7894; --state-none-tint: #56607a;
+  --rate-good: #14532d; --rate-good-text: #bbf7d0; --rate-edge: #facc15; --rate-edge-text: #422006; --rate-out: #fb923c; --rate-out-text: #431407;
   --info-soft: #1e2840; --info-line: #35425f; --code: #2a3550; --mine: #28324a;
   --grid: #273045; --band: #2dd4bf2b; --band-edge: #2dd4bf80; --ref: #7c8aa5; --neutral: #9aa8c0;
   --amber: #fbbf24; --orange: #fb923c; --pink: #fb7185; --slate: #cbd5e1;
