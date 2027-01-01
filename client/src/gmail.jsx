@@ -13,7 +13,17 @@ function takeReturn() {
   return { code: q.get('code'), state: q.get('state'), error: q.get('error') };
 }
 let returned = takeReturn();
-export const cameFromGoogle = !!returned;
+// Welches Fenster vor der Anmeldung offen war: 'import', 'send' oder null
+export const cameFromGoogle = returned && (returned.state?.startsWith('send.') ? 'send' : 'import');
+
+export async function finishGoogle() {
+  const back = returned;
+  returned = null;
+  if (back?.error) throw new Error(back.error === 'access_denied' ? 'Du hast die Anmeldung bei Google abgebrochen.' : `Google meldet: ${back.error}`);
+  if (back?.code) await post('/api/gmail/connect', { code: back.code, state: back.state });
+}
+export const startGoogle = async (send) => { window.location.assign((await post('/api/gmail/login', { send })).url); };
+export const GETRENNT = 'Im Portal getrennt. Google hat den Widerruf nicht bestätigt, bitte entferne den Zugriff auch in deinem Google-Konto unter «Verbindungen zu Drittanbietern».';
 
 const mb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const keyOf = (f) => `${f.message_id}/${f.part_id}`;
@@ -30,12 +40,9 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
 
   useEffect(() => {
     ref.current.showModal();
-    const back = returned;
-    returned = null;
     (async () => {
       try {
-        if (back?.error) setError(back.error === 'access_denied' ? 'Du hast die Anmeldung bei Google abgebrochen.' : `Google meldet: ${back.error}`);
-        else if (back?.code) await post('/api/gmail/connect', { code: back.code, state: back.state });
+        await finishGoogle();
       } catch (e) {
         setError(e.message);
       }
@@ -61,10 +68,10 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
     }
   }
 
-  const connect = () => run(async () => { window.location.assign((await post('/api/gmail/login', {})).url); });
+  const connect = () => run(() => startGoogle(false));
   const disconnect = () => run(async () => {
     const r = await post('/api/gmail/disconnect', {});
-    setNote(r.revoked ? 'Verbindung getrennt.' : 'Im Portal getrennt. Google hat den Widerruf nicht bestätigt, bitte entferne den Zugriff auch in deinem Google-Konto unter «Verbindungen zu Drittanbietern».');
+    setNote(r.revoked ? 'Verbindung getrennt.' : GETRENNT);
     await load();
   });
   const forget = () => run(async () => { await api('/api/gmail/client', { method: 'DELETE' }); await load(); });
@@ -83,20 +90,20 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
         <>
           {acc.expired && <p>Die Anmeldung bei Google gilt nicht mehr. Verbinde dein Konto neu.</p>}
           <ul className="gmail-points">
-            <li>Das Portal bekommt nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
+            <li>Das Portal bekommt dafür nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
             <li>Gesucht wird nur nach Mails mit PDF- oder Bildanhang, die nach Befund aussehen. Den Mailtext ruft das Portal nicht ab.</li>
             <li>Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
           </ul>
           <div className="row">
             <button className="btn primary" onClick={connect}>Mit Google verbinden</button>
-            <button className="btn" onClick={forget}>Zugangsdaten löschen</button>
+            {!acc.send && <button className="btn" onClick={forget}>Zugangsdaten löschen</button>}
           </div>
         </>
       )}
       {acc?.connected && (
         <>
           <div className="gmail-account small">
-            <span>Verbunden{acc.email ? ` mit ${acc.email}` : ''}, nur Lesezugriff</span>
+            <span>Verbunden{acc.email ? ` mit ${acc.email}` : ''}, {acc.send ? 'Lesen und Senden' : 'nur Lesezugriff'}</span>
             <button className="btn" onClick={disconnect} disabled={locked}><Unplug size={15} /> Trennen</button>
           </div>
           <Treffer run={run} locked={locked} setLocked={setLocked} onDone={onDone} onReview={onReview} onOrnament={onOrnament} />
@@ -107,7 +114,7 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
 }
 
 // ---- Einmalige Einrichtung ----
-function Setup({ onSave }) {
+export function Setup({ onSave }) {
   const [f, setF] = useState({ client_id: '', client_secret: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const link = (href, text) => <a className="link" href={href} target="_blank" rel="noreferrer">{text} <ExternalLink size={13} /></a>;
@@ -115,7 +122,7 @@ function Setup({ onSave }) {
     <form onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
       <p>Einmalig brauchst du einen eigenen Zugang bei Google. Er gilt nur für dein eigenes Konto.</p>
       <ol className="gmail-steps">
-        <li>{link('https://console.cloud.google.com/auth/overview/personal?clientType=web', 'Persönlichen Modus bei Google öffnen')} und mit dem Konto anmelden, in dem deine Befunde liegen.</li>
+        <li>{link('https://console.cloud.google.com/auth/overview/personal?clientType=web', 'Persönlichen Modus bei Google öffnen')} und mit dem Konto anmelden, das du für deine Befunde und E-Mails nutzt.</li>
         <li>Anwendungstyp «Webanwendung» wählen, den Haken für KI-Agenten entfernen und als autorisierte Weiterleitungs-URI genau das eintragen: <code>{window.location.origin}/gmail</code></li>
         <li>Client-ID und Clientschlüssel hier einfügen. Google zeigt den Schlüssel nur dieses eine Mal.</li>
         <li>Im selben Projekt die {link('https://console.cloud.google.com/apis/library/gmail.googleapis.com', 'Gmail-API aktivieren')}.</li>

@@ -4,7 +4,7 @@ import { api, post } from './api.js';
 import './accounts.css';
 
 // Reihenfolge und Namen wie auf der Druckseite
-const SECTIONS = [
+export const SECTIONS = [
   ['historie', 'Krankheitshistorie'], ['medikamente', 'Medikamente'], ['auffaellig', 'Auffälligkeiten'], ['labor', 'Laborwerte im Verlauf'], ['schilddruese', 'Jostel-TSH-Index'],
   ['zeitachse', 'Zeitachse'], ['fragen', 'Offene Fragen'], ['checkin', 'Stimmung, Energie und Schlaf'],
 ];

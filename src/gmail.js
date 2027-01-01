@@ -1,11 +1,13 @@
-// Import von Befunden aus Gmail. Zugriff nur lesend, Zugangsdaten verschlüsselt in der Datenbank.
+// Gmail: Befunde importieren (nur lesen) und Berichte an Praxen senden (practices.js). Beides braucht eine eigene Erlaubnis. Zugangsdaten verschlüsselt in der Datenbank.
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 
-const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+const READ = 'https://www.googleapis.com/auth/gmail.readonly';
+const SEND = 'https://www.googleapis.com/auth/gmail.send'; // nur senden, kein Blick ins Postfach
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const SEND_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -20,7 +22,7 @@ export class GmailError extends Error {
   }
 }
 
-// ---- Zugangsdaten der angemeldeten Person: { client_id, client_secret, refresh_token, email, expired } ----
+// ---- Zugangsdaten der angemeldeten Person: { client_id, client_secret, refresh_token, email, expired, scopes } ----
 function load() {
   const row = db.prepare('SELECT data FROM gmail_account').get();
   if (!row) return {};
@@ -34,6 +36,8 @@ function save(data) {
   db.prepare('INSERT INTO main.gmail_account (data, person_id) VALUES (?, person()) ON CONFLICT(person_id) DO UPDATE SET data = excluded.data')
     .run(encrypt(Buffer.from(JSON.stringify(data))));
 }
+// Verbindungen aus der Zeit vor dem Versand haben keine scopes und durften nur lesen
+const allowed = (acc, scope) => !!acc.refresh_token && (acc.scopes || [READ]).includes(scope);
 const log = (field) => db.prepare("INSERT INTO main.audit_log (entity, parameter, field, source, person_id) VALUES ('gmail', 'Gmail', ?, 'manuell', person())").run(field);
 
 // user ist ab hier die Personen-Kennung. Zugriffstoken gelten rund eine Stunde und bleiben nur im Arbeitsspeicher
@@ -41,9 +45,9 @@ const access = new Map();
 // Laufende Anmeldungen: state -> { user, verifier, redirect, expires }
 const pending = new Map();
 
-async function google(url, opts = {}) {
+async function google(url, opts = {}, timeout = 60_000) {
   try {
-    const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(60_000) });
+    const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(timeout) });
     return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
   } catch {
     throw new GmailError(502, 'Google ist gerade nicht erreichbar. Bitte später nochmal versuchen.');
@@ -52,11 +56,11 @@ async function google(url, opts = {}) {
 
 const form = (params) => ({ method: 'POST', body: new URLSearchParams(params) });
 
-async function accessToken(user) {
+async function accessToken(user, scope = READ) {
+  const acc = load();
+  if (!allowed(acc, scope)) throw new GmailError(409, scope === SEND ? 'Der Versand über Gmail ist nicht eingerichtet.' : 'Gmail ist nicht verbunden.');
   const cached = access.get(user);
   if (cached && cached.expires > Date.now()) return cached.token;
-  const acc = load();
-  if (!acc.refresh_token) throw new GmailError(409, 'Gmail ist nicht verbunden.');
   const r = await google(TOKEN_URL, form({
     client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: acc.refresh_token, grant_type: 'refresh_token',
   }));
@@ -86,15 +90,33 @@ async function gmail(user, path, params = {}) {
   const url = `${API}${path}?${new URLSearchParams(params)}`;
   const r = await google(url, { headers: { authorization: `Bearer ${await accessToken(user)}` } });
   if (r.ok) return r.body;
+  throw apiError(user, r);
+}
+
+function apiError(user, r) {
   const reason = r.body.error?.errors?.[0]?.reason || r.body.error?.status;
   if (r.status === 401) {
     access.delete(user);
-    throw new GmailError(409, 'Google hat den Zugriff abgelehnt. Bitte nochmal versuchen oder neu verbinden.');
+    return new GmailError(409, 'Google hat den Zugriff abgelehnt. Bitte nochmal versuchen oder neu verbinden.');
   }
-  if (r.status === 429 || /rateLimitExceeded/i.test(reason)) throw new GmailError(429, 'Zu viele Abfragen bei Google. Bitte eine Minute warten.');
-  if (reason === 'accessNotConfigured') throw new GmailError(409, 'Die Gmail-API ist in deinem Google-Projekt noch nicht aktiviert (Anleitung, Schritt 1). Nach dem Aktivieren kann es ein paar Minuten dauern.');
-  if (r.status === 404) throw new GmailError(404, 'Diese Mail gibt es in Gmail nicht mehr.');
-  throw new GmailError(502, `Gmail meldet einen Fehler (${reason || r.status}).`);
+  if (r.status === 429 || /rateLimitExceeded/i.test(reason)) return new GmailError(429, 'Zu viele Abfragen bei Google. Bitte eine Minute warten.');
+  if (reason === 'accessNotConfigured') return new GmailError(409, 'Die Gmail-API ist in deinem Google-Projekt noch nicht aktiviert (Anleitung, Schritt 1). Nach dem Aktivieren kann es ein paar Minuten dauern.');
+  if (r.status === 404) return new GmailError(404, 'Diese Mail gibt es in Gmail nicht mehr.');
+  return new GmailError(502, `Gmail meldet einen Fehler (${reason || r.status}).`);
+}
+
+// Eine fertige Mail verschicken. err.unclear = Google hat nicht eindeutig geantwortet, die Mail kann trotzdem raus sein.
+export async function sendMail(user, message) {
+  const authorization = `Bearer ${await accessToken(user, SEND)}`;
+  const r = await google(SEND_URL, { method: 'POST', headers: { authorization, 'content-type': 'message/rfc822' }, body: message }, 180_000).catch(() => ({ status: 504 }));
+  if (r.ok) return;
+  if (r.status < 500) throw apiError(user, r);
+  throw Object.assign(new GmailError(502, 'Google hat den Versand nicht bestätigt. Die E-Mail kann trotzdem angekommen sein. Bitte zuerst in Gmail unter «Gesendet» nachsehen, bevor du es nochmal versuchst.'), { unclear: true });
+}
+
+// Adresse aus der Anmeldung. Kommt direkt von Google über https, deshalb ohne Prüfung der Unterschrift.
+function emailOf(idToken) {
+  try { return JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url')).email; } catch { return undefined; }
 }
 
 // ---- Suche ----
@@ -194,7 +216,7 @@ export function gmailRoutes(app, storeAndRead) {
 
   app.get('/api/gmail', (req, res) => {
     const acc = load();
-    res.json({ configured: !!acc.client_id, connected: !!acc.refresh_token, email: acc.refresh_token ? acc.email : null, expired: !!acc.expired });
+    res.json({ configured: !!acc.client_id, connected: allowed(acc, READ), send: allowed(acc, SEND), email: acc.refresh_token ? acc.email : null, expired: !!acc.expired });
   });
 
   app.put('/api/gmail/client', json, (req, res) => {
@@ -213,7 +235,8 @@ export function gmailRoutes(app, storeAndRead) {
     res.json({ ok: true });
   });
 
-  // Anmeldung beginnen: liefert die Adresse der Google-Seite
+  // Anmeldung beginnen: liefert die Adresse der Google-Seite. { send: true } fragt nach dem Senden statt nach dem Lesen.
+  // Eine schon erteilte Erlaubnis wird mit angefragt, sonst ginge sie verloren.
   app.post('/api/gmail/login', json, (req, res) => {
     const acc = load();
     if (!acc.client_id) return res.status(409).json({ error: 'Zuerst die Zugangsdaten eintragen.' });
@@ -223,13 +246,16 @@ export function gmailRoutes(app, storeAndRead) {
       return res.status(400).json({ error: 'Google erlaubt die Anmeldung nur, wenn das Portal über https oder über localhost geöffnet ist.' });
     }
     for (const [k, v] of pending) if (v.expires < Date.now()) pending.delete(k);
-    const state = crypto.randomBytes(32).toString('base64url');
+    const send = req.body?.send === true;
+    const scopes = [READ, SEND].filter((s) => s === (send ? SEND : READ) || allowed(acc, s));
+    // Der Vorsatz sagt der Oberfläche nach der Rückkehr, welches Fenster offen war
+    const state = (send ? 'send.' : '') + crypto.randomBytes(32).toString('base64url');
     const verifier = crypto.randomBytes(32).toString('base64url');
     const redirect = `${origin.origin}/gmail`;
-    pending.set(state, { user: req.person, verifier, redirect, expires: Date.now() + 15 * 60 * 1000 });
+    pending.set(state, { user: req.person, send, verifier, redirect, expires: Date.now() + 15 * 60 * 1000 });
     res.json({
       url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-        client_id: acc.client_id, redirect_uri: redirect, response_type: 'code', scope: SCOPE, state,
+        client_id: acc.client_id, redirect_uri: redirect, response_type: 'code', scope: [...scopes, ...(send ? ['openid', 'email'] : [])].join(' '), state,
         access_type: 'offline', prompt: 'consent',
         code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
       })}`,
@@ -240,23 +266,26 @@ export function gmailRoutes(app, storeAndRead) {
   app.post('/api/gmail/connect', json, route(async (req, res) => {
     const p = pending.get(String(req.body?.state || ''));
     pending.delete(String(req.body?.state || ''));
-    if (!p || p.user !== req.person || p.expires < Date.now()) throw new GmailError(400, 'Diese Anmeldung ist abgelaufen. Bitte nochmal auf «Mit Google verbinden» klicken.');
+    if (!p || p.user !== req.person || p.expires < Date.now()) throw new GmailError(400, 'Diese Anmeldung ist abgelaufen. Bitte nochmal versuchen.');
     const acc = load();
     const r = await google(TOKEN_URL, form({
       client_id: acc.client_id || '', client_secret: acc.client_secret || '', code: String(req.body?.code || ''),
       code_verifier: p.verifier, grant_type: 'authorization_code', redirect_uri: p.redirect,
     }));
     if (!r.ok) throw tokenError(r);
-    if (!String(r.body.scope || '').split(' ').includes(SCOPE) || !r.body.refresh_token) {
-      throw new GmailError(400, 'Google hat keinen Lesezugriff auf Gmail erteilt. Bitte nochmal verbinden und den Haken bei Gmail setzen.');
+    const granted = String(r.body.scope || '').split(' ');
+    if (!granted.includes(p.send ? SEND : READ) || !r.body.refresh_token) {
+      throw new GmailError(400, `Google hat ${p.send ? 'das Senden über' : 'keinen Lesezugriff auf'} Gmail ${p.send ? 'nicht erlaubt' : 'erteilt'}. Bitte nochmal verbinden und den Haken bei Gmail setzen.`);
     }
     // Erst speichern, dann die Adresse abfragen: Ist die Gmail-API noch nicht aktiv, bleibt die Verbindung bestehen
     remember(req.person, r.body);
-    const next = { client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: r.body.refresh_token };
+    const next = { client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: r.body.refresh_token, scopes: [READ, SEND].filter((s) => granted.includes(s)), email: emailOf(r.body.id_token) };
     save(next);
     log('verbunden');
-    const profile = await gmail(req.person, '/profile', { fields: 'emailAddress' });
-    save({ ...next, email: profile.emailAddress });
+    if (!next.email && allowed(next, READ)) { // nur mit Senderecht gibt Google das Profil nicht heraus
+      const profile = await gmail(req.person, '/profile', { fields: 'emailAddress' });
+      save({ ...next, email: profile.emailAddress });
+    }
     res.json({ ok: true });
   }));
 

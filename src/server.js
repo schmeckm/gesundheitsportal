@@ -14,6 +14,7 @@ import { accountRoutes } from './accounts.js';
 import { aiCostRoutes, AiLimitError } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
+import { practiceRoutes } from './practices.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN, TRUST_PROXY } from './config.js';
 import { securityHeaders, blockForeign, attemptLimiter } from './protection.js';
@@ -404,6 +405,7 @@ app.post('/api/documents/pages', (req, res, next) => {
   await storeAndRead({ buffer: merged.pdf, mimetype: 'application/pdf', originalname: `${name} (${files.length} Dateien).pdf`, print: fingerprint(Buffer.from(prints.join())) }, res);
 });
 gmailRoutes(app, storeAndRead);
+practiceRoutes(app, { chronology: () => chronology(), originals });
 
 const scanPath = (doc) => doc.stored_path || path.join(SCAN_DIR, `${doc.id}.enc`);
 const readScan = (doc) => decrypt(fs.readFileSync(scanPath(doc)));
@@ -591,23 +593,28 @@ app.put('/api/documents/:id/thumb', express.raw({ type: 'image/jpeg', limit: '20
 
 // ---- Originale als ein PDF: { "ids": [3, 1] }, Reihenfolge wie angegeben ----
 const EXPORT_MAX_MB = 150; // alles liegt dabei im Arbeitsspeicher
+function originals(ids) {
+  const seen = new Set();
+  const docs = ids.map((id) => db.prepare('SELECT id, stored_path, origin FROM documents WHERE id = ?').get(id)).filter((d) => {
+    // Befunde aus einem Ornament-Export teilen sich dieselbe Datei, sie gehört nur einmal ins PDF
+    if (d?.origin !== 'ornament') return d;
+    const print = fingerprint(readScan(d));
+    return !seen.has(print) && seen.add(print);
+  });
+  const bytes = docs.reduce((n, d) => n + (fs.statSync(scanPath(d), { throwIfNoEntry: false })?.size || 0), 0);
+  return { bytes, docs: docs.map((d) => ({ id: d.id, read: () => readScan(d) })) };
+}
+
 app.post('/api/documents/export', express.json({ limit: '20kb' }), async (req, res) => {
   const ids = idList(req.body);
   if (!ids) return res.status(400).json({ error: 'Keine gültige Auswahl' });
   try {
-    const seen = new Set();
-    const docs = ids.map((id) => db.prepare('SELECT id, stored_path, origin FROM documents WHERE id = ?').get(id)).filter((d) => {
-      // Befunde aus einem Ornament-Export teilen sich dieselbe Datei, sie gehört nur einmal ins PDF
-      if (d?.origin !== 'ornament') return d;
-      const print = fingerprint(readScan(d));
-      return !seen.has(print) && seen.add(print);
-    });
+    const { docs, bytes } = originals(ids);
     if (!docs.length) return res.status(404).json({ error: 'Befund nicht gefunden' });
-    const bytes = docs.reduce((n, d) => n + (fs.statSync(scanPath(d), { throwIfNoEntry: false })?.size || 0), 0);
     if (bytes > EXPORT_MAX_MB * 1024 * 1024) {
       return res.status(413).json({ error: `Die Auswahl ist grösser als ${EXPORT_MAX_MB} MB. Bitte auf mehrere PDFs aufteilen.` });
     }
-    const { pdf, failed } = await mergeOriginals(docs.map((d) => ({ id: d.id, read: () => readScan(d) })));
+    const { pdf, failed } = await mergeOriginals(docs);
     if (failed.length) return res.status(422).json({ error: 'Nicht alle Befunde lassen sich in ein PDF übernehmen.', failed });
     res.set({ 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="Befunde.pdf"', 'cache-control': 'private, no-store' });
     res.send(pdf);

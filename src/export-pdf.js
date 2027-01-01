@@ -46,10 +46,8 @@ async function addFile(out, buf) {
   return undefined;
 }
 
-// docs: [{ id, read() }] in der gewünschten Reihenfolge. failed enthält die ids, die sich nicht einfügen liessen.
-export async function mergeOriginals(docs) {
-  const out = await PDFDocument.create();
-  out.setTitle('Befunde');
+// Hängt Originale an ein PDF an. docs: [{ id, read() }] in der gewünschten Reihenfolge. Zurück kommen die ids, die sich nicht einfügen liessen.
+export async function addOriginals(out, docs) {
   const failed = [];
   for (const doc of docs) {
     try {
@@ -59,5 +57,12 @@ export async function mergeOriginals(docs) {
       failed.push(doc.id);
     }
   }
+  return failed;
+}
+
+export async function mergeOriginals(docs) {
+  const out = await PDFDocument.create();
+  out.setTitle('Befunde');
+  const failed = await addOriginals(out, docs);
   return { pdf: failed.length ? null : Buffer.from(await out.save()), failed };
 }

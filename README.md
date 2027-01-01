@@ -23,6 +23,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [KI-Kosten](#ki-kosten)
 - [Mit Passkey anmelden](#mit-passkey-anmelden)
 - [Zusammenfassung freigeben](#zusammenfassung-freigeben)
+- [Bericht an eine Praxis senden](#bericht-an-eine-praxis-senden)
 - [Backup](#backup)
 - [Termine und Kalender](#termine-und-kalender)
 - [Hinweise über Telegram](#hinweise-über-telegram)
@@ -74,6 +75,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
+- Bericht an eine Praxis senden: als PDF mit Passwort über das eigene Gmail-Konto, jeder Versand einzeln bestätigt. Oder das PDF speichern und selbst verschicken.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 - Hilfe «Formel» neben berechneten Werten: Rechenweg mit den eigenen Zahlen, Grenzen und Quelle. Eine Liste der Formeln steht im Benutzermenü.
 - Diagnosen in der Akte, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
@@ -263,6 +265,21 @@ In der Karte „Arzttermin“ auf der Übersicht erstellt „Freigeben“ einen 
 
 Wer den Link hat, kann ihn öffnen. Der Schlüssel darin wird nur einmal angezeigt, die Datenbank kennt nur seinen Hash. Der Link funktioniert nur dort, wo das Portal erreichbar ist. Läuft es nur auf dem eigenen Rechner oder im VPN, bleibt für die Praxis der Ausdruck oder das PDF. Nach dem Wiederherstellen eines älteren Backups können inzwischen widerrufene Links wieder gelten, bis sie ablaufen. Die Liste danach bitte prüfen.
 
+## Bericht an eine Praxis senden
+
+In der Karte „Arzttermin“ auf der Übersicht öffnet „An Praxis senden“ den Versand:
+
+1. Praxis mit Name und E-Mail-Adresse einmal speichern und auswählen.
+2. Abschnitte der Zusammenfassung ankreuzen, auf Wunsch auch Originalbefunde.
+3. „PDF mit Passwort erstellen“. Das Portal zeigt das Passwort, den Empfänger und den Text. Das PDF lässt sich vorher öffnen.
+4. Erst „Jetzt an … senden“ verschickt die E-Mail, genau einmal und genau mit diesem PDF.
+
+Das PDF ist mit AES-256 verschlüsselt. Ältere PDF-Programme können das nicht öffnen, aktuelle Versionen von Adobe Reader und die Browser schon. Das Passwort steht nicht in der E-Mail und wird nicht gespeichert. Teile es der Praxis am Telefon oder vor Ort mit. Betreff und Text der E-Mail sind nicht geschützt, dort gehören keine Gesundheitsangaben hinein.
+
+**Gmail einrichten:** Der Versand nutzt denselben Google-Zugang wie der [Import aus Gmail](#befunde-aus-gmail-importieren) (Schritte dort unter 1), aber eine eigene Erlaubnis nur zum Senden. Lesezugriff ist dafür nicht nötig. Ohne Gmail speicherst du das PDF mit Passwort und verschickst es selbst.
+
+Jeder Versand steht mit Praxis und Uhrzeit unter „Akte“, „Änderungen“.
+
 ## Backup
 
 Das Backup läuft automatisch als eigener Dienst neben dem Portal. Er sichert Datenbank und Scans alle 24 Stunden, ohne das Portal anzuhalten. War der Rechner aus, holt er das Backup nach dem nächsten Start nach. Aufbewahrt werden 14 tägliche und 8 wöchentliche Stände.
@@ -421,7 +438,7 @@ Ein Unterschied beweist keine Ursache und ist keine ärztliche Beurteilung.
 
 ## Befunde aus Gmail importieren
 
-Das Portal liest dein Postfach nur und kann nichts senden, ändern oder löschen. Dafür brauchst du einmalig einen eigenen Zugang bei Google.
+Für den Import liest das Portal dein Postfach nur, es kann damit nichts senden, ändern oder löschen. Dafür brauchst du einmalig einen eigenen Zugang bei Google.
 
 **1. Zugang bei Google anlegen**
 
@@ -521,6 +538,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
+- Der Versand an eine Praxis braucht eine eigene Erlaubnis bei Google und verschickt nur, was du einzeln bestätigst. Das PDF ist verschlüsselt, Empfänger, Betreff und Text sind es nicht.
 - Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.
 - Telegram ist freiwillig. Die Nachrichten liegen auf Servern von Telegram und nennen deshalb weder Werte noch Bezeichnungen, bei Terminen nur Tag und Uhrzeit.
 - Die `.env` gehört nie ins Git-Repository.
@@ -534,7 +552,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
 - Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
-- Noch nicht getestet: Installation auf einem echten Server mit Tailscale Serve, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export oder automatisch vom iPhone (alles bisher nur mit erfundenen Daten).
+- Noch nicht getestet: Installation auf einem echten Server mit Tailscale Serve, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import und Versand an eine Praxis mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export oder automatisch vom iPhone (alles bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 
@@ -555,5 +573,6 @@ Die verwendeten Pakete behalten ihre eigenen Lizenzen. Die wichtigsten:
 | React, Chart.js, react-chartjs-2, marked | MIT |
 | pdfjs-dist | Apache-2.0 |
 | lucide-react (Symbole) | ISC |
+| DejaVu-Schrift in den PDFs | [eigene freie Lizenz](src/fonts/LICENSE-DejaVu.txt) |
 
 Die vollständige Liste steht in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Docker, Tailscale, restic, Telegram und die Anthropic-API sind eigenständige Produkte und Dienste mit eigenen Bedingungen und nicht Teil dieses Projekts.
