@@ -33,7 +33,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), ANTHROPIC_API_KEY: 'test', MOCK_REPLY: f('reply'), MOCK_LOG: f('log'),
   };
   const reply = (text, more = {}) => f('reply', JSON.stringify({ model: 'claude-sonnet-5-6', stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 10_000, output_tokens: 2_000 }, ...more }));
-  const srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => srv.kill());
   for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const db = new Database(env.DB_PATH);
@@ -120,7 +120,7 @@ test('KI-Modell: Startwert aus der .env, Auswahl gilt sofort für alle, nur das 
   let srv;
   t.after(() => srv.kill());
   const start = async () => {
-    srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+    srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
     for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   await start();

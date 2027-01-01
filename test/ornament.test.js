@@ -54,7 +54,7 @@ test('Hochladen, Vorschau, sammelnd übernehmen, Doppelte', async (t) => {
     PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort',
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), ANTHROPIC_API_KEY: 'test', MOCK_REPLY: path.join(dir, 'reply'), MOCK_LOG: log,
   };
-  const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   let cookie = '';

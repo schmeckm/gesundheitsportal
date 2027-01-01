@@ -42,7 +42,7 @@ test('Befund hochladen, prüfen und erst danach übernehmen', async (t) => {
   let srv;
   let db;
   const start = async () => {
-    srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+    srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
     for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   const stop = () => new Promise((r) => { srv.once('exit', r); srv.kill(); });

@@ -91,7 +91,7 @@ test('Profil und Abfrage im Portal', async (t) => {
   const PORT = 4093;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-pheno-'));
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
-  const srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${PORT}`;

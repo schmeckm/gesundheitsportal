@@ -67,7 +67,7 @@ function seed(db, dir, mark, person) {
 }
 
 const start = async (t, dir, env, port, args = []) => {
-  const srv = spawn(process.execPath, [...args, 'src/server.js'], {
+  const srv = spawn(process.execPath, [...args, '--import', './test/agreed.mjs', 'src/server.js'], {
     env: { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(port), APP_ENCRYPTION_KEY: KEY.toString('base64'), ...env }, stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';
@@ -139,7 +139,7 @@ test('Bricht die Umstellung ab, bleibt die alte Datenbank unverändert', async (
   db.exec('CREATE TABLE recommendations_neu (x)'); // steht einem der letzten Schritte im Weg
   const dump = () => JSON.stringify([db.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all().filter((r) => r.name !== 'idx_apple_unique'), tablesOf(db).map((n) => db.prepare(`SELECT * FROM ${n}`).all())]);
   const before = dump();
-  const srv = spawn(process.execPath, ['src/server.js'], { env: { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: '4062', APP_ENCRYPTION_KEY: KEY.toString('base64') }, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env: { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: '4062', APP_ENCRYPTION_KEY: KEY.toString('base64') }, stdio: 'ignore' });
   t.after(() => srv.kill());
   assert.notEqual(await new Promise((r) => { srv.on('close', r); }), 0);
   assert.equal(dump(), before);

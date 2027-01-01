@@ -21,7 +21,7 @@ test('Start bricht mit klarer Meldung ab, wenn Pflichtwerte fehlen', () => {
 });
 
 test('Erinnerungsfrist aus der .env und Passwortwechsel', async (t) => {
-  const srv = spawn(process.execPath, ['src/server.js'], { env: { ...full, LAB_REMINDER_DAYS: '5' }, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env: { ...full, LAB_REMINDER_DAYS: '5' }, stdio: 'ignore' });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 

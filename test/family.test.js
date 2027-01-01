@@ -16,7 +16,7 @@ async function portal(t, port) {
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), ANTHROPIC_API_KEY: 'test', MOCK_LOG: f('log'),
     MOCK_REPLY: f('reply', JSON.stringify({ model: 'claude-sonnet-5-6', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ doc_type: 'Laborbefund', doc_date: '2020-05-05', values: [] }) }], usage: { input_tokens: 10_000, output_tokens: 2_000 } })),
   };
-  const srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 80; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const db = new Database(env.DB_PATH);

@@ -42,6 +42,8 @@ function save(data) {
 }
 // Verbindungen aus der Zeit vor dem Versand haben keine scopes und durften nur lesen
 const allowed = (acc, scope) => !!acc.refresh_token && (acc.scopes || [READ]).includes(scope);
+// Für den Datenschutzhinweis: was das Postfach dieses Kontos zurzeit erlaubt
+export const gmailAccess = () => { const acc = load(); return { read: allowed(acc, READ), send: allowed(acc, SEND) }; };
 const log = (field) => mine(() => db.prepare("INSERT INTO main.audit_log (entity, parameter, field, source, person_id) VALUES ('gmail', 'Gmail', ?, 'manuell', person())").run(field));
 
 // user ist ab hier die Kennung des angemeldeten Kontos. Zugriffstoken gelten rund eine Stunde und bleiben nur im Arbeitsspeicher

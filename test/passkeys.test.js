@@ -41,7 +41,7 @@ test('Passkey einrichten, anmelden, missbrauchen und entfernen', async (t) => {
   const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'anna', APP_PASSWORD: 'passwort-anna', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
   let srv;
   const start = async () => {
-    srv = spawn(process.execPath, ['src/server.js'], { env, stdio: 'ignore' });
+    srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
     for (let i = 0; i < 80; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   // Ein Neustart leert den Zähler der Fehlversuche

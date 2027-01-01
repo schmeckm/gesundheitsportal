@@ -46,7 +46,7 @@ test('Viele Vitalwerte: richtig sortiert, die übergebene Reihe bleibt unveränd
 
 test('Grosse Antworten kommen komprimiert', async (t) => {
   const srvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-tempo-srv-'));
-  const srv = spawn(process.execPath, ['src/server.js'], {
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], {
     env: {
       PATH: process.env.PATH, DB_PATH: path.join(srvDir, 't.db'), SCAN_DIR: path.join(srvDir, 'scans'), PORT: String(PORT),
       APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),

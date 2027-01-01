@@ -39,7 +39,7 @@ test('Krankheitshistorie und mehrseitige Scans', async (t) => {
   // Datenbank von vor dem Update
   const db = new Database(env.DB_PATH);
   db.exec("CREATE TABLE diagnoses (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT NOT NULL, since_year INTEGER); INSERT INTO diagnoses (name, status, since_year) VALUES ('Testdiagnose alt', 'bestaetigt', 2015), ('Testdiagnose ohne', 'verdacht', NULL)");
-  const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => { db.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 

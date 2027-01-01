@@ -17,7 +17,7 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
     PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'anna', APP_PASSWORD: 'passwort-anna', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
     IMPORT_TOKEN: 'x'.repeat(32), TELEGRAM_BOT_TOKEN: '1:test', TELEGRAM_CHAT_ID: '1', ANTHROPIC_API_KEY: 'test', MOCK_MODE: f('mode', 'ok'), MOCK_LOG: f('log'), MOCK_REPLY: f('reply', JSON.stringify({ doc_type: 'Laborbefund', doc_date: '2020-01-01', values: [] })),
   };
-  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', 'src/server.js'], { env, stdio: 'ignore' });
+  const srv = spawn(process.execPath, ['--import', './test/mock-telegram.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }

@@ -14,7 +14,7 @@ test('Fehlerhafte Anfragen beenden das Portal nicht und landen nicht im Log', as
     PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), NODE_ENV: 'production',
     APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   };
-  const srv = spawn(process.execPath, ['src/server.js'], { env });
+  const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env });
   let log = '';
   for (const s of [srv.stdout, srv.stderr]) s.on('data', (d) => { log += d; });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
