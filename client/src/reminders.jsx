@@ -182,7 +182,7 @@ function Telegram() {
       <summary>Hinweise über Telegram: {t.lastError ? 'letzter Versand fehlgeschlagen' : t.configured ? 'eingerichtet' : 'nicht eingerichtet'}</summary>
       {t.configured ? (
         <>
-          <p>Du bekommst einen Hinweis bei Werten ausserhalb des Referenzbereichs, am Tag vor einem Termin und einmal pro Woche. Werte, Namen und Notizen stehen nie darin.</p>
+          <p>Du bekommst einen Hinweis bei Werten ausserhalb des Referenzbereichs, am Tag vor einem Termin und jeden Sonntag zum Wochenrückblick. Werte, Namen und Notizen stehen nie darin.</p>
           {t.lastError && <div className="alert" role="alert">{t.lastError}</div>}
           <button className="btn" onClick={test} disabled={busy}>{busy ? 'Sende …' : 'Testnachricht senden'}</button>
           <div className="status" role="status">{text}</div>

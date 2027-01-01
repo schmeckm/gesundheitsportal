@@ -58,6 +58,7 @@ function seed(db, dir, mark, person) {
   add('questions', { text: `Frage ${mark}` });
   if (has) add('passkeys', { credential_id: mark, public_key: Buffer.from(mark), counter: 0, transports: '[]', rp_id: 'localhost', name: mark, created_at: 1 });
   if (has) add('photos', { image: enc(mark) });
+  if (has) add('goals', { metric: 'schritte', target: person === 2 ? 2222 : 1111, start_day: TODAY });
   if (has) add('practices', { name: mark, email: `${mark}@praxis.example` });
   if (has) add('shares', { label: mark, token_hash: mark, sections: '["labor"]', created_at: 1, expires_at: Date.now() + 1e6 });
 }

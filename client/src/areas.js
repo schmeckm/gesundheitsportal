@@ -1,7 +1,7 @@
 // Bereiche des Portals und ihre Unterpunkte. Adresse: #bereich oder #bereich/unterpunkt, leer ist die Startseite.
 export const AREAS = [
   { id: '', label: 'Übersicht' },
-  { id: 'werte', label: 'Werte', tabs: [['', 'Alle Werte'], ['ernaehrung', 'Ernährung'], ['schilddruese', 'Schilddrüse'], ['zusammenhaenge', 'Zusammenhänge'], ['befinden', 'Befinden']] },
+  { id: 'werte', label: 'Werte', tabs: [['', 'Alle Werte'], ['ernaehrung', 'Ernährung'], ['schilddruese', 'Schilddrüse'], ['zusammenhaenge', 'Zusammenhänge'], ['befinden', 'Befinden'], ['woche', 'Wochenrückblick']] },
   { id: 'longevity', label: 'Longevity', tabs: [['', 'Biologisches Alter'], ['fitness', 'Fitness'], ['vergleich', 'Vorher und nachher']] },
   { id: 'hinzufuegen', label: 'Hinzufügen' },
   { id: 'akte', label: 'Akte', tabs: [['', 'Krankheitshistorie'], ['dokumente', 'Dokumente'], ['medikamente', 'Medikamente'], ['zeitachse', 'Zeitachse'], ['aenderungen', 'Änderungen']] },
