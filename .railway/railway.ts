@@ -13,6 +13,9 @@ export default defineRailway(() => {
     },
     healthcheck: "/healthz",
     healthcheckTimeout: 30,
+    env: {
+      DB_JOURNAL_MODE: "DELETE",
+    },
     volumeMounts: {
       "/data": data,
     },
