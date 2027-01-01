@@ -1,14 +1,21 @@
 [hidden] { display: none !important; }
 
-/* Seitenwechsel: oben auf dem Desktop, unten auf dem Handy */
+/* Bereiche: oben auf dem Desktop, unten auf Handy und Tablet */
 .pages { display: flex; gap: 4px; margin-left: auto; }
-.pages a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: var(--r-m); color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
+.pages a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: var(--r-m); color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
 .pages a[aria-current] { color: var(--teal-text); background: var(--teal-soft); }
-@media (max-width: 700px) {
-  .pages { position: fixed; inset: auto 0 0; z-index: 10; margin: 0; gap: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
-  .pages a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; padding: 5px; }
+@media (max-width: 960px) {
+  .pages { position: fixed; inset: auto 0 0; z-index: 10; margin: 0; gap: 0; background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .pages a { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; font-size: clamp(10px, 3vw, 12px); padding: 5px 0; }
   #root { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
+
+/* Unterteilung eines Bereichs. Auf schmalen Handys lässt sie sich seitlich schieben. */
+.subpages { max-width: 1100px; margin: auto; padding: 14px 16px 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.subpages a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+.subpages a[aria-current] { color: var(--teal-text); border-color: var(--teal); background: var(--teal-soft); }
+.card a.btn { text-decoration: none; }
+.doc-new { margin-bottom: 12px; }
 
 /* Seite Hinzufügen */
 .add { max-width: 760px; margin: auto; padding: 20px 16px 40px; }
@@ -57,6 +64,5 @@
   .dialog.sheet { width: 100%; max-width: none; margin: auto 0 0; max-height: 92dvh; border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 
-/* Vitalwerte */
-.vital-range { justify-content: flex-start; }
+/* Zweite Quelle im Diagramm */
 .key-square { width: 9px; height: 9px; }

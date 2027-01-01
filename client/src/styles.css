@@ -123,7 +123,6 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
   .grid { grid-template-columns: 1fr 1fr; }
   .card.wide { grid-column: 1 / -1; }
 }
-.grid-top { padding-bottom: 4px; }
 .grid-2 { display: grid; gap: 16px; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
 
@@ -287,6 +286,7 @@ td .input { padding: 6px 8px; }
 @media (min-width: 700px) { .value-search { max-width: 260px; } }
 .value-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .value-search .input { width: 100%; padding-left: 36px; }
+.value-filter { justify-content: flex-start; margin-bottom: 12px; }
 h3.value-group { margin: 22px 0 4px; }
 .values { list-style: none; margin: 0; padding: 0; }
 .value-item + .value-item { border-top: 1px solid var(--line); }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { ClipboardCheck, CalendarClock, FolderOpen, History, Save, Trash2 } from 'lucide-react';
+import { ClipboardCheck, CalendarClock, FolderOpen, History, Plus, Save, Trash2 } from 'lucide-react';
 import { api, post, esc, fmtDate } from './api.js';
 import { fmtPartial } from './partial-date.js';
 import { layoutTimeline, groupDots } from './timeline.js';
@@ -12,8 +12,8 @@ import { themed } from './theme.js';
 export { Koerper } from './body-map.jsx';
 export { Erinnerungen } from './reminders.jsx';
 
-// ---- Tages-Check-in ----
-export function Checkin({ onSaved, refreshKey }) {
+// ---- Tages-Check-in. history: nur der Verlauf, erfasst wird unter «Hinzufügen» ----
+export function Checkin({ onSaved, refreshKey, history = false }) {
   const [sex, setSex] = useState(localStorage.getItem('figSex') || 'm');
   const [view, setView] = useState(localStorage.getItem('figView') || 'front');
   const [sel, setSel] = useState(new Set());
@@ -76,6 +76,27 @@ export function Checkin({ onSaved, refreshKey }) {
     </label>
   );
 
+  const course = (
+    <>
+      <div className="chart-box small-chart">
+        {rows.length ? <Line data={chartData} options={scale} /> : <p className="muted">Noch kein Check-in</p>}
+      </div>
+      <div className="list small">
+        {rows.slice(0, 5).map((r) => (
+          <div key={r.day}>{fmtDate(r.day)} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen.split(',').map((k) => REGION_LABEL[k] || k).join(', ') : ''}</div>
+        ))}
+      </div>
+    </>
+  );
+  if (history) {
+    return (
+      <Card title="Befinden" icon={<ClipboardCheck size={16} />} wide>
+        <a className="btn" href="#hinzufuegen/checkin"><Plus size={15} /> Tages-Check-in erfassen</a>
+        {course}
+      </Card>
+    );
+  }
+
   return (
     <Card title="Tages-Check-in" icon={<ClipboardCheck size={16} />} wide>
       <div className="grid-2">
@@ -106,14 +127,7 @@ export function Checkin({ onSaved, refreshKey }) {
             <button className="btn primary" onClick={save}><Save size={15} /> Speichern</button>
           </div>
           <div className="status">{status}</div>
-          <div className="chart-box small-chart">
-            {rows.length ? <Line data={chartData} options={scale} /> : <p className="muted">Noch kein Check-in</p>}
-          </div>
-          <div className="list small">
-            {rows.slice(0, 5).map((r) => (
-              <div key={r.day}>{fmtDate(r.day)} · Energie {r.energie ?? '–'} · Stimmung {r.stimmung ?? '–'}{r.regionen ? ' · ' + r.regionen.split(',').map((k) => REGION_LABEL[k] || k).join(', ') : ''}</div>
-            ))}
-          </div>
+          {course}
         </div>
       </div>
     </Card>
@@ -223,19 +237,17 @@ export function LoeschDialog({ title, items, note, onConfirm, onClose }) {
 
 export const werte = (n) => (n === 1 ? '1 Wert' : `${n} Werte`);
 export const docName = (d) => [fmtDate(d.doc_date), d.doc_type || d.filename, d.provider].filter(Boolean).join(' · ');
-// ---- Dokumente mit Bearbeitung, Löschen und Audit Trail ----
+// ---- Dokumente mit Bearbeitung und Löschen ----
 export function Dokumente({ refreshKey, onChange, onReview }) {
   const [docs, setDocs] = useState([]);
   const [openId, setOpenId] = useState(null);
-  const [audit, setAudit] = useState([]);
   const [docStatus, setDocStatus] = useState('');
   const [reading, setReading] = useState(null);
   const [ask, setAsk] = useState(null); // Befunde, die gelöscht werden sollen
 
   const loadDocs = () => api('/api/documents').then(setDocs).catch(() => {});
-  const loadAudit = () => api('/api/audit').then(setAudit).catch(() => {});
 
-  useEffect(() => { loadDocs(); loadAudit(); }, [refreshKey]);
+  useEffect(() => { loadDocs(); }, [refreshKey]);
 
   // Kostet einen neuen Aufruf der Erkennung, deshalb nur auf Klick
   async function readAgain(d) {
@@ -264,13 +276,14 @@ export function Dokumente({ refreshKey, onChange, onReview }) {
         <LoeschDialog
           title={ask.length === 1 ? 'Diesen Befund löschen?' : `${ask.length} Befunde löschen?`}
           items={ask.map((d) => ({ id: d.id, text: `${docName(d)} (${werte(d.value_count)})` }))}
-          note="Gelöscht werden der Befund, der Scan und alle daraus erkannten Werte. Übernommene Diagnosen, Medikamente und Kontrollen bleiben im Überblick. Das lässt sich nicht rückgängig machen. Frühere Korrekturen bleiben im Audit Trail stehen."
+          note="Gelöscht werden der Befund, der Scan und alle daraus erkannten Werte. Übernommene Diagnosen, Medikamente und Kontrollen bleiben in der Akte. Das lässt sich nicht rückgängig machen. Frühere Korrekturen bleiben im Audit Trail stehen."
           onConfirm={() => deleteDocs(ask)}
           onClose={() => setAsk(null)}
         />
       )}
       {openId && <BefundDetail id={openId} onChange={onChange} onClose={() => setOpenId(null)} />}
-      <Card title="Dokumente" icon={<FolderOpen size={16} />}>
+      <Card title="Dokumente" icon={<FolderOpen size={16} />} wide>
+        <a className="btn doc-new" href="#hinzufuegen/befund"><Plus size={15} /> Befund hinzufügen</a>
         <DokumentListe
           docs={docs}
           onOpen={(d) => (d.status === 'review' ? onReview(d.id) : setOpenId(d.id))}
@@ -281,14 +294,21 @@ export function Dokumente({ refreshKey, onChange, onReview }) {
         />
         <div className="status" role="status">{docStatus}</div>
       </Card>
+    </>
+  );
+}
 
-      <Card title="Änderungen (Audit Trail)" icon={<History size={16} />}>
+// ---- Änderungen an Werten und Einträgen ----
+export function Aenderungen({ refreshKey }) {
+  const [audit, setAudit] = useState([]);
+  useEffect(() => { api('/api/audit').then(setAudit).catch(() => {}); }, [refreshKey]);
+  return (
+      <Card title="Änderungen (Audit Trail)" icon={<History size={16} />} wide>
         {audit.length ? audit.slice(0, 20).map((r) => {
           const t = new Date(r.at.replace(' ', 'T') + 'Z').toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' });
           return <div key={r.id ?? r.at + r.parameter + r.field} className="small">{t} · {r.parameter} · {r.field}: {r.old_value ?? '–'} → {r.new_value ?? '–'}</div>;
         }) : <p className="muted">Noch keine manuellen Änderungen</p>}
       </Card>
-    </>
   );
 }
 

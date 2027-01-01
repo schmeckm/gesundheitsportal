@@ -19,12 +19,7 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
   const [asPages, setAsPages] = useState(false); // alle Dateien sind Seiten eines Befunds
   const [items, setItems] = useState([]); // { name, state, text }
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState([]);
   const input = useRef(null);
-
-  useEffect(() => {
-    api('/api/documents').then((ds) => setOpen(ds.filter((d) => d.status === 'review'))).catch(() => {});
-  }, [refreshKey]);
 
   // Warnen, solange noch Dateien warten: Beim Schliessen der Seite gingen sie verloren
   useEffect(() => { onBusy?.(busy); }, [busy]);
@@ -115,9 +110,6 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
     if (fromOrnament) onOrnament();
   }
 
-  const exported = open.filter((d) => d.origin === 'ornament');
-  const single = open.filter((d) => d.origin !== 'ornament');
-
   return (
     <Card title="Befunde hochladen" icon={<Upload size={16} />}>
       <p className="small muted hint">PDF, JPG oder PNG, auch mehrere auf einmal. Fotos mehrerer Seiten lassen sich zu einem Befund zusammenfassen. Den PDF-Export aus Ornament liest das Portal ohne KI ein. Die erkannten Werte zählen erst, wenn du sie geprüft hast.</p>
@@ -150,29 +142,43 @@ export function Befund({ refreshKey, onDone, onReview, onGmail, onOrnament, init
         )}
         {busy && <p className="small muted">Das kann pro Befund etwas dauern. Bitte Seite offen lassen.</p>}
       </div>
-      {open.length > 0 && (
-        <div className="review-open">
-          <h3>Noch zu prüfen</h3>
-          {exported.length > 0 && (
-            <div className="doc-line">
-              <span className="doc-name">Aus Ornament <span className="muted small">{befunde(exported.length)}</span></span>
-              <button className="btn" onClick={onOrnament}>Vorschau öffnen</button>
-            </div>
-          )}
-          {single.map((d) => (
-            <div key={d.id} className="doc-line">
-              <span className="doc-name">{docName(d)} <span className="muted small">{d.filename}, {werte(d.value_count)}</span></span>
-              <button className="btn" onClick={() => onReview(d.id)} aria-label={`${docName(d)} prüfen`}>Prüfen</button>
-            </div>
-          ))}
-          {single.length > 1 && <button className="btn primary" onClick={() => onReview(single[0].id)}><ClipboardCheck size={15} /> Alle {single.length} nacheinander prüfen</button>}
-        </div>
-      )}
+      <ZuPruefen refreshKey={refreshKey} onReview={onReview} onOrnament={onOrnament} />
     </Card>
   );
 }
 
 // ---- Seiten eines Befunds in die richtige Reihenfolge bringen ----
+// ---- Eingelesene Befunde, deren Werte noch nicht bestätigt sind. Ohne solche erscheint nichts. ----
+export function ZuPruefen({ refreshKey, onReview, onOrnament, card = false }) {
+  const [open, setOpen] = useState([]);
+  useEffect(() => {
+    api('/api/documents').then((ds) => setOpen(ds.filter((d) => d.status === 'review'))).catch(() => {});
+  }, [refreshKey]);
+  if (!open.length) return null;
+  const exported = open.filter((d) => d.origin === 'ornament');
+  const single = open.filter((d) => d.origin !== 'ornament');
+  const list = (
+    <>
+      {exported.length > 0 && (
+        <div className="doc-line">
+          <span className="doc-name">Aus Ornament <span className="muted small">{befunde(exported.length)}</span></span>
+          <button className="btn" onClick={onOrnament}>Vorschau öffnen</button>
+        </div>
+      )}
+      {(card ? single.slice(0, 3) : single).map((d) => (
+        <div key={d.id} className="doc-line">
+          <span className="doc-name">{docName(d)} <span className="muted small">{d.filename}, {werte(d.value_count)}</span></span>
+          <button className="btn" onClick={() => onReview(d.id)} aria-label={`${docName(d)} prüfen`}>Prüfen</button>
+        </div>
+      ))}
+      {single.length > 1 && <button className="btn primary" onClick={() => onReview(single[0].id)}><ClipboardCheck size={15} /> Alle {single.length} nacheinander prüfen</button>}
+    </>
+  );
+  return card
+    ? <Card title="Befunde noch zu prüfen" icon={<ClipboardCheck size={16} />} wide>{list}</Card>
+    : <div className="review-open"><h3>Noch zu prüfen</h3>{list}</div>;
+}
+
 function Seiten({ files, disabled, onMove, onRemove }) {
   return (
     <ol className="pages-list">

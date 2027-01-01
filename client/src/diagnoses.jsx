@@ -50,7 +50,11 @@ function Empfehlungen({ rec }) {
 
 function plural(n, one, many) { return n === 1 ? `1 ${one}` : `${n} ${many}`; }
 
-export function Ueberblick({ refreshKey, onChange }) {
+// ---- Krankheitshistorie (part = historie, Bereich «Akte») und Empfehlungen (part = empfehlungen, Bereich «Assistant») ----
+export function Ueberblick({ part, refreshKey, onChange }) {
+  const card = part === 'historie'
+    ? { title: 'Krankheitshistorie', icon: <HeartPulse size={16} />, wide: true }
+    : { title: 'Empfehlungen', icon: <Sparkles size={16} />, wide: true };
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -77,7 +81,7 @@ export function Ueberblick({ refreshKey, onChange }) {
   }
 
   if (!data) {
-    return <Card title="Historie und Empfehlungen" icon={<HeartPulse size={16} />} wide>{error ? <div className="alert" role="alert">Fehler: {error}</div> : <p className="muted">Lade …</p>}</Card>;
+    return <Card {...card}>{error ? <div className="alert" role="alert">Fehler: {error}</div> : <p className="muted">Lade …</p>}</Card>;
   }
 
   const { diagnoses, input, recommendations: rec } = data;
@@ -88,8 +92,9 @@ export function Ueberblick({ refreshKey, onChange }) {
     count('apple') && plural(count('apple'), 'Durchschnitt aus Apple Health', 'Durchschnitte aus Apple Health'),
   ].filter(Boolean);
 
-  return (
-    <Card title="Historie und Empfehlungen" icon={<HeartPulse size={16} />} wide>
+  if (part === 'historie') return (
+    <Card {...card}>
+      {error && <div className="alert" role="alert">Fehler: {error}</div>}
       <div className="ov">
         <Historie
           title="Diagnosen" kind="diagnose" items={diagnoses} add="Diagnose eintragen" onChange={changed}
@@ -101,9 +106,14 @@ export function Ueberblick({ refreshKey, onChange }) {
         />
 
         <BerichtEintraege refreshKey={refreshKey} onChange={onChange} />
+      </div>
+    </Card>
+  );
 
+  return (
+    <Card {...card}>
+      <div className="ov">
         <section>
-          <h3>Empfehlungen</h3>
           {rec && <Empfehlungen rec={rec} />}
           {input.length ? (
             <div className="send">
