@@ -51,18 +51,36 @@
 .sheet-close { position: absolute; top: 10px; right: 10px; z-index: 1; min-width: 44px; min-height: 44px; }
 .sheet .input { max-width: 100%; font-size: 16px; } /* unter 16px zoomt iOS beim Antippen */
 .sheet .field .input { width: 100%; }
-.sheet .input.big { font-size: 22px; font-weight: 600; }
 .sheet textarea { resize: vertical; }
 .dialog.sheet-wide { width: min(980px, calc(100vw - 32px)); }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
 .choice { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .choice legend { font-size: 13px; color: var(--muted); padding: 0 0 6px; }
 .choice .tab { min-height: 44px; padding: 8px 16px; font-size: 14px; }
 .sheet-save { width: 100%; justify-content: center; min-height: 48px; }
 .chosen { flex: 1 0 100%; overflow-wrap: anywhere; font-weight: 600; }
 @media (max-width: 700px) {
-  .dialog.sheet { width: 100%; max-width: none; margin: auto 0 0; max-height: 92dvh; border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .dialog.sheet { width: 100%; max-width: none; margin: auto 0 var(--keyboard, 0px); max-height: min(92dvh, calc(var(--visible, 100dvh) - 12px)); border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 
 /* Zweite Quelle im Diagramm */
 .key-square { width: 9px; height: 9px; }
+
+/* Schnelle Eingabe: Abbrechen und Fertig oben, grosse Zahl in der Mitte */
+.quick-head { position: sticky; top: -20px; z-index: 1; display: flex; justify-content: space-between; margin: -20px -8px 0; padding: 8px 0 0; background: var(--surface); }
+.quick-btn { min-height: 44px; padding: 8px; border: 0; background: none; color: var(--teal-text); font: inherit; font-size: 17px; cursor: pointer; }
+.quick-btn.done { font-weight: 700; }
+.quick-btn:disabled { color: var(--muted); opacity: .6; cursor: default; }
+.quick-btn.note { display: block; margin: 4px auto 0; font-size: 15px; }
+.quick-title { justify-content: center; margin: 4px 0 12px; font-size: 22px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: center; color: var(--text); overflow-wrap: anywhere; }
+.quick-when { display: flex; justify-content: center; gap: 4px 14px; width: fit-content; max-width: 100%; margin: 0 auto 16px; padding: 0 16px; border-radius: 999px; background: var(--bg); }
+.quick-when input { min-height: 44px; min-width: 0; padding: 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; }
+.quick-value { display: flex; justify-content: center; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.quick-value span { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.quick-value b { font-size: 44px; font-weight: 400; line-height: 72px; color: var(--muted); }
+.quick-value small { font-size: 13px; color: var(--muted); }
+:root .sheet .big-number { /* stärker als die 16 px für Felder in mobile.css */ width: 190px; max-width: 100%; height: 72px; padding: 0; border: 0; border-bottom: 3px solid var(--teal-text); border-radius: 0; outline: 0; background: none; color: var(--text); caret-color: var(--teal-text); font: inherit; font-size: 54px; font-weight: 700; text-align: center; }
+:root .sheet .two .big-number { width: 120px; border-bottom-color: var(--line-strong); }
+:root .sheet .two .big-number:focus { border-bottom-color: var(--teal-text); }
+.big-number::placeholder { color: var(--muted); opacity: .45; }
+.quick-unit { margin: 0 0 12px; text-align: center; }
+.choice.quiet { justify-content: center; }
