@@ -45,6 +45,7 @@
 .entry ~ .btn { margin-top: 12px; }
 
 /* Eingabe */
+.sheet { --keyboard: 0px; --visible: 100dvh; } /* add.jsx setzt beide, sobald die Bildschirmtastatur aufgeht */
 .sheet .card { border: 0; box-shadow: none; padding: 0; }
 .sheet .card > h2 { padding-right: 44px; min-height: 28px; }
 .sheet .card h3 { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
@@ -59,7 +60,7 @@
 .sheet-save { width: 100%; justify-content: center; min-height: 48px; }
 .chosen { flex: 1 0 100%; overflow-wrap: anywhere; font-weight: 600; }
 @media (max-width: 700px) {
-  .dialog.sheet { width: 100%; max-width: none; margin: auto 0 var(--keyboard, 0px); max-height: min(92dvh, calc(var(--visible, 100dvh) - 12px)); border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .dialog.sheet { width: 100%; max-width: none; margin: auto 0 var(--keyboard); max-height: min(92dvh, calc(var(--visible) - 12px)); border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 
 /* Zweite Quelle im Diagramm */
