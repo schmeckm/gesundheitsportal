@@ -1,6 +1,6 @@
 # Projektstand
 
-Stand: 1. Januar 2027. Branch: `feature/native-health`. Nicht nach `main` gemerged.
+Stand: 1. Januar 2027. `feature/native-health` ist nach `main` gemerged.
 
 ## Ausgangslage
 
@@ -16,15 +16,15 @@ Die frühere Einschätzung stimmt weiterhin:
 | --- | --- |
 | 1 Zusammenführung | Beide Zweige sind in `main`. |
 | 2 Prüfung | Server-Tests, Oberflächen-Tests, React-Build, Docker-Abbilder, Migration, Speicher, Anmeldung, Konten und Apple-Import mit erfundenen Daten geprüft. |
-| 3 Dokumentation | Diese Dateien und die Cursor-Regel sind angelegt. Die README beginnt mit einem Get-Started-Kapitel auf Deutsch und Englisch. |
+| 3 Dokumentation | Diese Dateien und die Cursor-Regel sind angelegt. Die README beginnt mit einem Get-Started-Kapitel auf Deutsch und Englisch. Oben steht der medizinische Hinweis. Railway ist mit Volume `/data` und den Pflichtvariablen beschrieben, ohne Ein-Klick-Start. |
 | 4 Ersteinrichtung | Erstes Konto muss das Passwort wechseln. Assistent für Profil, optionales Alltagskonto und weitere Personen. Wiederholte Anlage ist gesperrt. |
-| 5 Günstiges Hosting | Railway-Vorlage, Einzelcontainer, Erststart-Skript, Messung und Kostenschätzung. README nennt günstige und kostenlose Anbieter samt Grenzen. Nicht ausgerollt. |
+| 5 Günstiges Hosting | Railway-Vorlage, Einzelcontainer, Erststart-Skript, Messung und Kostenschätzung. README nennt günstige und kostenlose Anbieter samt Grenzen und die Railway-Pflichtwerte. Eine leere öffentliche Probe läuft auf Railway unter HTTPS, ohne echte Gesundheitsdaten. Das lokale Portal bleibt getrennt. |
 | 6 Handy | Installierbare PWA. Native iOS- und Android-Projekte mit Capacitor. HealthKit und Health Connect liefern dieselben Tageswerte wie Health Auto Export. Geräte-Builds brauchen Xcode beziehungsweise das Android-SDK. Die Oberfläche heisst Heimakte und nutzt Weiss, dunkle Schrift und Schweizer Rot, in der hellen und in der dunklen Ansicht. README und Architektur beschreiben Name, Zeichen, Installation auf dem Handy als Web-App und als native App, die Mac-Voraussetzung für iOS samt Cloud-Mac und TestFlight und wo die Daten liegen. |
 
 ## Bewusst offen
 
-- Kein Merge nach `main`.
 - Keine Veröffentlichung und kein Produktions-Deployment.
+- Die öffentliche Railway-Probe ist leer und ersetzt das lokale Portal nicht. Ein Klick aus GitHub ist noch nicht eingerichtet.
 - Native Store-Builds und ein Lauf mit echten HealthKit- oder Health-Connect-Daten sind auf diesem Rechner nicht möglich.
 - Health Auto Export bleibt der bestehende automatische Weg. Das Portal holt Apple Health nicht ab. Die Datei geht im Browser, auch lokal. Der automatische Weg braucht ein Portal, das das iPhone erreicht. Einstellungen und die Apple-Health-Karte erklären das mit einem Bild.
 - Steht der KI-Schlüssel in der `.env`, gilt er für die ganze Installation und alle Konten. Fehlt er, trägt ihn ein Admin unter Einstellungen ein.

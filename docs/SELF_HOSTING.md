@@ -16,9 +16,9 @@ Das Volume `portal-data` bleibt beim Neu-Anlegen des Containers erhalten.
 
 ## Railway
 
-`railway.toml` beschreibt Build und Healthcheck. Im Projekt ein Volume auf `/data` legen und mindestens `APP_ENCRYPTION_KEY` setzen. Für den ersten Start entweder `APP_USER` und `APP_PASSWORD` oder `APP_SETUP=generate`. `COOKIE_SECURE=true` und `TRUST_PROXY=1` setzen, weil Railway HTTPS und einen Proxy davor hat.
+`railway.toml` beschreibt Build und Healthcheck. Neue Railway-Dienste lesen diese Datei nicht mehr. Dann Build, Healthcheck `/healthz` und Volume über die Railway-Einstellungen oder Infrastructure as Code setzen. Railway baut immer die letzte Stufe des Dockerfiles. Die letzte Stufe der gemeinsamen Datei ist der Backup-Dienst, deshalb braucht Railway eine eigene Datei, deren letzte Stufe das Portal ist. Im Projekt ein Volume auf `/data` legen und mindestens `APP_ENCRYPTION_KEY` setzen. Für den ersten Start entweder `APP_USER` und `APP_PASSWORD` oder `APP_SETUP=generate`. `COOKIE_SECURE=true` und `TRUST_PROXY=1` setzen, weil Railway HTTPS und einen Proxy davor hat. Volumes gehören `root`. Läuft das Image als Benutzer `node`, `RAILWAY_RUN_UID=0` setzen, sonst lässt sich die Datenbank nicht öffnen.
 
-Diese Vorlage wurde nicht ausgerollt.
+Eine leere öffentliche Probe läuft auf Railway. Das lokale Portal bleibt davon getrennt.
 
 ## Messung und Kosten
 
