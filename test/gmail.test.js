@@ -41,7 +41,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
   assert.equal((await call('POST', '/api/gmail/login', {})).status, 409);
   assert.equal((await call('PUT', '/api/gmail/client', { client_id: 'falsch', client_secret: 'geheim' })).status, 400);
   assert.equal((await call('PUT', '/api/gmail/client', { client_id: '1-a.apps.googleusercontent.com', client_secret: 'geheim' })).status, 200);
-  assert.deepEqual((await call('GET', '/api/gmail')).body, { configured: true, connected: false, email: null, expired: false });
+  assert.deepEqual((await call('GET', '/api/gmail')).body, { configured: true, connected: false, send: false, email: null, expired: false });
 
   // Anmeldung: nur Lesezugriff, nur über https oder localhost
   assert.equal((await call('POST', '/api/gmail/login', {}, 'http://100.64.0.1:3000')).status, 400);
@@ -55,7 +55,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
   assert.equal((await call('POST', '/api/gmail/connect', { state: q.get('state'), code: 'c' })).status, 400, 'state gilt nur einmal');
   q = await login();
   assert.equal((await call('POST', '/api/gmail/connect', { state: q.get('state'), code: 'c' })).status, 200);
-  assert.deepEqual((await call('GET', '/api/gmail')).body, { configured: true, connected: true, email: 'test@example.com', expired: false });
+  assert.deepEqual((await call('GET', '/api/gmail')).body, { configured: true, connected: true, send: false, email: 'test@example.com', expired: false });
 
   // Weder Schlüssel noch Token stehen lesbar in der Datenbank
   const raw = ['', '-wal'].map((s) => fs.readFileSync(env.DB_PATH + s, 'latin1')).join('');
@@ -110,7 +110,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
   await call('POST', '/api/gmail/connect', { state: (await login()).get('state'), code: 'c' });
   mode('expired');
   assert.equal((await call('POST', '/api/gmail/search', {})).status, 409);
-  assert.deepEqual((await call('GET', '/api/gmail')).body, { configured: true, connected: false, email: null, expired: true });
+  assert.deepEqual((await call('GET', '/api/gmail')).body, { configured: true, connected: false, send: false, email: null, expired: true });
   assert.equal((await call('DELETE', '/api/gmail/client')).status, 200);
   assert.equal((await call('GET', '/api/gmail')).body.configured, false);
 });

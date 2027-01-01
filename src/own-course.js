@@ -28,7 +28,8 @@ export function rateCourse(points, today) {
   const sd = Math.sqrt(base.reduce((a, x) => a + (x - m) ** 2, 0) / (base.length - 1));
   const now = mean(recent);
   // Bei völlig gleichbleibenden Werten zählt erst mehr als 1 %, sonst schlägt schon Rundung an
-  return { letzte_7_tage: round(now), mittel_30_tage: round(m), letzter_tag: last, weicht_ab: Math.abs(now - m) > Math.max(sd, Math.abs(m) * 0.01) };
+  const schwelle = Math.max(sd, Math.abs(m) * 0.01);
+  return { letzte_7_tage: round(now), mittel_30_tage: round(m), schwankung: round(schwelle), letzter_tag: last, weicht_ab: Math.abs(now - m) > schwelle };
 }
 
 const ITEMS = [['energie', 'Energie'], ['stimmung', 'Stimmung'], ['konzentration', 'Konzentration'], ['schlaf', 'Schlaf']];

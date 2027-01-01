@@ -47,6 +47,13 @@ export function headline(s) {
   return { ...average(s.points, monthStart).at(-1), mean: true };
 }
 
+// Dieselbe Zahl als Summe und Anzahl Tage, für die Hilfe mit Formel
+export function lastMonth(s) {
+  const day = monthStart(s.points.at(-1).day);
+  const values = s.points.filter((p) => monthStart(p.day) === day).map((p) => p.value);
+  return { day, sum: values.reduce((a, b) => a + b, 0), n: values.length };
+}
+
 const hasRef = (p) => p.ref_low != null || p.ref_high != null;
 export const status = (p) => (hasRef(p) ? (p.out ? 'out' : 'in') : null);
 

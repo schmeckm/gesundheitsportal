@@ -4,8 +4,9 @@ import { ChartLine, ChevronDown, Search, Star } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { Explanation } from './explanation.jsx';
-import { DAY_MS, FILTERS, RANGES, bands, groupSeries, headline, seriesKey, status, toMs, visiblePoints, yRange } from './overview.js';
+import { DAY_MS, FILTERS, RANGES, bands, groupSeries, headline, lastMonth, seriesKey, status, toMs, visiblePoints, yRange } from './overview.js';
 import { themed } from './theme.js';
+import { Formel } from './formula.jsx';
 
 const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 });
 // Mittelwerte gerundet: grosse Zahlen ohne, kleine mit einer Nachkommastelle
@@ -272,6 +273,18 @@ function Erklaerung({ parameter, unit, answer, onAsk }) {
   return rows && <Explanation param={parameter} rows={rows.filter((r) => unit == null || (r.unit || '') === unit)} answer={answer} onAsk={onAsk} />;
 }
 
+// Durchschnitt rechts in der Zeile, mit den Zahlen dahinter
+function MittelFormel({ s }) {
+  const { day, sum, n } = lastMonth(s);
+  return <Formel id="mittelwert" name={s.parameter} values={[['Monat', monthName(day)], ['Summe', meanNum(sum)], ['Tage mit Wert', n]]} calc={`${meanNum(sum)} ÷ ${n} = ${meanNum(sum / n)}${s.unit && ` ${s.unit}`}`} />;
+}
+
+function BmiFormel({ b }) {
+  const m = num(b.groesse_cm / 100);
+  const bmi = num(Math.round((b.gewicht / (b.groesse_cm / 100) ** 2) * 10) / 10);
+  return <Formel id="bmi" values={[['Datum', fmtDate(b.day)], ['Gewicht', `${num(b.gewicht)} kg`], ['Grösse', `${m} m`]]} calc={`${num(b.gewicht)} ÷ (${m} × ${m}) = ${bmi} kg/m²`} />;
+}
+
 // Zeile ohne Verlauf (kein Datum oder keine Zahl), die Erklärung lässt sich trotzdem öffnen
 function OhneVerlauf({ parameter, text, answer, onAsk }) {
   const [open, setOpen] = useState(false);
@@ -291,6 +304,7 @@ function Row({ s, range, events, open, onToggle, favorite, onFavorite, second, c
   }, [second, range]);
   const last = useMemo(() => headline(s), [s]);
   const state = status(last);
+  const converted = s.points.findLast((p) => p.original);
   const shown = useMemo(() => events.filter((e) => toMs(e.day) >= range.min && toMs(e.day) <= range.max), [events, range]);
   return (
     <li className="value-item">
@@ -310,7 +324,9 @@ function Row({ s, range, events, open, onToggle, favorite, onFavorite, second, c
       </div>
       {open && (
         <div className="value-detail">
-          {s.derived && <p className="small muted trend-note">Berechnet aus Gewicht und Grösse im Profil</p>}
+          {s.derived && <p className="small muted trend-note">Berechnet aus Gewicht und Grösse im Profil <BmiFormel b={s.basis} /></p>}
+          {s.daily && last.mean && <p className="small muted trend-note">Ø {monthName(last.day)}: {meanNum(last.value)} {s.unit} <MittelFormel s={s} /></p>}
+          {converted && <p className="small muted trend-note">Ältere Werte in anderer Einheit sind umgerechnet <Formel id="umrechnung" name={s.parameter} values={[['Datum', fmtDate(converted.day)], ['Im Befund', converted.original]]} calc={`${converted.original} = ${num(converted.value)} ${s.unit}`} /></p>}
           {!s.daily && !s.derived && <p className="small muted trend-note">{status(last) ? `Referenz der letzten Messung: ${refText(last)}` : 'Kein Referenzbereich bekannt'}</p>}
           {points.length
             ? <TrendChart s={s} points={points} step={step} events={shown} min={range.min} max={range.max} more={more} />

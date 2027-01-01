@@ -1,0 +1,15 @@
+.practice-mail .field .input { width: 100%; }
+.practice-mail fieldset { margin: 14px 0; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: var(--r-s); min-width: 0; }
+.practice-mail legend { font-weight: 600; padding: 0 4px; }
+.practice-mail fieldset label:not(.field) { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 44px; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+.practice-mail input:is([type="checkbox"], [type="radio"]) { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--teal-text); }
+.practice-mail-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.practice-mail-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding-top: 8px; }
+.practice-mail-add .field { flex: 1 1 180px; margin: 0; }
+.practice-mail-docs { max-height: 260px; overflow-y: auto; }
+.practice-mail dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 12px 0; font-size: 14px; }
+.practice-mail dt { color: var(--muted); }
+.practice-mail dd { margin: 0; overflow-wrap: anywhere; }
+.practice-mail textarea { width: 100%; min-height: 190px; resize: vertical; }
+.practice-mail summary::before { content: "▸"; margin-right: 8px; }
+.practice-mail details[open] > summary::before { content: "▾"; }

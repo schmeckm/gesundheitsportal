@@ -3,6 +3,7 @@ import { Heart, X } from 'lucide-react';
 import { api, fmtDate } from './api.js';
 import { Silhouette } from './Figure.jsx';
 import { Card } from './cards-a.jsx';
+import { Formel, VerlaufFormel } from './formula.jsx';
 import './body-map.css';
 
 // Lage der Ringmitten in einem Feld von 100 × 184, Durchmesser siehe body-map.css
@@ -105,6 +106,12 @@ function Werte({ list }) {
   );
 }
 
+function VeraenderungFormel({ a }) {
+  const now = num(a.mittel_letzte_30_tage, 2);
+  const before = num(a.mittel_davor_30_tage, 2);
+  return <Formel id="veraenderung-30" name={a.parameter} values={[['Ø letzte 30 Tage', now], ['Ø 30 Tage davor', before]]} calc={`(${now} − ${before}) ÷ ${before} × 100 = ${num(a.veraenderung_prozent, 1)} %`} />;
+}
+
 const digits = (n) => (Math.abs(n) < 100 ? 1 : 0);
 // Mit genug Tagen steht der Vergleich, aus dem die Farbe entsteht, sonst nur der Durchschnitt
 function AppleListe({ list }) {
@@ -117,13 +124,14 @@ function AppleListe({ list }) {
           <li key={a.parameter}>
             <div className="organ-value"><b>{a.parameter}</b><span>{value == null ? '–' : `Ø ${num(value, digits(value))} ${a.einheit}`}</span></div>
             {v ? (
-              <div className="organ-value small muted">
+              <><div className="organ-value small muted">
                 <span>Letzte 7 Tage bis {fmtDate(v.letzter_tag)} · 30 Tage davor Ø {num(v.mittel_30_tage, digits(v.mittel_30_tage))}</span>
                 <span className={`verdict ${v.weicht_ab ? 'off' : 'ok'}`}>{v.weicht_ab ? 'weicht vom eigenen Verlauf ab' : 'wie üblich'}</span>
-              </div>
+              </div><VerlaufFormel a={a} /></>
             ) : (
               <div className="small muted">
-                Letzte 30 Tage{a.veraenderung_prozent != null && `, ${a.veraenderung_prozent > 0 ? '+' : ''}${num(a.veraenderung_prozent, 1)} % gegenüber den 30 Tagen davor`}
+                Letzte 30 Tage{a.veraenderung_prozent != null && `, ${a.veraenderung_prozent > 0 ? '+' : ''}${num(a.veraenderung_prozent, 1)} % gegenüber den 30 Tagen davor`}{' '}
+                {a.veraenderung_prozent != null && <VeraenderungFormel a={a} />}
               </div>
             )}
           </li>
@@ -158,7 +166,7 @@ function OrganDialog({ s, onClose }) {
           <h3 id="organ-titel">{s.name}</h3>
           <button type="button" className="icon-btn" aria-label="Schließen" onClick={() => ref.current.close()}><X size={20} /></button>
         </div>
-        {s.bewertet > 0 && <p><b>{s.im_bereich} von {plural(s.bewertet, 'Wert', 'Werten')}</b> im Referenzbereich</p>}
+        {s.bewertet > 0 && <p><b>{s.im_bereich} von {plural(s.bewertet, 'Wert', 'Werten')}</b> im Referenzbereich <Formel id="organ-ring" name={s.name} values={[['Im Referenzbereich', s.im_bereich], ['Mit Referenzbereich', s.bewertet]]} calc={`${s.im_bereich} von ${s.bewertet} im Bereich`} /></p>}
         {rest > 0 && <p className="small muted">{plural(rest, 'Wert zählt', 'Werte zählen')} nicht mit, weil Referenzbereich oder Zahl fehlt.</p>}
         {s.werte.length > 0 && <Werte list={s.werte} />}
         {s.checkin && <CheckinListe c={s.checkin} />}
@@ -197,7 +205,7 @@ export function Koerper() {
               <li><i className="rot" />weniger als die Hälfte der Werte im Referenzbereich</li>
               <li><i className="grau" />keine Daten oder nichts zum Vergleichen</li>
             </ul>
-            <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Bei Apple Health vergleicht sie die letzten 7 Tage mit den 30 Tagen davor, beim Kopf zählt der letzte Check-in (höchstens 7 Tage alt). Sie ist keine Diagnose.</p>
+            <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Bei Apple Health vergleicht sie die letzten 7 Tage mit den 30 Tagen davor, beim Kopf zählt der letzte Check-in (höchstens 7 Tage alt). Sie ist keine Diagnose. <Formel id="organ-ring" /></p>
             {data.apple.length > 0 && (
               <details>
                 <summary>{plural(data.apple.length, 'Wert', 'Werte')} aus Apple Health ohne Bewertung</summary>

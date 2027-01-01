@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import './appointment.css';
-import { MessageCircleQuestion, Plus, Printer, Share2, Trash2 } from 'lucide-react';
+import { MessageCircleQuestion, Plus, Printer, Send, Share2, Trash2 } from 'lucide-react';
 import { api, post, patch } from './api.js';
 import { Card } from './cards-a.jsx';
 import { Freigaben } from './shares.jsx';
+import { PraxisVersand } from './practice-mail.jsx';
+import { cameFromGoogle } from './gmail.jsx';
+
+let resume = cameFromGoogle === 'send'; // nach der Google-Anmeldung gleich wieder offen, aber nur einmal
 
 // ---- Arzttermin: Fragen sammeln und die Zusammenfassung zum Ausdrucken öffnen ----
 export function Arzttermin() {
@@ -11,6 +15,8 @@ export function Arzttermin() {
   const [text, setText] = useState('');
   const [status, setStatus] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [sending, setSending] = useState(resume);
+  useEffect(() => { resume = false; }, []);
 
   const run = async (request, ok = '') => {
     try {
@@ -49,7 +55,9 @@ export function Arzttermin() {
       </div>
       <p className="muted small">Offene Fragen stehen in der Zusammenfassung ganz oben. Abgehakte nicht mehr.</p>
       <a className="btn summary-link" href="/chronologie.html"><Printer size={15} /> Zusammenfassung öffnen</a>
+      <button className="btn summary-link" onClick={() => setSending(true)}><Send size={15} /> An Praxis senden</button>
       <button className="btn summary-link" onClick={() => setSharing(true)}><Share2 size={15} /> Freigeben</button>
+      {sending && <PraxisVersand onClose={() => setSending(false)} />}
       {sharing && <Freigaben onClose={() => setSharing(false)} />}
       <div className="status" role="status">{status}</div>
     </Card>

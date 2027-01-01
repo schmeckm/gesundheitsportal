@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Utensils } from 'lucide-react';
 import { api } from './api.js';
 import { Card } from './cards-a.jsx';
-import { averageBefore, neighbours } from './nutrition-day.js';
+import { averageBefore, neighbours, valuesBefore } from './nutrition-day.js';
+import { Formel } from './formula.jsx';
 import './nutrition.css';
 
 const num = (v) => Math.round(v).toLocaleString('de-CH');
@@ -31,6 +32,11 @@ export function Ernaehrung() {
   const last = days.at(-1).day;
   const { prev, next } = neighbours(days, day);
   const values = days.find((d) => d.day === day)?.values;
+  const means = names.map(({ name, label, unit }) => {
+    const avg = averageBefore(days, day, name);
+    const list = valuesBefore(days, day, name);
+    return avg != null && [label, `${num(list.reduce((a, b) => a + b, 0))} ÷ ${list.length} = ${num(avg)} ${unit}`];
+  }).filter(Boolean);
   return (
     <Card title="Ernährung" icon={<Utensils size={16} />} wide>
       <div className="food-day">
@@ -55,7 +61,7 @@ export function Ernaehrung() {
           </tbody>
         </table>
       ) : <p className="muted" aria-live="polite">Für diesen Tag ist nichts eingetragen.</p>}
-      <p className="small muted">{day === last ? 'Der neueste Tag ist beim Import oft noch nicht zu Ende. ' : ''}Gezählt wird nur, was in der Ernährungs-App eingetragen ist.</p>
+      <p className="small muted">{day === last ? 'Der neueste Tag ist beim Import oft noch nicht zu Ende. ' : ''}Gezählt wird nur, was in der Ernährungs-App eingetragen ist. Durchschnitt: <Formel id="ernaehrung-schnitt" values={means} /></p>
     </Card>
   );
 }

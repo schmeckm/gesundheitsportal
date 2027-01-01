@@ -4,6 +4,7 @@ import fs from 'node:fs';
 
 const real = globalThis.fetch;
 const b64 = (s) => Buffer.from(s).toString('base64url');
+const SEND = 'https://www.googleapis.com/auth/gmail.send openid https://www.googleapis.com/auth/userinfo.email';
 export const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const file = (partId, filename, size = 90_000) => ({ partId, filename, mimeType: 'application/octet-stream', body: { attachmentId: `att-${partId}`, size } });
 const mail = (id, day, from, subject, parts) => ({
@@ -23,17 +24,22 @@ const CONTENT = { 'm1/att-0.2': '%PDF-1.4 Testbefund A', 'm1/att-1': Buffer.from
 globalThis.fetch = async (url, opts = {}) => {
   const u = new URL(url);
   if (!['oauth2.googleapis.com', 'gmail.googleapis.com'].includes(u.hostname)) return real(url, opts);
-  const body = opts.body ? Object.fromEntries(new URLSearchParams(opts.body)) : undefined;
+  const raw = Buffer.isBuffer(opts.body) ? opts.body.toString() : undefined; // fertige Mail beim Versand
+  const body = raw ? { raw } : opts.body ? Object.fromEntries(new URLSearchParams(opts.body)) : undefined;
   fs.appendFileSync(process.env.GOOGLE_LOG, `${JSON.stringify({ path: u.pathname, query: Object.fromEntries(u.searchParams), body })}\n`);
   const state = fs.readFileSync(process.env.GOOGLE_STATE, 'utf8').trim();
   if (u.pathname === '/revoke') return Response.json({});
   if (u.pathname === '/token') {
     if (state === 'expired') return Response.json({ error: 'invalid_grant' }, { status: 400 });
     if (body.client_secret !== 'geheim') return Response.json({ error: 'invalid_client' }, { status: 401 });
-    return Response.json({ access_token: 'zugriff', expires_in: state === 'short' ? 0 : 3600, scope: state === 'noscope' ? 'openid' : SCOPE, ...(body.code && { refresh_token: 'dauerhaft' }) });
+    return Response.json({ access_token: 'zugriff', expires_in: state === 'short' ? 0 : 3600, scope: state === 'noscope' ? 'openid' : state === 'send' ? SEND : SCOPE, ...(state === 'send' && { id_token: `x.${b64('{"email":"sender@example.com"}')}.x` }), ...(body.code && { refresh_token: 'dauerhaft' }) });
   }
   if (state === 'noapi') return Response.json({ error: { code: 403, errors: [{ reason: 'accessNotConfigured' }] } }, { status: 403 });
   if (state === 'limit') return Response.json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
+  if (u.pathname === '/upload/gmail/v1/users/me/messages/send') {
+    if (state === 'timeout') throw new TypeError('fetch failed');
+    return Response.json({ id: 'gesendet' });
+  }
   const p = u.pathname.replace('/gmail/v1/users/me', '');
   if (p === '/profile') return Response.json({ emailAddress: 'test@example.com' });
   if (p === '/messages') return u.searchParams.get('pageToken') ? Response.json({ messages: [{ id: 'm3' }] }) : Response.json({ messages: [{ id: 'm1' }, { id: 'm2' }, { id: 'weg' }], nextPageToken: 'seite2' });
