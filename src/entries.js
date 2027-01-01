@@ -9,7 +9,7 @@ const MGDL = 'mg/dl';
 
 // Grenzen fangen nur Tippfehler ab. Es sind keine Referenzbereiche.
 export const VITALS = {
-  Gewicht: { units: { kg: [20, 400] } },
+  Gewicht: { units: { kg: [20, 400], lbs: [44, 880] }, store: { lbs: ['kg', 0.45359237] } },
   Blutzucker: { units: { [MMOL]: [0.5, 60], [MGDL]: [10, 1000] }, contexts: ['nüchtern', 'nach dem Essen'] },
   Blutdruck: { units: { mmHg: [50, 300] }, second: [20, 200] },
   Herzfrequenz: { units: { 'Schläge/min': [20, 260] } },
@@ -61,6 +61,12 @@ export function cleanEntry(b, today) {
     entry.value2 = num(b.value2);
     if (!between(entry.value2, def.second)) return { error: `Der untere Wert muss eine Zahl zwischen ${def.second[0]} und ${def.second[1]} sein` };
     if (entry.value2 >= entry.value) return { error: 'Der obere Wert muss höher sein als der untere' };
+  }
+  // Pfund gleich in kg ablegen, damit Verlauf, BMI und Körperkarte nur eine Einheit kennen
+  const store = def.store?.[b.unit];
+  if (store) {
+    entry.unit = store[0];
+    entry.value = Math.round(entry.value * store[1] * 100) / 100;
   }
   if (def.contexts?.includes(b.context)) entry.context = b.context;
   return { entry };

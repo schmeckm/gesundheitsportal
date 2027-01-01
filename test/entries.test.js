@@ -19,6 +19,10 @@ test('Eingaben prüfen', () => {
   assert.match(err(bp('80', '120')), /höher/);
   assert.match(err(bp('120', '')), /untere/);
   assert.equal(ok({ kind: 'vital', name: 'Gewicht', at: AT, unit: 'kg', value: '70,5' }).value, 70.5);
+  // Pfund landen als kg, damit Verlauf und BMI nur eine Einheit kennen
+  const lbs = ok({ kind: 'vital', name: 'Gewicht', at: AT, unit: 'lbs', value: '150' });
+  assert.deepEqual([lbs.value, lbs.unit], [68.04, 'kg']);
+  assert.ok(err({ kind: 'vital', name: 'Gewicht', at: AT, unit: 'lbs', value: '30' }));
   for (const value of ['', '7', 'abc', '1e2', null]) assert.ok(err({ kind: 'vital', name: 'Gewicht', at: AT, unit: 'kg', value }), String(value));
   assert.ok(err({ kind: 'vital', name: 'Blutzucker', at: AT, unit: 'mmol/l', value: '95' }), 'mg/dl als mmol/l eingegeben');
   assert.equal(ok({ kind: 'vital', name: 'Blutzucker', at: AT, unit: 'mg/dl', value: '95', context: 'nüchtern' }).context, 'nüchtern');

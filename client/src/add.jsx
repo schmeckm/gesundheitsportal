@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Camera, Files, Mail, PenLine, Pill, ClipboardCheck, Watch, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { AppleHealth, Card, Einnahme, ManuellWert } from './cards-a.jsx';
 import { Checkin, LoeschDialog } from './cards-b.jsx';
 import { Befund } from './review.jsx';
 import { SchilddruesenForm } from './thyroid-form.jsx';
-import { MEALS, VITALS, SYMPTOMS, OTHER, STRENGTH, iconOf, valueText, localNow } from './entry-types.js';
+import { MEALS, VITALS, SYMPTOMS, OTHER, STRENGTH, KG_PER_LB, iconOf, valueText, localNow } from './entry-types.js';
 import './add.css';
 
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -24,7 +25,8 @@ export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview,
     const t = setTimeout(() => setSaved(''), 4000);
     return () => clearTimeout(t);
   }, [saved]);
-  const show = (o) => { setSaved(''); setOpen(o); };
+  // Sofort aufbauen: Das iPhone öffnet die Tastatur nur, wenn das Feld noch während des Tippens den Fokus bekommt
+  const show = (o) => flushSync(() => { setSaved(''); setOpen(o); });
   const entry = (kind, name) => show({ form: 'entry', entry: { kind, name } });
   const pick = (e) => {
     const files = [...e.target.files];
@@ -76,8 +78,8 @@ export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview,
       <Zuletzt refresh={refresh} onEdit={(e) => show({ form: 'entry', entry: e })} onChange={onSaved} />
 
       {open?.form === 'entry' && (
-        <Sheet onClose={close}>
-          <EntryForm entry={open.entry} onDone={(text) => { close(); setSaved(text); onSaved(); }} />
+        <Sheet label={open.entry.name || 'Anderes Symptom'} ownHead onClose={close}>
+          <EntryForm entry={open.entry} onCancel={close} onDone={(text) => { close(); setSaved(text); onSaved(); }} />
         </Sheet>
       )}
       {open?.form === 'checkin' && <Sheet wide onClose={close}><Checkin onSaved={onSaved} refreshKey={refresh} /></Sheet>}
@@ -105,13 +107,28 @@ function Tile({ icon: Icon, expanded, onClick, children }) {
   return <button type="button" className="tile" aria-expanded={expanded} onClick={onClick}><Icon size={22} /> {children}</button>;
 }
 
-// Auf dem Handy von unten, auf dem Desktop in der Mitte
-export function Sheet({ label = 'Eintrag erfassen', wide = false, locked = false, onClose, children }) {
+// Auf dem Handy von unten, auf dem Desktop in der Mitte. ownHead: Der Inhalt bringt Abbrechen und Fertig selbst mit.
+export function Sheet({ label = 'Eintrag erfassen', wide = false, locked = false, ownHead = false, onClose, children }) {
   const ref = useRef(null);
-  useEffect(() => { ref.current.showModal(); }, []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    el.showModal();
+    el.querySelector('[data-autofocus]')?.focus();
+    // Die Bildschirmtastatur verdeckt sonst den unteren Teil: Fenster auf den sichtbaren Bereich setzen
+    const view = window.visualViewport;
+    if (!view) return undefined;
+    const fit = () => {
+      el.style.setProperty('--keyboard', `${Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop))}px`);
+      el.style.setProperty('--visible', `${Math.round(view.height)}px`);
+    };
+    fit();
+    view.addEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    return () => { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); };
+  }, []);
   return (
     <dialog ref={ref} className={`dialog sheet${wide ? ' sheet-wide' : ''}`} aria-label={label} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); if (!locked) onClose(); }}>
-      <button type="button" className="icon-btn plain sheet-close" onClick={onClose} disabled={locked} aria-label="Schliessen"><X size={22} /></button>
+      {!ownHead && <button type="button" className="icon-btn plain sheet-close" onClick={onClose} disabled={locked} aria-label="Schliessen"><X size={22} /></button>}
       {children}
     </dialog>
   );
@@ -129,7 +146,7 @@ function AppleSheet({ onDone, onClose }) {
 }
 
 // ---- Formular für Mahlzeit, Vitalwert oder Symptom, neu oder zum Ändern ----
-function EntryForm({ entry, onDone }) {
+function EntryForm({ entry, onDone, onCancel }) {
   const { kind, name, id } = entry;
   const vital = kind === 'vital' ? VITALS.find((v) => v.name === name) : null;
   const text = (n) => (n == null ? '' : String(n).replace('.', ','));
@@ -144,7 +161,11 @@ function EntryForm({ entry, onDone }) {
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const [noteOpen, setNoteOpen] = useState(!vital || !!entry.note);
+  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setError(''); };
+  const [day, time] = f.at.split('T');
+  const filled = f.name.trim() && day && time
+    && (kind === 'mahlzeit' ? f.note.trim() : f.value) && (!vital?.pair || f.value2);
 
   async function save(e) {
     e.preventDefault();
@@ -163,44 +184,59 @@ function EntryForm({ entry, onDone }) {
     }
   }
 
-  const Icon = iconOf(entry);
-  const number = (k, label, extra) => (
-    <label className="field"><span>{label}</span>
-      <input className="input big" inputMode="decimal" autoComplete="off" required value={f[k]} onChange={set(k)} {...extra} /></label>
+  const number = (k, label, placeholder, first) => (
+    <input
+      className="big-number" aria-label={label} inputMode="decimal" autoComplete="off" required maxLength={6}
+      data-autofocus={first || undefined} placeholder={placeholder} value={f[k]} onChange={set(k)}
+    />
   );
+  const pounds = f.unit === 'lbs' && /^\d+([.,]\d+)?$/.test(f.value.trim()) ? Number(f.value.trim().replace(',', '.')) : null;
 
   return (
-    <Card title={`${name || 'Anderes Symptom'}${id ? ' ändern' : ''}`} icon={<Icon size={16} />}>
-      <form onSubmit={save}>
-        {kind === 'symptom' && !name && (
-          <label className="field"><span>Symptom</span><input className="input" maxLength={60} required autoFocus value={f.name} onChange={set('name')} /></label>
-        )}
-        {vital?.pair && (
-          <div className="pair">
-            {number('value', vital.pair[0], { placeholder: 'mmHg', autoFocus: true })}
-            {number('value2', vital.pair[1], { placeholder: 'mmHg' })}
-          </div>
-        )}
-        {vital && !vital.pair && number('value', vital.units.length > 1 ? 'Wert' : `Wert in ${vital.units[0]}`, { autoFocus: true, placeholder: vital.example })}
-        {vital?.units.length > 1 && <Choice legend="Einheit" options={vital.units.map((u) => [u, u])} value={f.unit} onPick={(unit) => setF({ ...f, unit })} />}
-        {vital?.contexts && <Choice legend="Gemessen" options={[['', 'ohne Angabe'], ...vital.contexts.map((c) => [c, c])]} value={f.context} onPick={(context) => setF({ ...f, context })} />}
-        {kind === 'symptom' && <Choice legend="Wie stark?" options={STRENGTH} value={f.value} onPick={(value) => setF({ ...f, value })} />}
-        <label className="field"><span>{kind === 'mahlzeit' ? 'Was gab es?' : 'Notiz, optional'}</span>
-          <textarea className="input" rows={2} maxLength={500} required={kind === 'mahlzeit'} autoFocus={kind === 'mahlzeit'} value={f.note} onChange={set('note')} /></label>
-        <label className="field"><span>Wann?</span><input className="input" type="datetime-local" required value={f.at} onChange={set('at')} /></label>
-        {error && <div className="alert" role="alert">{error}</div>}
-        <button className="btn primary sheet-save" disabled={busy}>Speichern</button>
-      </form>
-    </Card>
+    <form className="quick" onSubmit={save}>
+      <div className="quick-head">
+        <button type="button" className="quick-btn" onClick={onCancel}>Abbrechen</button>
+        <button className="quick-btn done" disabled={busy || !filled}>Fertig</button>
+      </div>
+      <h2 className="quick-title">{name || 'Anderes Symptom'}{id ? ' ändern' : ''}</h2>
+      <div className="quick-when">
+        <input type="date" aria-label="Datum" required max={localNow().slice(0, 10)} value={day} onChange={(e) => setF({ ...f, at: `${e.target.value}T${time}` })} />
+        <input type="time" aria-label="Uhrzeit" required value={time} onChange={(e) => setF({ ...f, at: `${day}T${e.target.value}` })} />
+      </div>
+
+      {kind === 'symptom' && !name && (
+        <label className="field"><span>Symptom</span><input className="input" maxLength={60} required data-autofocus value={f.name} onChange={set('name')} /></label>
+      )}
+      {vital && (
+        <div className={`quick-value${vital.pair ? ' two' : ''}`}>
+          <span>{number('value', vital.pair ? `${vital.pair[0]} (systolisch)` : name, vital.example[f.unit], true)}{vital.pair && <small>{vital.pair[0]}</small>}</span>
+          {vital.pair && <b aria-hidden="true">/</b>}
+          {vital.pair && <span>{number('value2', `${vital.pair[1]} (diastolisch)`, vital.example2)}<small>{vital.pair[1]}</small></span>}
+        </div>
+      )}
+      {error && <div className="alert" role="alert">{error}</div>}
+      {vital?.units.length === 1 && <p className="quick-unit muted">{vital.units[0]}</p>}
+      {vital?.units.length > 1 && <Choice legend="Einheit" quiet options={vital.units.map((u) => [u, u])} value={f.unit} onPick={(unit) => setF({ ...f, unit })} />}
+      {f.unit === 'lbs' && <p className="quick-unit muted small">{pounds == null ? 'Wird in kg gespeichert' : `Wird als ${(pounds * KG_PER_LB).toLocaleString('de-CH', { maximumFractionDigits: 2 })} kg gespeichert`}</p>}
+      {vital?.contexts && <Choice legend="Gemessen" quiet options={[['', 'ohne Angabe'], ...vital.contexts.map((c) => [c, c])]} value={f.context} onPick={(context) => setF({ ...f, context })} />}
+      {kind === 'symptom' && <Choice legend="Wie stark?" options={STRENGTH} value={f.value} onPick={(value) => setF({ ...f, value })} />}
+      {noteOpen
+        ? (
+          <label className="field"><span>{kind === 'mahlzeit' ? 'Was gab es?' : 'Notiz, optional'}</span>
+            <textarea className="input" rows={2} maxLength={500} required={kind === 'mahlzeit'} data-autofocus={kind === 'mahlzeit' || undefined} value={f.note} onChange={set('note')} /></label>
+        )
+        : <button type="button" className="quick-btn note" onClick={() => setNoteOpen(true)}>Notiz hinzufügen</button>}
+    </form>
   );
 }
 
-function Choice({ legend, options, value, onPick }) {
+// quiet: Überschrift nur für Vorleseprogramme, Knöpfe mittig. Die Tastatur bleibt beim Antippen offen.
+function Choice({ legend, quiet, options, value, onPick }) {
   return (
-    <fieldset className="choice">
-      <legend>{legend}</legend>
+    <fieldset className={`choice${quiet ? ' quiet' : ''}`}>
+      <legend className={quiet ? 'sr-only' : undefined}>{legend}</legend>
       {options.map(([v, label]) => (
-        <button type="button" key={v} className={`tab${value === v ? ' on' : ''}`} aria-pressed={value === v} onClick={() => onPick(v)}>{label}</button>
+        <button type="button" key={v} className={`tab${value === v ? ' on' : ''}`} aria-pressed={value === v} onPointerDown={quiet ? (e) => e.preventDefault() : undefined} onMouseDown={quiet ? (e) => e.preventDefault() : undefined} onClick={() => onPick(v)}>{label}</button>
       ))}
     </fieldset>
   );

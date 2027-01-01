@@ -7,11 +7,13 @@ import {
 export const MEALS = [['Frühstück', Coffee], ['Mittag', Utensils], ['Abend', Soup], ['Snack', Apple]];
 
 export const VITALS = [
-  { name: 'Gewicht', icon: Weight, units: ['kg'], example: '70,5' },
-  { name: 'Blutzucker', icon: Droplet, units: ['mmol/l', 'mg/dl'], contexts: ['nüchtern', 'nach dem Essen'] },
-  { name: 'Blutdruck', icon: Gauge, units: ['mmHg'], pair: ['Oberer Wert (systolisch)', 'Unterer Wert (diastolisch)'] },
-  { name: 'Herzfrequenz', icon: HeartPulse, units: ['Schläge/min'] },
+  { name: 'Gewicht', icon: Weight, units: ['kg', 'lbs'], example: { kg: '70', lbs: '150' } },
+  { name: 'Blutzucker', icon: Droplet, units: ['mmol/l', 'mg/dl'], example: { 'mmol/l': '5,5', 'mg/dl': '100' }, contexts: ['nüchtern', 'nach dem Essen'] },
+  { name: 'Blutdruck', icon: Gauge, units: ['mmHg'], example: { mmHg: '120' }, example2: '80', pair: ['Oberer Wert', 'Unterer Wert'] },
+  { name: 'Herzfrequenz', icon: HeartPulse, units: ['Schläge/min'], example: { 'Schläge/min': '60' } },
 ];
+
+export const KG_PER_LB = 0.45359237;
 
 export const SYMPTOMS = [
   ['Blähbauch', Wind], ['Übelkeit', Frown], ['Kopfschmerzen', Brain], ['Müdigkeit', BatteryLow],
