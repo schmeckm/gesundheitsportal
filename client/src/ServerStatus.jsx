@@ -38,6 +38,7 @@ export function ServerStatus({ info, busy, onRefresh }) {
     </p>
     <p>Laufzeit {Math.floor(mins / 60)} Std. {mins % 60} Min.</p>
     <p>Datenbank · {info.readable ? 'lesbar' : 'nicht lesbar'} · {size(info.databaseBytes)} · {info.journal?.toUpperCase()}</p>
+    <p className={info.schema === info.expectedSchema ? '' : 'problem'}>Datenbankschema · {info.schema ?? 'unbekannt'} {info.schema === info.expectedSchema ? '(aktuell)' : `(erwartet ${info.expectedSchema})`}</p>
     <p className={info.encrypted ? '' : 'problem'}>{info.encrypted == null ? 'Verschlüsselung unbekannt' : info.encrypted ? 'Datenbank verschlüsselt' : 'Datenbank unverschlüsselt'}</p>
     <p>Scan-Ordner · {info.writable ? 'beschreibbar' : 'nicht beschreibbar'}</p>
     <Space title="Datenträger" disk={info.disk} />

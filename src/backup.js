@@ -5,6 +5,7 @@
 //   node src/backup.js liste              vorhandene Backups anzeigen
 //   node src/backup.js wiederherstellen   Daten aus dem Backup zurückholen (optional mit Kennung aus der Liste)
 import Database from 'better-sqlite3';
+import { SCHEMA_VERSION } from './migrations.js';
 import { openDatabase } from './sqlite.js';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -122,9 +123,13 @@ function checkDatabase(file) {
   let db;
   try {
     db = openDatabase(file, { fileMustExist: true, readonly: true });
+    if (db.pragma('user_version', { simple: true }) > SCHEMA_VERSION) {
+      throw new BackupError('Die Sicherung benötigt eine neuere Version des Portals.');
+    }
     if (db.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('integrity_check');
     return db.prepare("SELECT stored_path FROM documents WHERE stored_path != ''").all().map((d) => path.win32.basename(d.stored_path));
   } catch (err) {
+    if (err instanceof BackupError) throw err;
     console.error(err.message);
     throw new BackupError('Die Datenbank im Backup fehlt, ist beschädigt oder der Schlüssel passt nicht.');
   } finally {

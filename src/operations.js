@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './backup-status.js';
 import { isPlainSqlite } from './sqlite.js';
+import { SCHEMA_VERSION } from './migrations.js';
 import { version } from './version.js';
 
 function probe(fn, fallback = null) {
@@ -33,6 +34,8 @@ export function operations(db) {
     checked: Date.now(),
     uptimeSeconds: Math.floor(process.uptime()),
     databaseBytes: bytes,
+    schema: probe(() => db.pragma('user_version', { simple: true })),
+    expectedSchema: SCHEMA_VERSION,
     journal: probe(() => db.pragma('journal_mode', { simple: true })),
     encrypted: bytes >= 16 ? probe(() => !isPlainSqlite(file)) : null,
     disk: storage(DATA_DIR),
