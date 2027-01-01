@@ -7,6 +7,7 @@
 import Database from 'better-sqlite3';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -217,6 +218,12 @@ async function schedule() {
 
 async function portalRuns() {
   const url = process.env.PORTAL_URL || `http://127.0.0.1:${process.env.PORT || 3000}`;
+  try {
+    // Ist der Container angehalten, kennt Docker den Namen nicht mehr. Die Suche danach kann länger dauern als das Zeitlimit unten.
+    await lookup(new URL(url).hostname);
+  } catch {
+    return false;
+  }
   try {
     await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(3000) });
     return true;

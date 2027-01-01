@@ -33,7 +33,8 @@ jobs:
           sudo docker cp "$id:/usr/bin/restic" /usr/local/bin/restic
           docker rm "$id" > /dev/null
       - name: Tests des Servers
-        run: npm test
+        # Wie npm test, aber mehrere Dateien gleichzeitig: Sie warten meist, und GitHub gibt hier nur zwei Kerne
+        run: node --test --test-concurrency=4 "test/*.test.js"
       - name: Tests der Oberfläche
         run: npm test --prefix client
       - name: Docker-Build
