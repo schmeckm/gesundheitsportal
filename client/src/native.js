@@ -50,5 +50,6 @@ export async function syncPhoneHealth() {
   await PortalHealth.requestPermissions();
   const payload = await PortalHealth.readDaily({ days: 30 });
   if (!payload?.data?.metrics) throw new Error('Vom Telefon kamen keine Tageswerte.');
-  return payload;
+  const platform = globalThis.Capacitor?.getPlatform?.();
+  return { ...payload, channel: platform === 'android' ? 'connect' : platform === 'ios' ? 'healthkit' : 'phone' };
 }

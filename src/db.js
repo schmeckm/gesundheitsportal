@@ -243,7 +243,7 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'vaccinations', 'prevention', 'ai_consents', 'care_meds', 'care_doses', 'care_visits', 'periods', 'nutrition_bands', 'lose_tips'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'vaccinations', 'prevention', 'ai_consents', 'care_meds', 'care_doses', 'care_visits', 'periods', 'nutrition_bands', 'lose_tips', 'health_devices', 'health_syncs'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
