@@ -108,7 +108,7 @@ curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up
 ```
 
-Danach hat der Server eine Adresse im Tailscale-Netz (`tailscale ip -4`). Diese Adresse brauchst du in Schritt 4.
+Danach hat der Server eine Adresse im Tailscale-Netz (`tailscale ip -4`). Diese Adresse brauchst du nur, wenn du ohne https arbeitest (Schritt 6).
 
 **3. Projekt holen**
 
@@ -131,13 +131,13 @@ Wichtige Werte:
 
 - `APP_USER` und `APP_PASSWORD`: legen beim ersten Start den Benutzer an. Danach gelten sie nicht mehr, das Passwort änderst du im Portal oben rechts im Benutzermenü.
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
-- `BIND_ADDRESS`: die Tailscale-Adresse des Servers, damit das Portal nur im VPN erreichbar ist. Ohne Eintrag gilt `127.0.0.1`, dann ist es nur auf dem Server selbst erreichbar.
+- `BIND_ADDRESS`: auf `127.0.0.1` lassen, dann ist das Portal nur auf dem Server selbst erreichbar und Tailscale Serve (Schritt 6) macht es im VPN zugänglich. Nie `0.0.0.0` eintragen, damit wäre es im ganzen Internet offen.
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
 - `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
 - `IMPORT_TOKEN`: Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt, siehe [Automatisch vom iPhone](#automatisch-vom-iphone).
-- `COOKIE_SECURE`: auf `false` lassen, solange kein HTTPS davor liegt.
+- `COOKIE_SECURE` und `TRUST_PROXY`: auf dem Server mit Tailscale Serve `true` und `1`. Auf dem eigenen Rechner ohne Proxy `false` und leer.
 
 **5. Starten**
 
@@ -148,7 +148,26 @@ docker compose logs -f portal
 
 Fehlt ein Pflichtwert, steht im Log, welcher.
 
-Im Browser auf einem Gerät im Tailscale-Netz öffnest du `http://<BIND_ADDRESS>:<PORT>`. Die Anmeldung läuft über das Formular, die Sitzung bleibt sieben Tage auf dem Gerät.
+**6. Im VPN über https öffnen**
+
+[Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) gibt dem Portal eine https-Adresse, die nur deine eigenen Geräte im Tailscale-Netz erreichen. Passkeys und die Anmeldung bei Google brauchen https.
+
+```bash
+sudo tailscale serve --bg 3000
+tailscale serve status        # zeigt die Adresse
+```
+
+Beim ersten Mal führt Tailscale durch das Einschalten von https. Nicht `tailscale funnel` benutzen, das öffnet die Adresse fürs ganze Internet. Die Anmeldung läuft über das Formular, die Sitzung bleibt sieben Tage auf dem Gerät.
+
+Ohne https geht es auch: `BIND_ADDRESS` auf die Tailscale-Adresse setzen, `COOKIE_SECURE=false`, `TRUST_PROXY` leer, dann `http://<BIND_ADDRESS>:<PORT>` öffnen. Passkeys gehen so nicht.
+
+**Vor dem Umzug mit echten Daten**
+
+- Festplatte des Servers verschlüsseln. Das Portal verschlüsselt Scans, Vorschaubilder und den Google-Zugang, aber Werte, Diagnosen und Notizen stehen lesbar in der Datenbank.
+- In der Firewall des Anbieters keinen Port für das Portal öffnen. SSH nur mit Schlüssel, am besten nur über Tailscale.
+- Im Portal ein langes, eigenes Passwort setzen und danach `APP_PASSWORD` in der `.env` leeren. Die Datei schützen: `chmod 600 .env`.
+- Backup auf ein Ziel ausserhalb des Servers legen und das Zurückholen einmal ausprobieren.
+- Sicherheits-Updates des Servers einschalten und das Portal regelmässig aktualisieren.
 
 **Aktualisieren**
 

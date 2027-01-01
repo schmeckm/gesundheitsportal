@@ -30,7 +30,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
 
   let cookie = '';
   const call = async (method, p, body, origin = URL_) => {
-    const r = await fetch(URL_ + p, { method, headers: { cookie, origin, ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+    const r = await fetch(URL_ + p, { method, headers: { cookie, origin, 'sec-fetch-site': 'same-origin', ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
     return { status: r.status, headers: r.headers, body: await r.json() };
   };
   assert.equal((await call('GET', '/api/gmail')).status, 401);
