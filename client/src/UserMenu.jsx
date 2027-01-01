@@ -1,20 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Sun, UserRound, Users } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Settings, Sun, UserRound, Users } from 'lucide-react';
 import { post } from './api.js';
 import { Konten } from './accounts.jsx';
 import { KiKosten } from './ai-costs.jsx';
+import { Einstellungen } from './settings.jsx';
 import { Passkeys } from './passkeys.jsx';
 import { MenuBild, Profil } from './profile.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 
-// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, KI-Kosten, Formeln, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
 export default function UserMenu({ username, owner, onLogout, theme, onTheme, onProfile }) {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [formulas, setFormulas] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
   const wrap = useRef(null);
@@ -53,6 +55,7 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {owner && <button onClick={() => { setOpen(false); setAccounts(true); }}><Users size={16} /> Konten</button>}
           {owner && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
+          {owner && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
           <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
@@ -64,6 +67,7 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
       {accounts && <Konten onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
       {costs && <KiKosten onClose={() => { setCosts(false); trigger.current?.focus(); }} />}
+      {settings && <Einstellungen onClose={() => { setSettings(false); trigger.current?.focus(); }} />}
     </div>
   );
 }
