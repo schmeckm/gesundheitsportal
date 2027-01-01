@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { FORMULAS } from '../src/formulas.js';
 import { FORMULA, MARKERS } from '../../src/phenoage.js';
 import { EDGE, INDEX_RANGE, tshIndex } from '../../src/thyroid.js';
+import { DAILY } from '../../src/before-after.js';
 
 const SRC = new URL('../src/', import.meta.url);
 const used = new Set(fs.readdirSync(SRC).filter((f) => f.endsWith('.jsx')).flatMap((f) => [...fs.readFileSync(new URL(f, SRC), 'utf8').matchAll(/<Formel id="([\w-]+)"/g)].map((m) => m[1])));
@@ -19,6 +20,8 @@ test('Jede Formel ist vollständig und wird irgendwo neben einem Wert gezeigt', 
 test('Die Zahlen in den Texten sind die, mit denen gerechnet wird', () => {
   assert.equal(tshIndex(1, 1000), 134.5);
   assert.ok(FORMULAS['jostel-index'].text.includes(`${INDEX_RANGE.low} bis ${INDEX_RANGE.high}`));
+  const [sleep, weight] = DAILY.map((d) => d.min);
+  assert.ok(FORMULAS['vergleich-tageswerte'].limits.includes(`${sleep} Nächte mit Schlaf oder ${weight} Tage mit Gewicht`));
   assert.ok(FORMULAS.bewertung.formula.includes(`unter ${EDGE} % oder über ${100 - EDGE} %`));
   const { formula } = FORMULAS.phenoage;
   for (const n of Object.values(FORMULA)) assert.ok(formula.includes(String(Math.abs(n))), String(n));

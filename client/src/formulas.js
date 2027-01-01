@@ -48,4 +48,20 @@ export const FORMULAS = {
     limits: 'Ein grober Schätzwert aus der Forschung, keine ärztliche Beurteilung und keine Aussage über deine Lebenserwartung. Die Formel gilt für Erwachsene. Ein Infekt kann das CRP und damit das Ergebnis deutlich verschieben. Andere Rechner können um ein bis drei Jahre abweichen, weil manche ln(1 + CRP) statt ln(CRP) nehmen.',
     source: { name: 'Levine et al. 2018, Aging, Tabelle 1', url: 'https://doi.org/10.18632/aging.101414' },
   },
+  'vergleich-tageswerte': {
+    title: 'Schlaf und Gewicht vorher und nachher',
+    group: 'Vorher und nachher',
+    formula: 'Durchschnitt = Summe der Tageswerte ÷ Tage mit Daten\nUnterschied = Durchschnitt danach − Durchschnitt davor\nübliche Abweichung = √( Summe der (Tageswert − Durchschnitt der eigenen Seite)² ÷ (Tage davor + Tage danach − 2) )',
+    text: 'Mehrere Werte am selben Tag zählen als ein Tag. Der gewählte Tag selbst zählt nicht mit. Der Unterschied wird aus den gerundeten Durchschnitten gerechnet, damit die angezeigte Rechnung aufgeht. Die übliche Abweichung zeigt, wie stark einzelne Tage um den Durchschnitt streuen.',
+    limits: 'Ein Unterschied beweist keine Ursache. Nötig sind je Seite 7 Nächte mit Schlaf oder 3 Tage mit Gewicht, diese Mindestzahlen hat das Portal festgelegt.',
+    source: null,
+  },
+  'vergleich-labor': {
+    title: 'Laborwerte vorher und nachher',
+    group: 'Vorher und nachher',
+    formula: 'Unterschied = letzte Messung danach − letzte Messung davor',
+    text: 'Beide Messungen liegen im gewählten Zeitraum, eine Blutentnahme am gewählten Tag gilt als davor. Verschiedene Einheiten rechnet das Portal vorher um, der Unterschied wird dann auf drei Stellen gerundet.',
+    limits: 'Ein Unterschied beweist keine Ursache. Laborwerte schwanken auch ohne Umstellung, und ein anderes Labor kann anders messen. Ungenaue Werte wie «< 0.6» und widersprüchliche Ergebnisse vom selben Tag ergeben keinen Unterschied.',
+    source: null,
+  },
 };

@@ -8,7 +8,7 @@ const shift = (day, n) => new Date(Date.parse(day) + n * DAY_MS).toISOString().s
 const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 
 // min = Tage mit Daten, die jede Seite mindestens braucht. Gewogen wird seltener als geschlafen.
-const DAILY = [
+export const DAILY = [
   { parameter: 'Schlaf', unit: 'Std.', digits: 1, min: 7, factors: { h: 1, min: 1 / 60 } },
   { parameter: 'Gewicht', unit: 'kg', digits: 1, min: 3, factors: { kg: 1, lb: 0.45359237, lbs: 0.45359237 } },
 ];
