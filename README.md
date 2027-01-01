@@ -10,7 +10,13 @@
 
 Die Heimakte ist das persönliche, selbst gehostete Gesundheitsportal, auf Wunsch mit eigenen Konten für weitere Personen. Befunde hochladen, Laborwerte als Verlauf sehen, Medikamente und Check-ins erfassen und unter Akte fragen nachfragen. Im Repository und im Code heisst das Projekt weiterhin Gesundheitsportal.
 
-> **Kein Medizinprodukt.** Das Portal stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Automatisch erkannte Werte können falsch sein und müssen mit dem Originalbefund verglichen werden.
+## Medizinischer Hinweis
+
+Die Heimakte dient der persönlichen Dokumentation und Übersicht. Sie ist kein Medizinprodukt, stellt keine medizinische Beratung dar, erstellt keine Diagnosen und gibt keine Dosierungsempfehlungen.
+
+Bei gesundheitlichen Fragen und vor jeder Änderung einer Medikation ist eine Ärztin oder ein Arzt zu konsultieren. Automatisch erkannte Werte können vom Originalbefund abweichen und sind damit zu vergleichen. Im Notfall gilt die örtliche Notrufnummer, in der Schweiz die 144.
+
+Wer die Instanz selbst betreibt, ist für den Zugangsschutz, den Serverbetrieb und regelmässige Backups verantwortlich. Mit Zustimmung können Befunde und Fragen zur Auswertung an einen KI-Anbieter gehen. Ohne Zustimmung bleibt die KI aus.
 
 ![Körperansicht im Portal](docs/koerper.png)
 
@@ -58,11 +64,13 @@ Ohne native App kommen Apple-Health-Daten über den Datei-Export oder Health Aut
 
 **Wenn der PC nicht dauernd laufen soll**
 
-Einen kleinen Cloud-Server mit Docker mieten. Anbieter und Preise: [Günstige und kostenlose Anbieter](#günstige-und-kostenlose-anbieter). Ubuntu-Schritte: [Installation auf dem Server](#installation-auf-dem-server).
+Einen kleinen Cloud-Server mit Docker mieten. Anbieter und Preise: [Günstige und kostenlose Anbieter](#günstige-und-kostenlose-anbieter). Ubuntu-Schritte: [Installation auf dem Server](#installation-auf-dem-server). Railway: [Installation auf Railway](#installation-auf-railway).
 
 ### Get Started in English
 
-Heimakte is a personal, self-hosted health portal. The repository name remains Gesundheitsportal. It is not a medical device.
+Heimakte is a personal, self-hosted health portal. The repository name remains Gesundheitsportal.
+
+**Medical notice.** Heimakte is for personal documentation and overview only. It is not a medical device, does not provide medical advice, does not make diagnoses and does not recommend doses. Consult a physician for health questions and before changing any medication. Automatically extracted values can differ from the original report and must be compared with it.
 
 Docker runs on your computer or server. The phone does not install Docker. It only opens the portal address.
 
@@ -76,12 +84,14 @@ A Mac is only needed to build the native iPhone app. Hosting options: [Günstige
 ## Inhalt
 
 - [Get Started](#get-started)
+- [Medizinischer Hinweis](#medizinischer-hinweis)
 - [Name, Zeichen und Farben](#name-zeichen-und-farben)
 - [Was das Portal kann](#was-das-portal-kann)
 - [Architektur](#architektur)
 - [Technik](#technik)
 - [Selbst hosten: welcher Weg passt?](#selbst-hosten-welcher-weg-passt)
 - [Günstige und kostenlose Anbieter](#günstige-und-kostenlose-anbieter)
+- [Installation auf Railway](#installation-auf-railway)
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
@@ -226,6 +236,7 @@ Jede Installation ist eigenständig, mit eigener Datenbank, eigenen Schlüsseln 
 | --- | --- | --- |
 | Ausprobieren oder allein am PC nutzen | [Docker Desktop unter Windows](#mit-docker-desktop-unter-windows) oder [ohne Docker](#ohne-docker) | nur diesem Rechner |
 | Auch am Handy und unterwegs nutzen | [Installation auf dem Server](#installation-auf-dem-server), gemietet oder ein Linux-Rechner zu Hause | deinen Geräten im Tailscale-Netz |
+| Cloud-Konto ohne eigenen Server | [Installation auf Railway](#installation-auf-railway) | der HTTPS-Adresse des Dienstes |
 | Kein eigener Server, aber jemand hat schon ein Portal | [Konto für weitere Personen](#konten-für-weitere-personen) auf dessen Portal | Geräten, die diesen Server erreichen |
 
 Docker läuft auf dem Rechner oder Server. Auf dem iPhone oder Android-Handy wird kein Docker installiert. Das Handy öffnet nur die Adresse des Portals, im Browser, als Web-App oder später in der nativen App.
@@ -251,6 +262,23 @@ Für den Anfang reicht oft: Portal auf diesem PC, Tailscale auf PC und iPhone, A
 Soll das Portal laufen, auch wenn der PC aus ist, brauchst du einen kleinen Cloud-Server mit Docker. Railway Hobby ist der einfachste bezahlte Weg. Ein Hetzner-Server folgt den Ubuntu-Schritten unter [Installation auf dem Server](#installation-auf-dem-server). Oracle Free ist möglich, aber nicht einfach.
 
 Auf einem gemieteten Server gilt weiter: kein offener Port für das Portal, Tailscale Serve für https, Backup ausserhalb des Servers. Die KI-Schlüssel und Anthropic-Kosten kommen extra dazu, siehe [KI-Kosten](#ki-kosten).
+
+## Installation auf Railway
+
+Ein Ein-Klick-Start aus GitHub ist noch nicht eingerichtet. Railway baut das Portal über Docker. Die Datenbank `health.db` und die Scans liegen im Container unter `/data`. Ohne Volume auf diesem Pfad gehen sie beim nächsten Deploy verloren. Ein Volume hält die Dateien vor, es ersetzt kein Backup.
+
+Vor dem Start ein Volume auf `/data` legen und diese Variablen setzen:
+
+| Variable | Zweck |
+| --- | --- |
+| `APP_ENCRYPTION_KEY` | Pflicht. Verschlüsselt Datenbank und Scans. 32 Byte als Base64. |
+| `APP_USER` | Benutzername des ersten Kontos. |
+| `APP_PASSWORD` | Startpasswort, mindestens 10 Zeichen. Beim ersten Anmelden ändern. |
+| `APP_SETUP` | Optional `generate`, falls Benutzername und Passwort beim ersten Start fehlen. |
+| `COOKIE_SECURE` | `true`, weil Railway HTTPS bereitstellt. |
+| `TRUST_PROXY` | `1`, weil Railway einen Proxy davor hat. |
+
+`APP_USER` und `APP_PASSWORD` allein reichen nicht. Ohne gültigen `APP_ENCRYPTION_KEY` startet das Portal nicht. Railway Free ist für echte Akten zu knapp, weil das Volume 0,5 GB hat und der Dienst bei Nichtbenutzung schläft. Weitere Punkte stehen in [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Die übrigen Variablen stehen in [`.env.example`](.env.example).
 
 ## Vorbereitung
 

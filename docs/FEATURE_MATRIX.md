@@ -11,7 +11,7 @@
 | Docker, Migration, Backup vor Umbau, sauberes Anhalten | übernommen aus `claude/project-thread-rrtarr` |
 | Pflicht zum Passwortwechsel beim ersten Admin | neu |
 | Einrichtungsassistent | neu |
-| Einzelcontainer und Railway-Vorlage | vorbereitet, nicht ausgerollt |
+| Einzelcontainer und Railway-Vorlage | Einzelcontainer lokal. Leere öffentliche Probe auf Railway, ohne echte Gesundheitsdaten |
 | Installierbare PWA | neu |
 | QR-Kopplung für ein zweites Gerät | vorbereitet über zeitlich begrenzten Code |
 | Capacitor-Apps für iOS und Android | Projekte erzeugt, Store-Build braucht die jeweiligen SDKs |
