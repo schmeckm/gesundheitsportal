@@ -43,6 +43,10 @@ test('Fehlerhafte Anfragen beenden das Portal nicht und landen nicht im Log', as
   // Abgeschnittener Upload
   const part = '--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF';
   assert.equal((await send('/api/documents', part, { cookie, 'content-type': 'multipart/form-data; boundary=x' })).status, 400);
+  // Mehrere Seiten ohne Grössenangabe, sonst liefe der Arbeitsspeicher voll
+  const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(part)); c.close(); } });
+  const pages = await fetch(`${URL_}/api/documents/pages`, { method: 'POST', duplex: 'half', headers: { cookie, 'content-type': 'multipart/form-data; boundary=x' }, body: stream });
+  assert.equal(pages.status, 411);
   assert.equal((await fetch(`${URL_}/healthz`)).status, 200);
   assert.doesNotMatch(log, /streng-geheim/);
   assert.match(log, /Fehler bei POST \/api\/passkey\/login: TypeError/);

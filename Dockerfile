@@ -14,7 +14,8 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && apk del python3 make g++ || true
+# Scheitert die Installation, muss der Build abbrechen. Nur das Aufräumen danach darf fehlschlagen.
+RUN npm ci --omit=dev && (apk del python3 make g++ || true)
 
 COPY src ./src
 COPY public ./public
