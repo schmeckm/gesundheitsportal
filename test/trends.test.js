@@ -55,7 +55,7 @@ test('Apple-Tageswerte und Handeingaben werden je Tag gemittelt, Laborwerte blei
 
 test('BMI nur mit Grösse und Gewicht in kg', () => {
   const w = { parameter: 'Gewicht', unit: 'kg', daily: true, points: [{ day: '2024-01-10', value: 80 }] };
-  assert.deepEqual(bmiSeries([w], '200'), { parameter: 'BMI', unit: 'kg/m²', derived: true, daily: true, points: [{ day: '2024-01-10', value: 20 }] });
+  assert.deepEqual(bmiSeries([w], '200'), { parameter: 'BMI', unit: 'kg/m²', derived: true, daily: true, basis: { day: '2024-01-10', gewicht: 80, groesse_cm: 200 }, points: [{ day: '2024-01-10', value: 20 }] });
   assert.equal(bmiSeries([w], undefined), null);
   assert.equal(bmiSeries([{ ...w, unit: 'lb' }], '200'), null);
 });

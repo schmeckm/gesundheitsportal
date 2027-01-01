@@ -45,6 +45,17 @@ export function Formel({ id, values = [], calc, name }) {
   );
 }
 
+const num = (n) => n.toLocaleString('de-CH', { maximumFractionDigits: 2 });
+
+// Apple-Wert gegen den eigenen Verlauf, auf der Übersicht und in der Körper-Übersicht. a: { parameter, einheit, verlauf }
+export function VerlaufFormel({ a }) {
+  const { letzte_7_tage: now, mittel_30_tage: base, schwankung, weicht_ab: off } = a.verlauf;
+  return (
+    <Formel id="eigener-verlauf" name={a.parameter} values={[['Ø letzte 7 Tage', num(now)], ['Ø 30 Tage davor', num(base)], ['Übliche Schwankung', num(schwankung)]]}
+      calc={`| ${num(now)} − ${num(base)} | = ${num(Math.abs(now - base))}\n${off ? 'grösser als' : 'nicht grösser als'} ${num(schwankung)}, also ${off ? '«weicht ab»' : '«wie üblich»'}`} />
+  );
+}
+
 // Alle Formeln zum Nachlesen, aus dem Benutzermenü
 export function Formeln({ onClose }) {
   const all = Object.entries(FORMULAS);

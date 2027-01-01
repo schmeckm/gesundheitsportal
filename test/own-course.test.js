@@ -10,7 +10,7 @@ const days = (from, to, f) => Array.from({ length: to - from + 1 }, (_, i) => ({
 const usual = days(7, 36, (n) => 60 + (n % 2 ? 2 : -2));
 
 test('Eigener Verlauf: übliche Schwankung ja, deutliche Änderung nein', () => {
-  assert.deepEqual(rateCourse([...days(0, 6, () => 61), ...usual], TODAY), { letzte_7_tage: 61, mittel_30_tage: 60, letzter_tag: TODAY, weicht_ab: false });
+  assert.deepEqual(rateCourse([...days(0, 6, () => 61), ...usual], TODAY), { letzte_7_tage: 61, mittel_30_tage: 60, schwankung: 2.03, letzter_tag: TODAY, weicht_ab: false });
   assert.equal(rateCourse([...days(0, 6, () => 63), ...usual], TODAY).weicht_ab, true);
   assert.equal(rateCourse([...days(0, 6, () => 57), ...usual], TODAY).weicht_ab, true);
   // Gleichbleibende Werte: Rundung löst nichts aus
