@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FORMULAS } from '../src/formulas.js';
+import { FORMULA, MARKERS } from '../../src/phenoage.js';
 import { EDGE, INDEX_RANGE, tshIndex } from '../../src/thyroid.js';
 import { DAILY } from '../../src/before-after.js';
-
 import { rateCourse } from '../../src/own-course.js';
 import { convert } from '../../src/units.js';
 import { averageBefore } from '../src/nutrition-day.js';
@@ -34,4 +34,11 @@ test('Die Zahlen in den Texten sind die, mit denen gerechnet wird', () => {
 
   const food = (n) => averageBefore(Array.from({ length: n }, (_, i) => ({ day: day(i + 1), values: { A: 1 } })), day(0), 'A');
   assert.deepEqual([food(7), food(6)], [1, null]);
+
+  const { formula } = FORMULAS.phenoage;
+  for (const n of Object.values(FORMULA)) assert.ok(formula.includes(String(Math.abs(n))), String(n));
+  for (const m of MARKERS) {
+    assert.ok(formula.includes(`${m.weight < 0 ? '−' : '+'} ${Math.abs(m.weight)} × ${m.log ? `ln(${m.name})` : m.name}`), m.name);
+    assert.ok(FORMULAS.phenoage.text.includes(m.unit), m.unit);
+  }
 });

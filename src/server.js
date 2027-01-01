@@ -36,11 +36,13 @@ import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
 import { findKnowledge } from './knowledge/index.js';
+import { buildPhenoAge, FORMULA, MARKERS, MIN_AGE } from './phenoage.js';
 import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from './thyroid.js';
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { parseLive, validToken } from './apple-auto.js';
 import { NUTRITION_PARAMETERS, nutritionDays } from './nutrition.js';
+import { FITNESS_PARAMETERS, fitnessView } from './fitness.js';
 import { gmailRoutes } from './gmail.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
@@ -881,7 +883,7 @@ async function importAppleFile(req) {
   if (!size) throw new AppleHealthError('Keine Datei');
 
   const { rows, ignored } = await readExport(file);
-  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, Ernährung).');
+  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, VO₂max, Trainingsminuten, Ernährung).');
 
   const summary = new Map();
   db.transaction(() => {
@@ -930,19 +932,27 @@ app.post('/api/import/apple/file', async (req, res) => {
   fail(500, error.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
 });
 
-// ---- Profil (Größe) ----
+// ---- Profil (Größe, Geburtsdatum) ----
 app.get('/api/profile', (req, res) => {
   const rows = db.prepare('SELECT key, value FROM profile').all();
   res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])));
 });
 
+// Nur was mitgeschickt wird, ändert sich. Ein leeres Geburtsdatum löscht den Eintrag.
 app.put('/api/profile', express.json({ limit: '2kb' }), (req, res) => {
-  const cm = Number(req.body?.height_cm);
-  if (!Number.isFinite(cm) || cm < 100 || cm > 230) {
+  const { height_cm: height, birth_date: birth } = req.body || {};
+  if (height === undefined && birth === undefined) return res.status(400).json({ error: 'Keine Angaben' });
+  const cm = Number(height);
+  if (height !== undefined && (!Number.isFinite(cm) || cm < 100 || cm > 230)) {
     return res.status(400).json({ error: 'Größe bitte zwischen 100 und 230 cm angeben' });
   }
-  db.prepare('INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value')
-    .run('height_cm', String(cm));
+  if (birth !== undefined && birth !== '' && !(typeof birth === 'string' && isDay(birth) && birth >= '1900-01-01' && birth <= zurichToday())) {
+    return res.status(400).json({ error: 'Bitte ein gültiges Geburtsdatum angeben' });
+  }
+  const set = db.prepare('INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value');
+  if (height !== undefined) set.run('height_cm', String(cm));
+  if (birth) set.run('birth_date', birth);
+  else if (birth === '') db.prepare("DELETE FROM main.profile WHERE person_id = person() AND key = 'birth_date'").run();
   res.json({ ok: true });
 });
 
@@ -1208,6 +1218,13 @@ app.post('/api/thyroid/delete', express.json({ limit: '5kb' }), (req, res) => {
   res.json({ deleted: rows.length });
 });
 
+// ---- Biologisches Alter (PhenoAge) ----
+app.get('/api/phenoage', (req, res) => {
+  const birth = db.prepare("SELECT value FROM profile WHERE key = 'birth_date'").get()?.value || null;
+  const rows = db.prepare("SELECT measured_on, parameter, value, value_text, unit FROM measurements WHERE source != 'apple' ORDER BY id").all();
+  res.json({ ...buildPhenoAge(rows, birth), geburtsdatum: birth, mindestalter: MIN_AGE, formel: FORMULA, marker: MARKERS.map(({ key, name, unit, weight, log }) => ({ key, name, unit, weight, log: !!log })) });
+});
+
 // ---- Schnelles Erfassen: Mahlzeiten, Vitalwerte und Symptome ----
 const ENTRY_COLS = 'id, kind, name, at, value, value2, unit, context, note';
 const zurichToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
@@ -1281,6 +1298,16 @@ app.get('/api/nutrition', (req, res) => {
     WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${names.map(() => '?').join(',')})
     ORDER BY measured_on
   `).all(...names)));
+});
+
+// VO₂max, Ruhepuls, HRV und Trainingsminuten für die Karte «Fitness»
+app.get('/api/fitness', (req, res) => {
+  const rows = db.prepare(`
+    SELECT measured_on AS day, parameter, value FROM measurements
+    WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${FITNESS_PARAMETERS.map(() => '?').join(',')})
+    ORDER BY measured_on
+  `).all(...FITNESS_PARAMETERS);
+  res.json(fitnessView(rows, db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE source = 'apple'").get().d));
 });
 
 // ---- Vorsorge-Erinnerungen (aus dem Laborverlauf abgeleitet) ----
