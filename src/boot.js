@@ -32,3 +32,7 @@ if (process.env.LOG_FORMAT === 'json') {
     console[method] = (...args) => out.write(`${JSON.stringify({ time: new Date().toISOString(), level, message: args.map((a) => (a instanceof Error ? a.stack : String(a))).join(' ') })}\n`);
   }
 }
+
+// Vor dem ersten Datenbankzugriff prüfen. Bei vorhandener DB ist die Kontenzahl noch unbekannt.
+import { checkConfig, exitOnErrors } from './config.js';
+exitOnErrors(checkConfig(fs.existsSync(process.env.DB_PATH || './data/health.db') ? undefined : 0));

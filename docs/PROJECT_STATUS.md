@@ -35,7 +35,7 @@ Die frühere Einschätzung stimmt weiterhin:
 - Erster Start nennt Speicherort auf dem eigenen Server und wie Löschen samt Backups geht.
 - Jedes Konto ausser dem ersten kann sich selbst löschen, die eigenen Daten exportieren und Sitzungen sehen und beenden.
 - Die Datenbank ist mit SQLCipher und `APP_ENCRYPTION_KEY` verschlüsselt. Eine alte unverschlüsselte Datei wird beim Start umgeschrieben.
-- Einzelcontainer startet den Backup-Dienst mit. Admins laden ein Backup als Datei herunter und spielen es im Browser wieder ein, danach neu starten.
+- Im Einzelcontainer startet der Backup-Dienst nur mit BACKUP_EMBEDDED=true, RESTIC_REPOSITORY und RESTIC_PASSWORD. Compose betreibt ihn separat. Admins laden ein Backup als Datei herunter und spielen es im Browser wieder ein, danach neu starten.
 - Ein Klick auf das Heimakte-Zeichen führt zur Übersicht. Admins sehen das letzte Backup unter Einstellungen und unter Verwaltung.
 - Der Chat heisst Akte fragen. Die Adresse bleibt `#assistant`.
 - Befunde kommen als normale Datei. Ein früherer Sammel-Import ohne KI ist entfernt. Schon übernommene Werte bleiben.

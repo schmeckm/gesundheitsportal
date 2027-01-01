@@ -281,6 +281,10 @@ Vor dem Start ein Volume auf `/data` legen und diese Variablen setzen:
 
 `APP_USER` und `APP_PASSWORD` allein reichen nicht. Ohne gültigen `APP_ENCRYPTION_KEY` startet das Portal nicht. Railway Free ist für echte Akten zu knapp, weil das Volume 0,5 GB hat und der Dienst bei Nichtbenutzung schläft. Weitere Punkte stehen in [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). Die übrigen Variablen stehen in [`.env.example`](.env.example).
 
+### Automatisches Backup im Einzelcontainer
+
+Das Standardimage (Ziel `railway`) startet mit `BACKUP_EMBEDDED=true` zusätzlich den Backup-Dienst. Dafür ein dauerhaftes, externes Ziel in `RESTIC_REPOSITORY` sowie `RESTIC_PASSWORD` und die Zugangsdaten des Speichers setzen. Ohne Aktivierung gibt es im Einzelcontainer keine automatische Sicherung. Der Zeitplan läuft nur bei aktivem Container. Bei Docker Compose bleibt der separate Dienst `backup` zuständig.
+
 ## Vorbereitung
 
 Für den Betrieb auf einem Server brauchst du:
@@ -517,6 +521,8 @@ Ohne Docker, im Projektordner, während das Portal nicht läuft: `node src/recov
 Danach mit dem Benutzernamen und dem Startpasswort aus `recover.txt` anmelden, ein eigenes Passwort setzen und die Datei löschen. Andere Konten setzt anschliessend wieder ein Admin zurück.
 
 ## Backup
+
+Beim Browser-Import die unveränderte ZIP-Datei des Portals verwenden. Das Portal prüft die Datenbank und entschlüsselt alle referenzierten Scans probeweise beim Hochladen und erneut beim Neustart. Bis zum Neustart bleibt die bisherige Akte aktiv. Spätere Eingaben werden nicht ins eingespielte Backup übernommen. Den bisherigen Stand samt SQLite-Begleitdateien findest du danach unter `vor-wiederherstellung-*` im Datenverzeichnis. Erst nach erfolgreicher Kontrolle sicher entfernen. Das ist eine lokale Rückfallkopie und ersetzt kein externes Backup.
 
 Das Backup läuft automatisch als eigener Dienst neben dem Portal. Er sichert Datenbank und Scans alle 24 Stunden, ohne das Portal anzuhalten. War der Rechner aus, holt er das Backup nach dem nächsten Start nach. Aufbewahrt werden 14 tägliche und 8 wöchentliche Stände.
 

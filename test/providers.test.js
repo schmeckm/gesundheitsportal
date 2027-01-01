@@ -1,3 +1,4 @@
+import './test-key.mjs';
 // Andere KI-Anbieter für Akte fragen. Alle Anbieter sind nachgestellt, Personen und Schlüssel erfunden.
 import test from 'node:test';
 import assert from 'node:assert/strict';

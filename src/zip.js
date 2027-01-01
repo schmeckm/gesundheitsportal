@@ -57,8 +57,14 @@ export function unzipStore(buf) {
     const name = buf.toString('utf8', i + 30, i + 30 + nameLen);
     const start = i + 30 + nameLen + extra;
     if (method !== 0) throw new Error('Dieses ZIP ist komprimiert. Bitte die Datei aus dem Portal verwenden.');
-    files.push({ name, data: buf.subarray(start, start + comp) });
+    const data = buf.subarray(start, start + comp);
+    if (data.length !== comp || comp !== buf.readUInt32LE(i + 22) || crc32(data) !== buf.readUInt32LE(i + 14)) {
+      throw new Error('Beschädigter ZIP-Eintrag.');
+    }
+    files.push({ name, data });
     i = start + comp;
   }
+  const end = buf.length - 22;
+  if (end < i || buf.readUInt32LE(end) !== 0x06054b50 || buf.readUInt16LE(end + 10) !== files.length || buf.readUInt32LE(end + 16) !== i || i + buf.readUInt32LE(end + 12) !== end) throw new Error('Unvollständige ZIP-Datei.');
   return files;
 }

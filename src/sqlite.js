@@ -57,7 +57,10 @@ export function openDatabase(file, options = {}) {
   const secret = cipherKey(key);
   if (!opts.readonly && file !== ':memory:' && isPlainSqlite(file)) encryptPlainDatabase(file, secret);
   const db = new Database(file, opts);
-  if (fs.existsSync(file) && !isPlainSqlite(file)) return applyKey(db, secret);
+  if (fs.existsSync(file) && !isPlainSqlite(file)) {
+    try { return applyKey(db, secret); }
+    catch (err) { db.close(); throw err; }
+  }
   return db;
 }
 
