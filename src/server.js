@@ -33,6 +33,8 @@ import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } fro
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
+import { vaccinationsRouter, listVaccinations } from './vaccinations.js';
+import { preventionRouter, preventionReminders } from './prevention.js';
 import { goalsRouter } from './goals.js';
 import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
@@ -968,7 +970,7 @@ app.post('/api/import/apple/file', async (req, res) => {
   fail(500, error.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für den Import.' : 'Der Import ist fehlgeschlagen.');
 });
 
-app.use('/api', profileRouter);
+app.use('/api', profileRouter, vaccinationsRouter, preventionRouter);
 
 // Auswertung pro Präparat und Einnahmezeit (morgens, abends, sonstig)
 app.get('/api/intake-summary', (req, res) => {
@@ -1345,6 +1347,7 @@ function reminders({ checkups = true } = {}) {
   if (hasThyroxin && !lastTsh) out.push('L-Thyroxin erfasst, aber noch kein TSH-Wert.');
   else if (hasThyroxin && daysSince(lastTsh) > TSH_REMINDER_DAYS) out.push(`TSH-Kontrolle seit ${daysSince(lastTsh)} Tagen fällig.`);
 
+  out.push(...preventionReminders());
   if (checkups) out.push(...checkupReminders());
 
   const backup = showsOperations() && backupReminder();
@@ -1382,7 +1385,8 @@ app.get('/api/timeline', (req, res) => {
       label: `${h.name} · ${DIAGNOSIS_STATUS[h.status] || HISTORY_KIND[h.kind]}${!h.end_on ? '' : h.begin_on ? ` · bis ${formatPartial(h.end_on)}` : ' · Ende'}`,
     };
   });
-  res.json([...historie, ...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
+  const impfungen = listVaccinations().map((v) => ({ lane: 'historie', day: firstDay(v.given_on), date: v.given_on, to: null, label: `Impfung: ${v.name}` }));
+  res.json([...historie, ...impfungen, ...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
 // ---- Arzt-Zusammenfassung für den Ausdruck. Welche Abschnitte gedruckt werden, wählt die Druckseite. ----

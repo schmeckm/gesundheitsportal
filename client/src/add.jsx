@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Camera, Files, Mail, PenLine, Pill, ClipboardCheck, Watch, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
+import { Camera, Files, Mail, PenLine, Pill, ClipboardCheck, Watch, ChevronDown, ChevronUp, X, Trash2, History, TestTubes, Syringe } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { AppleHealth, Card, Einnahme, ManuellWert } from './cards-a.jsx';
 import { Checkin, LoeschDialog } from './cards-b.jsx';
 import { Befund } from './review.jsx';
 import { SchilddruesenForm } from './thyroid-form.jsx';
+import { ImpfForm } from './vaccinations.jsx';
 import { MEALS, VITALS, SYMPTOMS, OTHER, STRENGTH, KG_PER_LB, iconOf, valueText, localNow } from './entry-types.js';
 import './add.css';
 
@@ -14,7 +15,7 @@ const recall = (k) => { try { return localStorage.getItem(k); } catch { return n
 
 // ---- Seite «Hinzufügen» ----
 // form: Formular aus der Adresse, zum Beispiel #hinzufuegen/checkin
-export const FORMS = ['checkin', 'einnahme', 'befund', 'apple', 'labor', 'schilddruese'];
+export const FORMS = ['checkin', 'einnahme', 'befund', 'apple', 'labor', 'schilddruese', 'impfung'];
 export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview, onGmail, onOrnament }) {
   const [open, setOpen] = useState(form ? { form } : null); // { form, … }
   useEffect(() => { if (form) setOpen({ form }); }, [form]);
@@ -75,6 +76,14 @@ export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview,
         <Tile icon={TestTubes} onClick={() => show({ form: 'schilddruese' })}>Schilddrüse</Tile>
       </Section>
 
+      <Section title="Impfungen" tone="vital">
+        <label className="tile"><Camera size={22} /> Impfausweis, Foto
+          <input className="sr-only" type="file" accept="image/jpeg,image/png" capture="environment" onChange={pick} /></label>
+        <label className="tile"><Files size={22} /> Impfausweis, Dateien
+          <input className="sr-only" type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={pick} /></label>
+        <Tile icon={Syringe} onClick={() => show({ form: 'impfung' })}>Impfung eintragen</Tile>
+      </Section>
+
       <Zuletzt refresh={refresh} onEdit={(e) => show({ form: 'entry', entry: e })} onChange={onSaved} />
 
       {open?.form === 'entry' && (
@@ -87,6 +96,7 @@ export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview,
       {open?.form === 'apple' && <AppleSheet onDone={onSaved} onClose={close} />}
       {open?.form === 'labor' && <Sheet onClose={close}><ManuellWert onSaved={onSaved} /></Sheet>}
       {open?.form === 'schilddruese' && <Sheet onClose={close}><SchilddruesenForm onDone={(text) => { close(); setSaved(text); onSaved(); }} /></Sheet>}
+      {open?.form === 'impfung' && <Sheet label="Impfung eintragen" onClose={close}><Card title="Impfung eintragen" icon={<Syringe size={16} />}><ImpfForm onCancel={close} onSaved={() => { close(); setSaved('Impfung gespeichert.'); onSaved(); }} /></Card></Sheet>}
       {open?.form === 'befund' && (
         <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onGmail={open.files ? undefined : () => { close(); onGmail(); }} onReview={(id) => { close(); onReview(id); }} onOrnament={() => { close(); onOrnament(); }} />
       )}

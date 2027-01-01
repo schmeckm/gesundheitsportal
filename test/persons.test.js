@@ -57,6 +57,8 @@ function seed(db, dir, mark, person) {
   add('checkups', { name: `Kontrolle ${mark}`, due_on: TODAY, due_time: '23:59', note: mark });
   add('questions', { text: `Frage ${mark}` });
   if (has) add('passkeys', { credential_id: mark, public_key: Buffer.from(mark), counter: 0, transports: '[]', rp_id: 'localhost', name: mark, created_at: 1 });
+  if (has) add('vaccinations', { name: `Impfung ${mark}`, diseases: '["fsme"]', given_on: '2019-01-01', lot: mark, place: mark, quote: mark, source_label: mark });
+  if (has) add('prevention', { item: 'blutdruck', done_on: person === 2 ? '2018-02-02' : '1911-11-11' });
   if (has) add('photos', { image: enc(mark) });
   if (has) add('goals', { metric: 'schritte', target: person === 2 ? 2222 : 1111, start_day: TODAY });
   if (has) add('emergency_card', { data: JSON.stringify({ full_name: mark, allergies: [{ name: mark, reaction: '' }] }), picks: '{}' });
@@ -195,7 +197,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   const FOREIGN = /ANNAS|\b1111\b|"111"|1911-11-11/;
 
   // Zuerst Lesen ohne Kennung: eigene Daten kommen an
-  for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid', '/api/emergency']) {
+  for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid', '/api/emergency', '/api/vaccinations']) {
     assert.match((await call('berta', 'GET', p)).text, /BERTAS|1\.234/, p);
   }
 
@@ -211,7 +213,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   // Kennungen, die in einer anderen Tabelle Berta gehören, dürfen dort wirken. Bei Anna darf sich nichts ändern.
   const body = {
     ids, done: true, status: 'abgesetzt', name: 'Neu', due_on: TODAY, due_time: '23:58', note: 'x', kind: 'eingriff', value: '3', unit: 'x', measured_on: '2021-01-01', parameter: 'Laborwert ANNAS'.replace('ANNAS', 'neu'),
-    on: true, height_cm: 180, birth_date: '1980-02-03', energie: 5, message: 'Hallo', text: 'Frage neu', medication: 'Testmittel', at: `${TODAY}T09:00`, message_id: 'm1', part_id: '1', values: [], findings: [], suggestions: [], doc_type: 'Arztbericht', doc_date: '2021-01-01', notes: 'neu', provider: 'neu', lab: 'neu', tsh: '2', document_id: ids[0],
+    on: true, height_cm: 180, birth_date: '1980-02-03', energie: 5, message: 'Hallo', text: 'Frage neu', medication: 'Testmittel', at: `${TODAY}T09:00`, message_id: 'm1', part_id: '1', values: [], findings: [], suggestions: [], doc_type: 'Arztbericht', doc_date: '2021-01-01', notes: 'neu', provider: 'neu', lab: 'neu', tsh: '2', document_id: ids[0], item: 'blutdruck', done_on: '2021-01-01', given_on: '2021-01-01', diseases: ['grippe'], state: 'an',
   };
   for (const [method, p] of all.filter(([, x]) => !skip.includes(x))) {
     for (const id of p.includes(':id') ? ids : [0]) {

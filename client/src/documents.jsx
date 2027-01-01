@@ -198,7 +198,7 @@ export function BefundDetail({ id, onChange, onClose }) {
     return (
       <label key={k} className={`field ${k}`}>
         <span>{label}</span>
-        {k === 'doc_type' && <select {...props}>{['Laborbefund', 'Attest', 'Arztbrief', 'Sonstiges'].map((t) => <option key={t}>{t}</option>)}</select>}
+        {k === 'doc_type' && <select {...props}>{['Laborbefund', 'Attest', 'Arztbrief', 'Impfausweis', 'Sonstiges'].map((t) => <option key={t}>{t}</option>)}</select>}
         {k === 'notes' && <textarea rows={3} {...props} />}
         {k !== 'doc_type' && k !== 'notes' && <input type={k === 'doc_date' ? 'date' : 'text'} {...props} />}
         {k === 'doc_date' && <span>Werte mit dem bisherigen Datum ziehen mit.</span>}
