@@ -1,0 +1,112 @@
+// KI-Kosten: Verbrauch je Aufruf der Anthropic-API, geschätzte Kosten und Grenze pro Monat.
+// Gespeichert werden nur Zeitpunkt, Zweck, Modell und Tokenzahlen, weder Inhalte noch das Konto.
+import express from 'express';
+import { db, OWNER, isOwner } from './db.js';
+
+// US-Dollar je Million Tokens: Eingabe, Ausgabe, Cache schreiben (5 Minuten), Cache lesen.
+// Quelle: https://platform.claude.com/docs/en/about-claude/pricing
+export const PRICES_AS_OF = '2026-12-31';
+const PRICES = {
+  'claude-fable-5-2': [8, 40, 10, 0.2],
+  'claude-fable-5-1': [10, 50, 12.5, 0.25],
+  'claude-fable-5': [10, 50, 12.5, 1],
+  'claude-opus-5-6': [4, 20, 5, 0.2],
+  'claude-opus-5-5': [4, 20, 5, 0.2],
+  'claude-opus-5': [5, 25, 6.25, 0.5],
+  'claude-opus-4-8': [5, 25, 6.25, 0.5],
+  'claude-opus-4-7': [5, 25, 6.25, 0.5],
+  'claude-opus-4-6': [5, 25, 6.25, 0.5],
+  'claude-opus-4-5': [5, 25, 6.25, 0.5],
+  'claude-sonnet-5-6': [2, 10, 2.5, 0.1],
+  'claude-sonnet-5-5': [2, 10, 2.5, 0.1],
+  'claude-sonnet-5': [2, 10, 2.5, 0.2],
+  'claude-sonnet-4-6': [3, 15, 3.75, 0.3],
+  'claude-sonnet-4-5': [3, 15, 3.75, 0.3],
+  'claude-haiku-5-5': [0.1, 0.5, 0.125, 0.01],
+  'claude-haiku-4-5': [1, 5, 1.25, 0.1],
+};
+const HAIKU_LONG = [0.5, 2.5, 0.625, 0.05]; // Haiku 5.5 bei mehr als 100'000 Eingabe-Tokens
+// Unbekanntes Modell: mit dem höchsten Preis der Liste rechnen, damit die Grenze eher zu früh als zu spät greift
+const FALLBACK = PRICES['claude-fable-5'];
+
+// Kosten eines Aufrufs in US-Dollar aus dem Feld usage der Antwort
+export function costOf(model, usage) {
+  const id = String(model).replace(/-\d{8}$/, '');
+  const input = usage.input_tokens || 0;
+  const output = usage.output_tokens || 0; // das Nachdenken des Modells ist darin enthalten
+  const write = usage.cache_creation_input_tokens || 0;
+  const read = usage.cache_read_input_tokens || 0;
+  const known = Object.hasOwn(PRICES, id);
+  let price = known ? PRICES[id] : FALLBACK;
+  if (id === 'claude-haiku-5-5' && input + write + read > 100_000) price = HAIKU_LONG;
+  const sum = (input * price[0] + output * price[1] + write * price[2] + read * price[3]) / 1e6;
+  return { cost: usage.inference_geo === 'us' ? sum * 1.1 : sum, known };
+}
+
+const monthOf = (date) => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' }).slice(0, 7);
+const limitOf = () => db.prepare('SELECT limit_usd FROM ai_settings WHERE id = 1').get().limit_usd;
+const spentIn = (month) => db.prepare('SELECT COALESCE(SUM(cost_usd), 0) AS n FROM ai_usage WHERE month = ?').get(month).n;
+
+export class AiLimitError extends Error {
+  status = 429;
+}
+
+// Vor jedem Aufruf. Ist die Grenze erreicht, geht nichts mehr an die API.
+export function checkLimit() {
+  const month = monthOf(new Date());
+  const limit = limitOf();
+  if (limit == null || spentIn(month) < limit) return;
+  const [y, m] = month.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m, 1)).toLocaleDateString('de-CH', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+  throw new AiLimitError(`Die Monatsgrenze für die KI ist erreicht. Weiter geht es ab ${next} oder sobald ${isOwner()
+    ? 'du die Grenze im Benutzermenü unter «KI-Kosten» änderst'
+    : 'die Person, die das Portal eingerichtet hat, die Grenze ändert'}.`);
+}
+
+// Nach jeder Antwort, auch wenn sie unbrauchbar ist: abgerechnet wird sie trotzdem.
+// Ein Fehler beim Zählen darf die schon bezahlte Antwort nicht verlieren.
+export function recordUsage(purpose, model, usage) {
+  if (!usage) return;
+  try {
+    const now = new Date();
+    const { cost, known } = costOf(model, usage);
+    db.prepare(`INSERT INTO ai_usage (at, month, purpose, model, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd, known_price)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(now.toISOString(), monthOf(now), purpose, String(model), usage.input_tokens || 0, usage.output_tokens || 0,
+        usage.cache_creation_input_tokens || 0, usage.cache_read_input_tokens || 0, cost, known ? 1 : 0);
+  } catch (err) {
+    console.error('KI-Verbrauch nicht gezählt:', err.code || err.message);
+  }
+}
+
+function overview() {
+  const month = monthOf(new Date());
+  return {
+    month,
+    spent: spentIn(month),
+    limit: limitOf(),
+    since: db.prepare('SELECT since FROM ai_settings WHERE id = 1').get().since,
+    prices_as_of: PRICES_AS_OF,
+    unknown: db.prepare('SELECT DISTINCT model FROM ai_usage WHERE month = ? AND known_price = 0').all(month).map((r) => r.model),
+    by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY purpose ORDER BY cost DESC').all(month),
+    earlier: db.prepare('SELECT month, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month < ? GROUP BY month ORDER BY month DESC LIMIT 6').all(month),
+  };
+}
+
+// Alle Konten verbrauchen das Guthaben der ersten Person, deshalb gehört die Übersicht nur ihr
+export function aiCostRoutes(app) {
+  app.use('/api/ai-costs', (req, res, next) => {
+    if (req.person !== OWNER) return res.status(403).json({ error: 'Die KI-Kosten sieht nur, wer das Portal eingerichtet hat.' });
+    next();
+  });
+  app.get('/api/ai-costs', (req, res) => res.json(overview()));
+  // limit: Betrag in US-Dollar oder null für keine Grenze
+  app.put('/api/ai-costs/limit', express.json({ limit: '1kb' }), (req, res) => {
+    const limit = req.body?.limit;
+    if (limit !== null && !(typeof limit === 'number' && limit >= 0.01 && limit <= 10_000)) {
+      return res.status(400).json({ error: 'Die Grenze muss zwischen 0.01 und 10000 US-Dollar liegen.' });
+    }
+    db.prepare('UPDATE ai_settings SET limit_usd = ? WHERE id = 1').run(limit);
+    res.json(overview());
+  });
+}

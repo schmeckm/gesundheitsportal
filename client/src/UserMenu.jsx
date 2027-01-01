@@ -1,17 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Fingerprint, KeyRound, LogOut, Moon, Ruler, Sun, User, Users } from 'lucide-react';
+import { ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Ruler, Sun, User, Users } from 'lucide-react';
 import { post } from './api.js';
 import { Konten } from './accounts.jsx';
+import { KiKosten } from './ai-costs.jsx';
 import { Passkeys } from './passkeys.jsx';
 import { Profil } from './cards-a.jsx';
 import { Sheet } from './add.jsx';
 
-// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, KI-Kosten, hell oder dunkel, Abmelden
 export default function UserMenu({ username, owner, onLogout, theme, onTheme, onProfile }) {
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [accounts, setAccounts] = useState(false);
+  const [costs, setCosts] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
   const wrap = useRef(null);
   const trigger = useRef(null);
@@ -48,6 +50,7 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {owner && <button onClick={() => { setOpen(false); setAccounts(true); }}><Users size={16} /> Konten</button>}
+          {owner && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
@@ -56,6 +59,7 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
       {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
       {accounts && <Konten onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
+      {costs && <KiKosten onClose={() => { setCosts(false); trigger.current?.focus(); }} />}
     </div>
   );
 }

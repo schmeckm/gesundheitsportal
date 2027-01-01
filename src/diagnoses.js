@@ -197,6 +197,7 @@ overviewRouter.post('/recommendations', async (req, res) => {
   try {
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
     const text = await callClaude({
+      purpose: 'empfehlung',
       system: SYSTEM,
       content: [{ type: 'text', text: `${TASK}\n\nHeute: ${today}\nDaten (JSON):\n${JSON.stringify(input)}` }],
       schema: SCHEMA,
@@ -214,7 +215,7 @@ overviewRouter.post('/recommendations', async (req, res) => {
     `).run(new Date().toISOString(), fingerprint(input), JSON.stringify(result));
     res.json(overview());
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   } finally {
     running = false;
   }

@@ -10,6 +10,7 @@ import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, isOwner } from './db.js';
 import { accountRoutes } from './accounts.js';
+import { aiCostRoutes, AiLimitError } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
@@ -230,6 +231,7 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 
 accountRoutes(app, confirmPassword);
 passkeyRoutes(app, confirmPassword);
+aiCostRoutes(app);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.
@@ -271,7 +273,9 @@ async function readDocument(docId, buffer, mime, res) {
     res.json({ id: Number(docId), status: 'review', values: draft.values.length, suggestions: draft.suggestions.length });
   } catch (err) {
     db.prepare("UPDATE main.documents SET status = 'error' WHERE person_id = person() AND id = ?").run(docId);
-    res.status(500).json({ error: err.message });
+    // Die Datei liegt schon verschlüsselt im Portal, es geht nichts verloren
+    const saved = err instanceof AiLimitError ? ' Die Datei ist gespeichert und lässt sich dann in der Liste der Befunde mit «Nochmal einlesen» auslesen.' : '';
+    res.status(err.status || 500).json({ error: err.message + saved });
   }
 }
 
@@ -769,6 +773,7 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
 
   try {
     const reply = await callClaude({
+      purpose: 'chat',
       system: COACH_PROMPT + REPORTS_PROMPT,
       content: [
         {
@@ -779,7 +784,7 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
     });
     res.json({ reply });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -804,12 +809,13 @@ app.post('/api/explain', express.json({ limit: '2kb' }), async (req, res) => {
   const basis = k ? `\n\nGrundlage (${k.source.name}):\n${[k.what, `Erhöht: ${k.high}`, `Erniedrigt: ${k.low}`, k.note].join('\n')}` : '';
   try {
     const reply = await callClaude({
+      purpose: 'erklaerung',
       system: COACH_PROMPT,
       content: [{ type: 'text', text: `${EXPLAIN_TASK}\n\nMessungen (JSON):\n${JSON.stringify(buildExplainData(parameter, rows))}${basis}` }],
     });
     res.json({ reply });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -1441,7 +1447,25 @@ app.get('/freigabe', (req, res) => res.set({ 'cache-control': 'no-store', 'refer
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
+// Letzte Station für unerwartete Fehler, auch aus async-Funktionen. Die Meldung selbst kommt nicht ins Log:
+// Bei ungültigem JSON enthält sie Teile der Eingabe, beim Anmelden also womöglich das Passwort.
+app.use((err, req, res, next) => {
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) {
+    const where = String(err.stack || '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 5).join('\n');
+    console.error(`Fehler bei ${req.method} ${req.path}: ${err.code || err.name || 'unbekannt'}\n${where}`);
+  }
+  if (res.headersSent) return next(err);
+  res.status(status).json({ error: status === 413 ? 'Die Anfrage ist zu gross.' : status === 500 ? 'Im Portal ist ein Fehler aufgetreten.' : 'Ungültige Anfrage' });
+});
+
 const port = Number(process.env.PORT) || 3000;
-const server = app.listen(port, '0.0.0.0', () => console.log(`Gesundheitsportal läuft auf Port ${port}`));
+const server = app.listen(port, '0.0.0.0', (err) => {
+  if (err) {
+    console.error(`Port ${port} lässt sich nicht öffnen (${err.code}).`);
+    process.exit(1);
+  }
+  console.log(`Gesundheitsportal läuft auf Port ${port}`);
+});
 // Ein grosser Apple-Health-Export braucht über eine langsame Verbindung länger als die üblichen 5 Minuten
 server.requestTimeout = 60 * 60 * 1000;

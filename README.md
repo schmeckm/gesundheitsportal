@@ -19,6 +19,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
+- [KI-Kosten](#ki-kosten)
 - [Mit Passkey anmelden](#mit-passkey-anmelden)
 - [Zusammenfassung freigeben](#zusammenfassung-freigeben)
 - [Backup](#backup)
@@ -182,6 +183,14 @@ Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt �
 Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise, der automatische Apple-Import und der Hinweis auf fehlende Backups. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
 
 Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt.
+
+## KI-Kosten
+
+Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic. Wer das Portal eingerichtet hat, sieht im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
+
+- **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
+- **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell und Tokenzahl, weder Inhalte noch das Konto. Aufrufe vor dem Einbau dieser Funktion fehlen.
+- **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
 
 ## Mit Passkey anmelden
 
