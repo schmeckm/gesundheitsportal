@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FORMULAS } from '../src/formulas.js';
+import { FORMULA, MARKERS } from '../../src/phenoage.js';
 import { EDGE, INDEX_RANGE, tshIndex } from '../../src/thyroid.js';
 import { DAILY } from '../../src/before-after.js';
 
@@ -22,4 +23,10 @@ test('Die Zahlen in den Texten sind die, mit denen gerechnet wird', () => {
   const [sleep, weight] = DAILY.map((d) => d.min);
   assert.ok(FORMULAS['vergleich-tageswerte'].limits.includes(`${sleep} Nächte mit Schlaf oder ${weight} Tage mit Gewicht`));
   assert.ok(FORMULAS.bewertung.formula.includes(`unter ${EDGE} % oder über ${100 - EDGE} %`));
+  const { formula } = FORMULAS.phenoage;
+  for (const n of Object.values(FORMULA)) assert.ok(formula.includes(String(Math.abs(n))), String(n));
+  for (const m of MARKERS) {
+    assert.ok(formula.includes(`${m.weight < 0 ? '−' : '+'} ${Math.abs(m.weight)} × ${m.log ? `ln(${m.name})` : m.name}`), m.name);
+    assert.ok(FORMULAS.phenoage.text.includes(m.unit), m.unit);
+  }
 });

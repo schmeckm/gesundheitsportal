@@ -64,6 +64,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Helle Oberfläche als Standard, dunkle Ansicht im Benutzermenü. Alle Farben stehen in `client/src/styles.css`.
+- Biologisches Alter nach der veröffentlichten Formel PhenoAge (Levine et al. 2018) aus neun Blutwerten derselben Blutentnahme und dem Alter an diesem Tag, mit Verlauf. Fehlt ein Wert oder ist er ungenau, rechnet das Portal nicht und nennt ihn für den nächsten Bluttest. Ein grober Schätzwert, keine ärztliche Beurteilung. Die Auswertung geht nicht an die Anthropic-API. Rechenregeln: `src/phenoage.js`.
 - Gesamtstatus oben auf der Übersicht: Laborwerte im Referenzbereich, Kennwerte als Ringe und letzte Aktualisierung.
 - Letzte drei Dokumente mit Vorschaubild und Status auf der Übersicht, daneben eine To-do-Liste: Befunde prüfen, Gesundheitsprofil vervollständigen (mit Fortschritt) und nächste Kontrolle planen. Erledigtes verschwindet von selbst. Die Schritte des Profils stehen in `src/todo.js`.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
@@ -84,7 +85,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
 
-Die Grösse für den BMI steht im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
+Grösse (für den BMI) und Geburtsdatum (für das biologische Alter) stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
 
 ## Technik
 
