@@ -15,7 +15,7 @@ const current = () => {
 export async function askAssistant({ system, text, seen = CLAUDE.id }) {
   const { provider, model } = current();
   if (seen !== provider.id) {
-    throw Object.assign(new Error('Der KI-Anbieter wurde inzwischen gewechselt. Lies unten, an wen die Daten gehen, und sende die Frage noch einmal.'), { status: 409 });
+    throw Object.assign(new Error('Der KI-Anbieter wurde inzwischen gewechselt. Lies nach, an wen die Daten jetzt gehen, und versuche es noch einmal.'), { status: 409 });
   }
   if (provider === CLAUDE) return callClaude({ purpose: 'chat', system, content: [{ type: 'text', text }] });
 
