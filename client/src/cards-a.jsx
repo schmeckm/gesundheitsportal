@@ -23,11 +23,17 @@ export const chartOpts = () => ({
   },
 });
 
+// An wen die Fragen gehen. Der Server lehnt ab, wenn inzwischen ein anderer Anbieter gilt, danach neu laden.
+function useProvider(refreshKey) {
+  const [provider, setProvider] = useState(null);
+  const load = () => api('/api/chat/provider').then(setProvider).catch(() => setProvider(null));
+  useEffect(() => { load(); }, [refreshKey]);
+  return [provider, load];
+}
+
 // ---- Dr. Assistant ----
 export function Chat({ refreshKey }) {
-  const [provider, setProvider] = useState(null); // an wen die Fragen gehen
-  const loadProvider = () => api('/api/chat/provider').then(setProvider).catch(() => setProvider(null));
-  useEffect(() => { loadProvider(); }, [refreshKey]);
+  const [provider, loadProvider] = useProvider(refreshKey);
   const [sent, setSent] = useState(null); // Arztberichte, die bei jeder Frage mitgehen
   useEffect(() => { api('/api/chat/reports').then(setSent).catch(() => setSent(null)); }, [refreshKey]);
   const [msgs, setMsgs] = useState([{ who: 'bot', text: 'Hallo. Ich schaue mir deine Werte an und gebe dir Hinweise. Ich ersetze keine ärztliche Beratung. Womit fangen wir an?' }]);
@@ -230,6 +236,7 @@ export function Einnahme({ onSaved, refreshKey, history = false }) {
 
 // ---- Auswertung: zeigt nur den Bericht, die Werte dafür holt der Server selbst ----
 export function Auswertung() {
+  const [provider, loadProvider] = useProvider();
   const [explain, setExplain] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -237,10 +244,11 @@ export function Auswertung() {
     setBusy(true);
     setExplain('Dr. Assistant schreibt den Bericht …');
     try {
-      const r = await post('/api/chat', { message: 'Erkläre die Auswertung kurz: was fällt auf, wie belastbar ist es, und welche 2 bis 3 Fragen nehme ich zur Ärztin oder zum Arzt mit?' });
+      const r = await post('/api/chat', { message: 'Erkläre die Auswertung kurz: was fällt auf, wie belastbar ist es, und welche 2 bis 3 Fragen nehme ich zur Ärztin oder zum Arzt mit?', provider: provider?.id });
       setExplain(r.reply);
     } catch (e) {
       setExplain('Fehler: ' + e.message);
+      loadProvider();
     } finally {
       setBusy(false);
     }
@@ -248,7 +256,7 @@ export function Auswertung() {
 
   return (
     <Card title="Auswertung" icon={<Sparkles size={16} />} wide>
-      <p className="small muted hint">Kurzer Bericht über deine Werte: was auffällt, wie belastbar es ist und welche Fragen du zum Arzttermin mitnimmst. Er kostet etwas Guthaben.</p>
+      <p className="small muted hint">Kurzer Bericht über deine Werte: was auffällt, wie belastbar es ist und welche Fragen du zum Arzttermin mitnimmst. {provider && !provider.recipient ? 'Ihn schreibt die lokale KI auf deinem eigenen Rechner.' : `Dafür gehen dieselben Daten wie im Chat an ${provider ? provider.recipient : 'den eingestellten KI-Anbieter'}, das kostet etwas Guthaben.`}</p>
       <button className="btn primary" onClick={run} disabled={busy}>Auswertung erstellen</button>
       {explain && <div className="explain"><Markdown text={explain} /></div>}
     </Card>
