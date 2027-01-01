@@ -40,4 +40,28 @@ export const FORMULAS = {
     limits: 'Die Randzone von 10 % hat das Portal festgelegt, sie ist keine medizinische Grenze.',
     source: null,
   },
+  'fitness-vo2max': {
+    title: 'Vergleich VO₂max',
+    group: 'Longevity',
+    formula: 'Ø 30 Tage = Summe der Tageswerte ÷ Anzahl der Tage mit Messung\nverglichen mit dem Ø der 90 Tage davor',
+    text: 'Gerechnet wird ab der letzten Messung, nicht ab heute. Gibt es an einem Tag mehrere Schätzungen, zählt ihr Mittel. Der Vergleich braucht mindestens 1 Messung in den 30 Tagen und 3 in den 90 Tagen davor.',
+    limits: 'VO₂max selbst berechnet die Apple Watch, das Portal übernimmt die Zahl. Sie ist eine Schätzung, kleine Unterschiede können Zufall sein.',
+    source: null,
+  },
+  'fitness-tageswerte': {
+    title: 'Vergleich Ruhepuls und HRV',
+    group: 'Longevity',
+    formula: 'Ø 7 Tage = Summe der Tageswerte ÷ Anzahl der Tage mit Messung\nverglichen mit dem Ø der 30 Tage davor',
+    text: 'Gerechnet wird ab der letzten Messung, nicht ab heute. Ein Tageswert ist das Mittel aller Messungen des Tages. Der Vergleich braucht mindestens 3 Tage in der letzten Woche und 14 in den 30 Tagen davor.',
+    limits: 'Ein Unterschied sagt nichts über die Ursache. Schlechter Schlaf, Alkohol, Stress oder ein Infekt können beide Werte verschieben.',
+    source: null,
+  },
+  'fitness-wochen': {
+    title: 'Trainingsminuten pro Woche',
+    group: 'Longevity',
+    formula: 'Woche = Summe der Trainingsminuten von Montag bis Sonntag\nØ davor = Summe der ganzen Wochen ÷ Anzahl dieser Wochen',
+    text: 'Trainingsminuten sind Minuten, in denen du dich mindestens so anstrengst wie bei zügigem Gehen, so zählt sie Apple. Für das Mittel zählen die vier Wochen vor der letzten ganzen Woche, mindestens drei davon müssen Angaben haben.',
+    limits: 'Angebrochene Wochen und Wochen ohne Angaben zählen im Mittel nicht mit. Ob du in einer Woche ohne Angaben nicht trainiert oder die Uhr nicht getragen hast, kann das Portal nicht erkennen.',
+    source: { name: 'Apple, Definition der Trainingsminuten', url: 'https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/appleexercisetime' },
+  },
 };

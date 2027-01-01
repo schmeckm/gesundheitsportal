@@ -15,7 +15,7 @@ export function compare(points, { recent, base, minRecent, minBase }) {
   const now = points.filter((p) => p.day > from).map((p) => p.value);
   const before = points.filter((p) => p.day > start && p.day <= from).map((p) => p.value);
   if (now.length < minRecent || before.length < minBase) return null;
-  return { to, now: mean(now), before: mean(before) };
+  return { to, now: mean(now), before: mean(before), count: [now.length, before.length] };
 }
 
 // Ruhepuls und HRV gibt es fast täglich, VO₂max nur nach passenden Trainings
@@ -56,6 +56,7 @@ export function weekSummary(list) {
   return {
     full: list[at] ?? null,
     before: before.length < MIN_BEFORE ? null : mean(before),
+    sums: before,
     current: list.at(-1)?.open ? list.at(-1) : null,
   };
 }

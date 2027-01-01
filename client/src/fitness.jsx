@@ -7,6 +7,7 @@ import { DAILY, RARE, compare, weekSummary, weeks } from './fitness-data.js';
 import { DAY_MS, RANGES, toMs, visiblePoints } from './overview.js';
 import { themed } from './theme.js';
 import { tickLabel, timeTicks } from './trends.jsx';
+import { Formel } from './formula.jsx';
 import './fitness.css';
 
 const WHO_MINUTES = 150;
@@ -50,6 +51,7 @@ function Value({ v, points, fromMs, max }) {
   const last = points.at(-1);
   const c = compare(points, v.rule);
   const { points: shown, step } = useMemo(() => visiblePoints({ points, daily: true }, fromMs), [points, fromMs]);
+  const values = c && [[`Ø ${v.rule.recent} Tage (${c.count[0]} mit Messung)`, `${num(c.now, 1)} ${v.unit}`], [`Ø ${v.rule.base} Tage davor (${c.count[1]} mit Messung)`, `${num(c.before, 1)} ${v.unit}`]];
   const min = Number.isFinite(fromMs) ? fromMs : toMs(points[0]?.day ?? '2000-01-01') - DAY_MS;
   return (
     <section className="fit-value">
@@ -58,7 +60,7 @@ function Value({ v, points, fromMs, max }) {
         <>
           <div><b className="fit-num">{num(last.value, v.digits)}</b> {v.unit} <span className="small muted">am {fmtDate(last.day)}</span></div>
           <p className="small muted">
-            {c ? <>Ø {v.rule.recent} Tage bis {fmtDate(c.to)}: <b>{num(c.now, 1)}</b>, {v.rule.base} Tage davor: <b>{num(c.before, 1)}</b></> : 'Für einen Vergleich mit deinem Verlauf gibt es noch zu wenige Messungen.'}
+            {c ? <>Ø {v.rule.recent} Tage bis {fmtDate(c.to)}: <b>{num(c.now, 1)}</b>, {v.rule.base} Tage davor: <b>{num(c.before, 1)}</b> {v.rule === RARE ? <Formel id="fitness-vo2max" values={values} /> : <Formel id="fitness-tageswerte" name={v.name} values={values} />}</> : 'Für einen Vergleich mit deinem Verlauf gibt es noch zu wenige Messungen.'}
           </p>
           {shown.length ? <LineChart v={v} points={shown} step={step} min={min} max={max} /> : <p className="small muted">Keine Werte in diesem Zeitraum.</p>}
         </>
@@ -107,7 +109,7 @@ const tickLabelWeek = (day, count) => (count > 60 ? `${day.slice(5, 7)}/${day.sl
 function Training({ points, last, fromMs }) {
   const all = useMemo(() => weeks(points, last), [points, last]);
   const list = useMemo(() => all.filter((w) => toMs(w.end) >= fromMs), [all, fromMs]);
-  const { full, before, current } = weekSummary(all);
+  const { full, before, sums, current } = weekSummary(all);
   return (
     <section className="fit-value">
       <h3>Trainingsminuten pro Woche</h3>
@@ -116,7 +118,7 @@ function Training({ points, last, fromMs }) {
           {full
             ? <div><b className="fit-num">{num(full.sum, 0)}</b> min <span className="small muted">Woche vom {fmtDate(full.start)} bis {fmtDate(full.end)}</span></div>
             : <p className="small muted">Noch keine ganze Woche aufgezeichnet.</p>}
-          <p className="small muted">{before != null ? <>Ø der 4 Wochen davor: <b>{num(before, 0)} min</b></> : 'Für einen Vergleich mit den Wochen davor fehlen noch ganze Wochen.'}</p>
+          <p className="small muted">{before != null ? <>Ø der 4 Wochen davor: <b>{num(before, 0)} min</b> <Formel id="fitness-wochen" values={[['Letzte ganze Woche', `${num(full.sum, 0)} min`]]} calc={`(${sums.map((s) => num(s, 0)).join(' + ')}) ÷ ${sums.length} = ${num(before, 0)} min`} /></> : 'Für einen Vergleich mit den Wochen davor fehlen noch ganze Wochen.'}</p>
           {current && <p className="small">Angebrochene Woche ({openText(current)}): <b>{num(current.sum, 0)} min</b></p>}
           {list.length ? (
             <>
