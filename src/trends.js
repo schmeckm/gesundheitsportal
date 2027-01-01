@@ -88,10 +88,13 @@ export function splitDaily(rows) {
 // value2 ist der untere Blutdruckwert.
 export function addVitals(series, entries) {
   const list = series.map((s) => ({ ...s }));
+  const touched = new Set();
   for (const e of entries) {
     let s = list.find((x) => x.parameter === e.name && x.unit === e.unit);
     if (!s) list.push(s = { parameter: e.name, unit: e.unit, points: [] });
-    s.points = [...s.points, {
+    if (!touched.has(s)) s.points = [...s.points]; // die übergebene Reihe bleibt unverändert
+    touched.add(s);
+    s.points.push({
       day: e.at,
       value: e.value,
       ...(e.value2 != null && { value2: e.value2 }),
@@ -99,8 +102,9 @@ export function addVitals(series, entries) {
       ref_high: null,
       lab: e.context ? `Von Hand, ${e.context}` : 'Von Hand',
       out: false,
-    }].sort((a, b) => a.day.localeCompare(b.day));
+    });
   }
+  for (const s of touched) s.points.sort((a, b) => a.day.localeCompare(b.day));
   return list;
 }
 

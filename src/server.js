@@ -1,6 +1,7 @@
 import express from 'express';
 import { overviewRouter, listHistory, HISTORY_KIND, DIAGNOSIS_STATUS } from './diagnoses.js';
 import multer from 'multer';
+import compression from 'compression';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,6 +68,7 @@ const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';
 const secure = (req) => COOKIE_SECURE || req.secure;
 app.use(securityHeaders({ pages: ['public/chronologie.html'], secure }));
+app.use(compression()); // mehrere Jahre Tageswerte sind sonst einige MB pro Aufruf
 // Daten nie im Zwischenspeicher von Browser oder Proxy ablegen, Schreiben nur von der eigenen Seite aus
 app.use('/api', (req, res, next) => { res.set('cache-control', 'private, no-store'); next(); }, blockForeign);
 const DUMMY_HASH = bcrypt.hashSync('dummy-passwort', 12);
@@ -1452,6 +1454,8 @@ setInterval(runTick, 15 * 60 * 1000);
 app.get('/gmail', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }).sendFile(path.resolve('dist/index.html')));
 // Freigabe-Link: dieselbe Seite wie der Ausdruck. Der Schlüssel steht hinter dem # und erreicht den Server so nicht über die Adresse.
 app.get('/freigabe', (req, res) => res.set({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }).sendFile(path.resolve('public/chronologie.html')));
+// Diese Dateien tragen einen Hash im Namen und ändern sich nie, der Browser muss nicht nachfragen
+app.use('/assets', express.static(path.resolve('dist/assets'), { maxAge: '1y', immutable: true }));
 app.use(express.static(path.resolve('dist')));
 app.use(express.static(path.resolve('public')));
 
