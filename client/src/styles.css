@@ -35,6 +35,8 @@
   --amber: #f59e0b; --orange: #c2410c; --pink: #e11d48; --slate: #334155;
   --indigo: #4338ca; --indigo-soft: #c7d2fe; --indigo-deep: #312e81;
   --figure: #e4e9f3; --figure-line: #9aa6bf; --figure-detail: #b8c2d6;
+  /* Notfallblatt: Papier bleibt auch in der dunklen Ansicht weiss */
+  --paper: #fff; --paper-ink: #111; --paper-soft: #444; --paper-line: #999; --paper-alert: #b91c1c;
   color-scheme: light;
 }
 /* Dunkle Variante, wählbar im Benutzermenü */

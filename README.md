@@ -76,6 +76,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
+- Notfallblatt fürs Portemonnaie: Notfallkontakte, Allergien, Medikamente, Diagnosen und Blutgruppe, gefaltet so gross wie eine Bankkarte oder als A4-Seite. Medikamente und Diagnosen kommen aus der Akte und lassen sich einzeln abwählen. Fehlt eine Angabe, steht «nicht erfasst» darauf. Passt nicht alles auf die Karte, sagt das Portal das vor dem Drucken. Allergien und Notfallkontakte gehen nicht an den Dr. Assistant und stehen nicht in der Zusammenfassung für den Arzttermin.
 - Bericht an eine Praxis senden: als PDF mit Passwort über das eigene Gmail-Konto, jeder Versand einzeln bestätigt. Oder das PDF speichern und selbst verschicken.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
 - Hilfe «Formel» neben berechneten Werten: Rechenweg mit den eigenen Zahlen, Grenzen und Quelle. Eine Liste der Formeln steht im Benutzermenü.
@@ -89,7 +90,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 | Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
 | Longevity | Biologisches Alter, Fitness, Vorher und nachher |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
-| Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
+| Akte | Krankheitshistorie, Dokumente, Medikamente, Notfallblatt, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
 
 Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter), Geschlecht und Blutgruppe stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
@@ -256,7 +257,7 @@ Ein Konto, das allein eine Akte ohne eigenes Konto führt, lässt sich erst lös
 Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic. Admins sehen im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
 
 - **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
-- **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell und Tokenzahl, und das Konto, keine Inhalte. Die Summe je Konto steht unter „Verwaltung“. Ältere Aufrufe haben keine Zuordnung. Aufrufe vor dem Einbau dieser Funktion fehlen.
+- **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell, Tokenzahl und das Konto, keine Inhalte. Die Summe je Konto steht unter „Verwaltung“. Ältere Aufrufe haben keine Zuordnung. Aufrufe vor dem Einbau dieser Funktion fehlen.
 - **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
 
 ## Mit Passkey anmelden

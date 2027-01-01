@@ -47,6 +47,7 @@ import { parseLive, validToken } from './apple-auto.js';
 import { NUTRITION_PARAMETERS, nutritionDays } from './nutrition.js';
 import { FITNESS_PARAMETERS, fitnessView } from './fitness.js';
 import { gmailRoutes } from './gmail.js';
+import { emergencyRouter } from './emergency.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
 const app = express();
@@ -1116,6 +1117,7 @@ app.get('/api/body', (req, res) => res.json(bodyView()));
 // ---- Überblick: Diagnosen und Empfehlungen ----
 app.use('/api', overviewRouter);
 app.use('/api', questionsRouter);
+app.use('/api', emergencyRouter);
 app.use('/api', sharesRouter);
 
 // ---- Tages-Check-in: Gefühl (1 bis 5) und Körperstellen ----

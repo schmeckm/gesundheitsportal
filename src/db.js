@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'emergency_card'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
@@ -373,6 +373,9 @@ CREATE TABLE IF NOT EXISTS practices (
 
 // Profilbild (profile.js), verschlüsselt. Eigene Tabelle, weil «profile» als Ganzes an die Oberfläche geht.
 db.exec(`CREATE TABLE IF NOT EXISTS photos (image BLOB NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
+
+// Notfallblatt (emergency.js) als JSON. data = eigene Angaben, picks = was von den Vorgaben abweichend an- oder abgewählt ist
+db.exec(`CREATE TABLE IF NOT EXISTS emergency_card (data TEXT NOT NULL, picks TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
 
 // KI-Kosten (ai-costs.js). Gehören zum Portal: ohne Inhalte, nur mit dem Konto, das den Aufruf ausgelöst hat.
 db.exec(`
