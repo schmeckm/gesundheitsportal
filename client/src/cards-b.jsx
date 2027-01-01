@@ -158,7 +158,7 @@ export function Zeitachse() {
   if (!items.length) {
     return (
       <Card title="Zeitachse: wann was angefallen ist" icon={<CalendarClock size={16} />} wide>
-        <p className="muted">Noch keine Einträge. Krankheitshistorie, Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
+        <p className="muted">Noch keine Einträge. Krankheitshistorie, Impfungen, Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
       </Card>
     );
   }

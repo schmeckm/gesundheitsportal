@@ -21,6 +21,8 @@ import { FORMS, Hinzufuegen } from './add.jsx';
 import { applyTheme, savedTheme } from './theme.js';
 import { Gesamtstatus } from './status.jsx';
 import { LetzteDokumente, ToDo } from './home.jsx';
+import { Vorsorge } from './prevention.jsx';
+import { Impfpass } from './vaccinations.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente, Aenderungen } from './cards-b.jsx';
 
@@ -99,6 +101,8 @@ export default function App() {
     'longevity/fitness': () => <Fitness key={`${theme}-${refresh}`} />,
     'longevity/vergleich': () => <VorherNachher refreshKey={refresh} />,
     'akte/': () => <Ueberblick part="historie" refreshKey={refresh} onChange={bump} />,
+    'akte/vorsorge': () => <Vorsorge refreshKey={refresh} onChange={bump} />,
+    'akte/impfpass': () => <Impfpass refreshKey={refresh} onChange={bump} />,
     'akte/dokumente': () => <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />,
     'akte/medikamente': () => <Einnahme history refreshKey={refresh} />,
     'akte/zeitachse': () => <Zeitachse key={refresh} />,

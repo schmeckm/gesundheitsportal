@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from './db.js';
 import { localNow } from './calendar.js';
+import { preventionTodo } from './prevention.js';
 
 // To-dos auf der Übersicht. Alles leitet sich aus vorhandenen Daten ab, gespeichert wird nur «Habe ich keine».
 // none: Diesen Punkt kann man als «keine» abhaken, sonst würde das Profil ohne Diagnose nie vollständig.
@@ -27,6 +28,7 @@ export function todo(today = localNow().slice(0, 10)) {
       const marked = !filled && !!none && exists('SELECT 1 FROM profile WHERE key = ?', flag(key));
       return { key, done: filled || marked, none: marked, can_none: !!none };
     }),
+    prevention: preventionTodo(today),
     planned: exists('SELECT 1 FROM checkups WHERE done_on IS NULL AND due_on >= ?', today),
   };
 }
