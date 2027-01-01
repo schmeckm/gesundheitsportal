@@ -24,6 +24,14 @@ function bounds(v) {
   return 'kein Referenzbereich';
 }
 
+// Wort und Zeichen stehen immer dabei, damit die Bewertung nicht nur an der Farbe hängt
+const RATE = { gut: ['gut', '✓'], grenzwertig: ['rand', '!'], auffällig: ['aus', ''] };
+function Urteil({ u, none = false }) {
+  if (!u) return none ? <span className="thy-rate">ohne Bewertung</span> : null;
+  const [tone, sign] = RATE[u.stufe];
+  return <span className={`thy-rate ${tone}`}><span aria-hidden="true">{sign || (u.richtung === 'zu hoch' ? '↑' : '↓')}</span> {u.stufe}{u.richtung ? `, ${u.richtung}` : ''}</span>;
+}
+
 // Der Balken zeigt links und rechts vom Referenzbereich noch je einen Viertelbereich
 function Lage({ v }) {
   if (v.lage == null) return null;
@@ -72,7 +80,7 @@ function Chart({ lines, low, high, format, label }) {
   return <div className="trend-chart"><Line data={data} options={options} role="img" aria-label={label} /></div>;
 }
 
-const FT3 = 'orange';
+const FT3 = 'slate';
 const FT4 = 'indigo';
 
 // ---- Schilddrüse: letzte Werte mit Lage im Referenzbereich, darunter der Jostel-TSH-Index ----
@@ -102,7 +110,6 @@ export function Schilddruese({ refreshKey, onChange }) {
   const skipped = tage.filter((t) => t.index == null);
   // Jeder Wert vom letzten Tag, an dem er gemessen wurde
   const latest = KINDS.map(([k, name]) => ({ k, name, t: tage.find((t) => t[k].length) }));
-  const place = last && (last.index < d.bereich.low ? 'darunter' : last.index > d.bereich.high ? 'darüber' : 'innerhalb');
 
   return (
     <Card title="Schilddrüse" icon={<TestTubes size={16} />} wide>
@@ -123,7 +130,7 @@ export function Schilddruese({ refreshKey, onChange }) {
                 {!t && <p className="muted small">Noch kein Wert</p>}
                 {t?.[k].map((v, i) => (
                   <div key={i}>
-                    <div className="thy-num">{show(v)}</div>
+                    <div className="thy-head"><span className="thy-num">{show(v)}</span> <Urteil u={v.urteil} none /></div>
                     <div className="small muted">{fmtDate(t.day)} · {refText(v)}</div>
                     <Lage v={v} />
                   </div>
@@ -131,8 +138,17 @@ export function Schilddruese({ refreshKey, onChange }) {
               </div>
             ))}
           </div>
+          <div className="thy-legend small">
+            <span><Urteil u={{ stufe: 'gut' }} /> im Referenzbereich</span>
+            <span><Urteil u={{ stufe: 'grenzwertig' }} /> noch im Bereich, aber in den äussersten 10 %</span>
+            <span><span className="thy-rate aus">auffällig</span> ausserhalb, zu tief oder zu hoch</span>
+          </div>
+          <p className="small muted hint">Die Bewertung richtet sich nur nach dem Referenzbereich des jeweiligen Befunds. Die 10 % hat das Portal festgelegt, sie sind keine medizinische Grenze. Was ein Wert für dich bedeutet, klärst du ärztlich.</p>
           {pair && (
             <p className="hint">Am {fmtDate(pair.day)} liegt fT3 bei <b>{pct(pair.lage.ft3)}</b> und fT4 bei <b>{pct(pair.lage.ft4)}</b>, das sind <b>{pair.abstand} {pair.abstand === 1 ? 'Prozentpunkt' : 'Prozentpunkte'}</b> Abstand.</p>
+          )}
+          {pair?.abstand > 5 && (
+            <p className="small muted hint">Die Patientenseite lavida-loca.de nennt mehr als 5 Prozentpunkte Abstand auffällig. Das ist nicht medizinisch belegt, deshalb bewertet das Portal den Abstand nicht.</p>
           )}
           {lageLines.some((l) => l.points.length > 1) && (
             <>
@@ -142,17 +158,18 @@ export function Schilddruese({ refreshKey, onChange }) {
               <Chart lines={lageLines} low={0} high={100} format={pct} label="Verlauf der Lage von fT3 und fT4 im Referenzbereich" />
             </>
           )}
-          <p className="small muted hint">0 % ist der untere Referenzwert des jeweiligen Befunds, 100 % der obere. Das beschreibt nur die Lage. Was sie oder der Abstand für dich bedeutet, klärst du am besten ärztlich, zusammen mit TSH und Beschwerden.</p>
+          <p className="small muted hint">0 % ist der untere Referenzwert des jeweiligen Befunds, 100 % der obere.</p>
 
           <h3 className="thy-title">Jostel-TSH-Index</h3>
           {last ? (
             <>
-              <p><b className="thy-num">{idx(last.index)}</b> <span className="muted small">{fmtDate(last.day)} · Vergleichsbereich {idx(d.bereich.low)} bis {idx(d.bereich.high)}, dein Wert liegt {place}</span></p>
+              <div className="thy-head"><b className="thy-num">{idx(last.index)}</b> <Urteil u={last.index_urteil} /></div>
+              <div className="small muted">{fmtDate(last.day)} · Vergleichsbereich {idx(d.bereich.low)} bis {idx(d.bereich.high)}</div>
+              <p className="small thy-caveat"><b>Nur eingeschränkt gültig bei einer Schilddrüsenerkrankung.</b> Der Vergleichsbereich stammt von Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung. Der Index ist eine Forschungskennzahl, keine Diagnose.</p>
               {last.ft4_original && <p className="small muted">fT4 umgerechnet: {last.ft4_original} sind {num(last.ft4_wert)} pmol/l</p>}
               {withIndex.length > 1 && <Chart lines={indexLines} low={d.bereich.low} high={d.bereich.high} format={idx} label={`Verlauf Jostel-TSH-Index, ${withIndex.length} Werte`} />}
             </>
           ) : <p className="muted">Noch nicht berechenbar. Nötig sind TSH und fT4 vom selben Tag.</p>}
-          <p className="small thy-note"><b>Forschungskennzahl, keine Diagnose.</b> Der Vergleichsbereich stammt von Personen ohne bekannte Schilddrüsen- oder Hypophysenerkrankung. Mit einer Schilddrüsenerkrankung lässt er sich nur eingeschränkt übertragen.</p>
           <details className="corr-more">
             <summary>Wie wird gerechnet?</summary>
             <div>
@@ -173,11 +190,12 @@ export function Schilddruese({ refreshKey, onChange }) {
                     <td key={k}>{t[k].length ? t[k].map((v, i) => (
                       <div key={i}>{show(v)}{v.lage != null && <span className="muted"> · {pct(v.lage)}</span>}
                         {v.manuell.length > 0 && <button type="button" className="icon-btn" title="Von Hand eingetragen, löschen" aria-label={`${name} ${show(v)} vom ${fmtDate(t.day)} löschen`} onClick={() => setAsk({ ids: v.manuell, text: `${name} ${show(v)} (${fmtDate(t.day)})` })}><Trash2 size={15} /></button>}
+                        <div><Urteil u={v.urteil} none /></div>
                       </div>
                     )) : '–'}</td>
                   ))}
                   <td>{t.abstand == null ? '–' : `${t.abstand} Punkte`}</td>
-                  <td>{t.index == null ? '–' : idx(t.index)}</td>
+                  <td>{t.index == null ? '–' : <>{idx(t.index)}<div><Urteil u={t.index_urteil} /></div></>}</td>
                 </tr>
               ))}</tbody>
             </table></div>

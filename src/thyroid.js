@@ -43,6 +43,28 @@ export function lage({ value, ref_low: lo, ref_high: hi }) {
   return Math.round(((value - lo) / (hi - lo)) * 100);
 }
 
+// Bewertung nach dem Referenzbereich: ausserhalb = auffällig, in den äussersten 10 % des Bereichs = grenzwertig, sonst gut.
+// Die Randzone ist eine Festlegung des Portals, keine medizinische Grenze. Ohne Referenzbereich gibt es keine Bewertung.
+export const EDGE = 10;
+export function bewerte({ value, value_text: text, ref_low: lo, ref_high: hi }) {
+  if ((lo == null && hi == null) || (lo != null && hi != null && hi <= lo)) return null;
+  const m = String(text || '').match(/^\s*([<>≤≥])\s*(\d+(?:[.,]\d+)?)/);
+  if (m) {
+    // «< 0,01» ist sicher zu tief, wenn die Grenze höher liegt. Sonst bleibt es offen.
+    const x = parseNumber(m[2]);
+    if (/[<≤]/.test(m[1]) && lo != null && x < lo) return { stufe: 'auffällig', richtung: 'zu tief' };
+    if (/[>≥]/.test(m[1]) && hi != null && x > hi) return { stufe: 'auffällig', richtung: 'zu hoch' };
+    return null;
+  }
+  if (value == null) return null;
+  if (lo != null && value < lo) return { stufe: 'auffällig', richtung: 'zu tief' };
+  if (hi != null && value > hi) return { stufe: 'auffällig', richtung: 'zu hoch' };
+  const at = lage({ value, ref_low: lo, ref_high: hi });
+  if (at != null && at < EDGE) return { stufe: 'grenzwertig', richtung: 'eher tief' };
+  if (at != null && at > 100 - EDGE) return { stufe: 'grenzwertig', richtung: 'eher hoch' };
+  return { stufe: 'gut' };
+}
+
 export const tshIndex = (tsh, ft4) => round2(Math.log(tsh) + BETA * ft4);
 
 // «< 0,01» steht zwar mit Zahl in der Datenbank, ist aber keine genaue Messung
@@ -83,7 +105,8 @@ export function buildThyroid(rows) {
     const tsh = pick(d.tsh, 'tsh', 'mu/l', 'mU/l');
     const ft4 = pick(d.ft4, 'ft4', 'pmol/l', 'pmol/l');
     const out = { day, index: null, grund: tsh.grund || ft4.grund || null };
-    if (!out.grund) Object.assign(out, { index: tshIndex(tsh.value, ft4.value), tsh_wert: tsh.value, ft4_wert: ft4.value, ...(ft4.original && { ft4_original: ft4.original }) });
+    const index = out.grund ? null : tshIndex(tsh.value, ft4.value);
+    if (index != null) Object.assign(out, { index, index_urteil: bewerte({ value: index, ref_low: INDEX_RANGE.low, ref_high: INDEX_RANGE.high }), tsh_wert: tsh.value, ft4_wert: ft4.value, ...(ft4.original && { ft4_original: ft4.original }) });
     for (const kind of Object.keys(KINDS)) {
       const seen = new Map();
       for (const r of d[kind]) {
@@ -94,6 +117,7 @@ export function buildThyroid(rows) {
         const v = {
           wert: exact, text: exact == null ? r.value_text : null, einheit: r.unit || '',
           ref_low: r.ref_low ?? null, ref_high: r.ref_high ?? null, ...(r.ref_source && { ref_source: r.ref_source }), lage: kind === 'tsh' ? null : lage({ ...r, value: exact }),
+          urteil: bewerte(r),
         };
         seen.set(key, {
           ...(old && (old.ref_low != null || old.ref_high != null) ? old : v),

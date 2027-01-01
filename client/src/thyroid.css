@@ -6,14 +6,21 @@
 .thy-value h3 { margin: 0 0 4px; font-size: 15px; color: var(--text); }
 .thy-value > div + div { margin-top: 12px; }
 .thy-num { font-size: 20px; font-weight: 600; }
-/* Mitte = Referenzbereich, links und rechts davon ausserhalb. Bewusst ohne Ampelfarben. */
+/* Mitte = Referenzbereich, links und rechts davon ausserhalb. Die Bewertung steht als Wort daneben. */
 .thy-bar { position: relative; height: 10px; margin: 12px 0 8px; border-radius: 5px; background: linear-gradient(90deg, var(--grid) 16.67%, var(--indigo-soft) 16.67% 83.33%, var(--grid) 83.33%); }
 .thy-bar i { position: absolute; top: -3px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--indigo-deep); }
 .thy-title { margin: 20px 0 4px; font-size: 15px; color: var(--text); }
 .thy-title + p { margin: 0; }
-.thy-note { margin: 10px 0 0; line-height: 1.5; }
+.thy-caveat { margin: 10px 0; padding: 10px 12px; line-height: 1.5; border: 1px solid var(--warn-line); border-radius: var(--r-m); background: var(--warn-soft); color: var(--warn-text); }
+.thy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 4px; }
+.thy-rate { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--grid); color: var(--muted); }
+.thy-rate.gut { background: var(--rate-good); color: var(--rate-good-text); }
+.thy-rate.rand { background: var(--rate-edge); color: var(--rate-edge-text); }
+.thy-rate.aus { background: var(--rate-out); color: var(--rate-out-text); }
+.thy-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 8px; }
 .thy-table { white-space: nowrap; }
-.thy-table td { padding: 6px 14px 6px 4px; }
+.thy-table td { padding: 8px 14px 8px 4px; vertical-align: top; }
+.thy-table .thy-rate { margin-top: 3px; font-size: 12px; }
 .thy-table .icon-btn { padding: 6px; vertical-align: middle; }
 .thy-form fieldset { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
 .thy-form legend { padding: 0 0 6px; font-weight: 600; }

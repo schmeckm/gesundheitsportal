@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { buildThyroid, thyroidKind, lage, tshIndex, INDEX_RANGE } from '../src/thyroid.js';
+import { buildThyroid, thyroidKind, lage, bewerte, tshIndex, INDEX_RANGE } from '../src/thyroid.js';
 
 // Alle Werte sind erfunden
 const row = (parameter, value, unit, o) => ({ id: 1, measured_on: '2020-01-01', parameter, value, value_text: null, unit, ref_low: null, ref_high: null, source: 'lab', ...o });
@@ -65,6 +65,25 @@ test('Lage im Referenzbereich', () => {
   assert.deepEqual(pick(one(ft3(5), ft4)), [50, 80, 30]);
   assert.deepEqual(pick(one(ft3(5), ft3(6), ft4)), [null, 80, null]);
   assert.deepEqual(pick(one(ft4)), [null, 80, null]);
+});
+
+test('Bewertung nach dem Referenzbereich', () => {
+  const b = (value, o) => { const u = bewerte({ value, ref_low: 10, ref_high: 20, ...o }); return u && [u.stufe, u.richtung].filter(Boolean).join(' '); };
+  assert.deepEqual([9.99, 10, 10.9, 11, 15, 19, 19.1, 20, 20.01].map((v) => b(v)), [
+    'auffällig zu tief', 'grenzwertig eher tief', 'grenzwertig eher tief', 'gut', 'gut', 'gut', 'grenzwertig eher hoch', 'grenzwertig eher hoch', 'auffällig zu hoch',
+  ]);
+  // Ohne oder mit unsinnigem Bereich keine Bewertung, einseitig nur drinnen oder draussen
+  assert.equal(b(15, { ref_low: null, ref_high: null }), null);
+  assert.equal(b(15, { ref_low: 20, ref_high: 10 }), null);
+  assert.deepEqual([b(20, { ref_low: null }), b(21, { ref_low: null })], ['gut', 'auffällig zu hoch']);
+  // Ungenaue Werte nur, wenn sie eindeutig ausserhalb liegen
+  assert.equal(b(5, { value_text: '< 5' }), 'auffällig zu tief');
+  assert.equal(b(null, { value_text: '> 30,5' }), 'auffällig zu hoch');
+  assert.equal(b(12, { value_text: '< 12' }), null);
+  assert.equal(b(null, { value_text: 'negativ' }), null);
+  const d = one(row('TSH', 2, 'mU/l', { ref_low: 1, ref_high: 5 }), row('fT4', 15, 'pmol/l'));
+  assert.deepEqual([d.tsh[0].urteil, d.ft4[0].urteil, d.index_urteil], [{ stufe: 'gut' }, null, { stufe: 'gut' }]);
+  assert.equal(one(row('TSH', 0.1, 'mU/l'), row('fT4', 15, 'pmol/l')).index_urteil.richtung, 'zu tief');
 });
 
 test('Eintragen, doppelte Werte, Löschen und Chronologie', async (t) => {
