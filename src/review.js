@@ -1,10 +1,11 @@
 // Prüfansicht: Erkannte Werte liegen als Entwurf beim Befund und kommen erst nach der Bestätigung
 // in die Tabelle measurements. Reine Funktionen ohne Datenbank, damit sie sich leicht testen lassen.
 import { isDay } from './trends.js';
-import { parsePartial, formatPartial, rangeProblems } from './partial-date.js';
+import { parsePartial, formatPartial, isBefore, rangeProblems } from './partial-date.js';
+import { cleanDiseases, diseasesOf, diseaseText } from './vaccines.js';
 
 const MAX_VALUES = 500;
-const DOC_TYPES = ['Laborbefund', 'Attest', 'Arztbrief', 'Sonstiges'];
+const DOC_TYPES = ['Laborbefund', 'Attest', 'Arztbrief', 'Impfausweis', 'Sonstiges'];
 const text = (x, max) => (x == null ? '' : String(x).trim().slice(0, max));
 const day = (x) => (isDay(text(x, 10)) ? text(x, 10) : '');
 const list = (x) => (Array.isArray(x) ? x : []);
@@ -19,8 +20,8 @@ export function parseNumber(x) {
 // due: null = aus der Frist berechnen (macht die Prüfansicht), '' = ohne Termin
 const MAX_SUGGESTIONS = 100;
 const HISTORY = ['diagnose', 'eingriff', 'ereignis'];
-const KINDS = [...HISTORY, 'medikament', 'kontrolle'];
-const STATUS_OF = { diagnose: ['bestaetigt', 'verdacht', 'frueher'], medikament: ['aktuell', 'abgesetzt'], eingriff: [], ereignis: [], kontrolle: [] };
+const KINDS = [...HISTORY, 'medikament', 'kontrolle', 'impfung'];
+const STATUS_OF = { diagnose: ['bestaetigt', 'verdacht', 'frueher'], medikament: ['aktuell', 'abgesetzt'], eingriff: [], ereignis: [], kontrolle: [], impfung: [] };
 const UNITS = ['tage', 'wochen', 'monate', 'jahre'];
 
 function cleanSuggestion(kind, s) {
@@ -31,11 +32,15 @@ function cleanSuggestion(kind, s) {
     quote: text(s.quote, 400),
     status: STATUS_OF[kind].includes(s.status) ? s.status : '',
     // Beginn und Ende stehen so da, wie man sie eintippt. since_year stammt aus Entwürfen von vor dem Update.
-    begin: HISTORY.includes(kind) ? text(s.begin ?? s.since_year, 20) : '',
+    // Bei Impfungen ist begin das Datum der Impfung
+    begin: HISTORY.includes(kind) || kind === 'impfung' ? text(s.begin ?? s.since_year, 20) : '',
     end: HISTORY.includes(kind) ? text(s.end, 20) : '',
     dose: kind === 'medikament' ? text(s.dose, 200) : '',
     after: kind === 'kontrolle' && Number.isInteger(n) && n > 0 && n <= 1000 && UNITS.includes(s.after.unit) ? { n, unit: s.after.unit } : null,
     due: kind === 'kontrolle' && s.due != null ? text(s.due, 10) : null,
+    diseases: kind === 'impfung' ? cleanDiseases(s.diseases) : [],
+    lot: kind === 'impfung' ? text(s.lot, 60) : '',
+    place: kind === 'impfung' ? text(s.place, 120) : '',
     take: typeof s.take === 'boolean' ? s.take : null,
   };
 }
@@ -45,7 +50,11 @@ function suggestionsFromExtraction(ex) {
   const of = (kind, xs) => list(xs).filter((x) => x && typeof x === 'object' && text(x.name, 120))
     .map((x) => cleanSuggestion(kind, { ...x, take: null, due: day(x.due) || null, begin: partial(x.begin), end: partial(x.end) }));
   const events = (kind) => of(kind, list(ex?.events).filter((x) => (x?.kind === 'eingriff' ? 'eingriff' : 'ereignis') === kind));
-  return [...of('diagnose', ex?.diagnoses), ...events('eingriff'), ...events('ereignis'), ...of('medikament', ex?.medications), ...of('kontrolle', ex?.checkups)].slice(0, MAX_SUGGESTIONS);
+  const shots = list(ex?.vaccinations).filter((v) => v && typeof v === 'object').map((v) => {
+    const diseases = diseasesOf(v.name, v.diseases);
+    return { ...v, diseases, name: text(v.name, 120) || (diseases.length ? `Impfung gegen ${diseaseText(diseases)}` : ''), begin: v.date };
+  });
+  return [...of('impfung', shots), ...of('diagnose', ex?.diagnoses), ...events('eingriff'), ...events('ereignis'), ...of('medikament', ex?.medications), ...of('kontrolle', ex?.checkups)].slice(0, MAX_SUGGESTIONS);
 }
 
 // Antwort der Erkennung in den Entwurf übersetzen, den die Prüfansicht zeigt
@@ -131,6 +140,12 @@ export function findProblems(draft, today) {
     if (!s.name) bad('name', 'Name fehlt');
     if (STATUS_OF[s.kind].length && !s.status) bad('status', 'Bitte einen Status wählen');
     if (HISTORY.includes(s.kind)) for (const p of rangeProblems(s.begin, s.end, today)) bad(p.field, p.text);
+    if (s.kind === 'impfung') {
+      const given = parsePartial(s.begin);
+      if (!given) bad('begin', s.begin ? 'Datum ist ungültig, zum Beispiel 09.05.2018, 05.2018 oder 2018' : 'Datum fehlt');
+      else if (isBefore(today, given)) bad('begin', 'Datum liegt in der Zukunft');
+      if (!s.diseases.length) bad('diseases', 'Bitte ankreuzen, wogegen die Impfung schützt');
+    }
     if (s.due && !isDay(s.due)) bad('due', 'Datum ist ungültig');
     const key = `${s.kind} ${s.name.toLowerCase()} ${s.due || ''}${s.kind === 'diagnose' ? '' : parsePartial(s.begin) || ''}`;
     if (s.name && taken.has(key)) bad('name', 'Ist oben schon zum Übernehmen gewählt');

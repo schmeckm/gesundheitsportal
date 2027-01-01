@@ -299,6 +299,10 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
     change({ ...draft, suggestions: draft.suggestions.map((s, n) => (n === i ? { ...s, ...patch } : s)) });
     setProblems((ps) => ps.filter((p) => p.item !== i));
   };
+  const takeAll = (kind) => {
+    change({ ...draft, suggestions: draft.suggestions.map((s) => (s.kind === kind && s.take == null ? { ...s, take: true } : s)) });
+    setProblems((ps) => ps.filter((p) => p.item == null));
+  };
   const addValue = () => change({ ...draft, values: [...draft.values, { orig: null, parameter: '', value: '', value_text: '', unit: '', ref_low: '', ref_high: '', measured_on: draft.doc_date, removed: false }] });
 
   // Später weiter: Korrekturen bleiben beim Befund gespeichert
@@ -366,7 +370,7 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
                 <label className="field"><span>Datum des Befunds</span><input className="input" type="date" value={draft.doc_date} aria-invalid={!!problemOf(null, 'doc_date')} onChange={setDocDate} /></label>
                 <label className="field"><span>Art</span>
                   <select className="input" value={draft.doc_type} onChange={setField('doc_type')}>
-                    {['Laborbefund', 'Attest', 'Arztbrief', 'Sonstiges'].map((t) => <option key={t}>{t}</option>)}
+                    {['Laborbefund', 'Attest', 'Arztbrief', 'Impfausweis', 'Sonstiges'].map((t) => <option key={t}>{t}</option>)}
                   </select>
                 </label>
                 <label className="field"><span>Praxis</span><input className="input" value={draft.provider} onChange={setField('provider')} /></label>
@@ -428,10 +432,10 @@ function PruefDialog({ id, nr, total, onNext, onClose }) {
                   })}
                   <datalist id="review-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
                 </div>
-              ) : <p className="muted">Keine Werte erkannt.</p>}
+              ) : draft.doc_type !== 'Impfausweis' && <p className="muted">Keine Werte erkannt.</p>}
               <button className="btn" onClick={addValue}><Plus size={15} /> Fehlenden Wert ergänzen</button>
 
-              <Vorschlaege items={draft.suggestions} docDate={draft.doc_date} problems={problems} onChange={setSuggestion} />
+              <Vorschlaege items={draft.suggestions} docDate={draft.doc_date} problems={problems} onChange={setSuggestion} onTakeAll={takeAll} />
 
               {draft.findings.length > 0 && (
                 <>

@@ -76,6 +76,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Letzte drei Dokumente mit Vorschaubild und Status auf der Übersicht, daneben eine To-do-Liste: Befunde prüfen, Gesundheitsprofil vervollständigen (mit Fortschritt) und nächste Kontrolle planen. Erledigtes verschwindet von selbst. Die Schritte des Profils stehen in `src/todo.js`.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
+- Impfpass: Impfausweis fotografieren oder von Hand eintragen. Das Portal liest Datum, Impfstoff und Charge aus, jede Impfung wird vor dem Übernehmen geprüft. Unleserliche Daten bleiben leer. Der amtliche Nachweis bleibt der Ausweis.
+- Vorsorge-Plan: welche Untersuchungen und Impfungen für Alter und Geschlecht allgemein empfohlen sind, wann die letzte war und wann die nächste ansteht. Ist sie fällig, steht sie bei den Erinnerungen. Grundlage sind der Schweizerische Impfplan 2026 (BAG und EKIF) und EviPrev 2026, ab 18 Jahren. Die Regeln mit Stand und Quellen stehen in `src/prevention.js` und müssen jedes Jahr mit den neuen Ausgaben abgeglichen werden. Der Plan ist keine persönliche ärztliche Empfehlung.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
 - Notfallblatt fürs Portemonnaie: Notfallkontakte, Allergien, Medikamente, Diagnosen und Blutgruppe, gefaltet so gross wie eine Bankkarte oder als A4-Seite. Medikamente und Diagnosen kommen aus der Akte und lassen sich einzeln abwählen. Fehlt eine Angabe, steht «nicht erfasst» darauf. Passt nicht alles auf die Karte, sagt das Portal das vor dem Drucken. Allergien und Notfallkontakte gehen nicht an den Dr. Assistant und stehen nicht in der Zusammenfassung für den Arzttermin.
@@ -92,10 +94,10 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 | Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden, Wochenrückblick |
 | Longevity | Biologisches Alter, Fitness, Vorher und nachher |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
-| Akte | Krankheitshistorie, Dokumente, Medikamente, Notfallblatt, Zeitachse, Änderungen |
+| Akte | Krankheitshistorie, Vorsorge, Impfpass, Dokumente, Medikamente, Notfallblatt, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
 
-Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter), Geschlecht und Blutgruppe stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
+Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter und den Vorsorge-Plan), Geschlecht und Blutgruppe stehen im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
 
 ## Technik
 
@@ -562,6 +564,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Das Profilbild wird im Browser verkleinert, dabei fallen Aufnahmeort und Kameradaten weg. Es liegt verschlüsselt in der Datenbank, nur das eigene Konto sieht es. Bild, Geburtsdatum, Geschlecht und Blutgruppe gehen nicht an die Anthropic-API.
+- Ein hochgeladener Impfausweis geht wie ein Befund zur Erkennung an die Anthropic-API. Der Impfpass und der Vorsorge-Plan selbst gehen nicht an den Dr. Assistant.
 - Der Gmail-Import ist freiwillig. Ohne Verbindung hat das Portal keinen Zugriff auf dein Postfach.
 - Der Versand an eine Praxis braucht eine eigene Erlaubnis bei Google und verschickt nur, was du einzeln bestätigst. Das PDF ist verschlüsselt, Empfänger, Betreff und Text sind es nicht.
 - Der automatische Apple-Import hat einen eigenen Schlüssel statt der Anmeldung. Er wird in konstanter Zeit verglichen und nirgends protokolliert.

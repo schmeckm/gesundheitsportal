@@ -122,7 +122,7 @@ export function Profil({ onSaved }) {
     try {
       await put('/api/profile', f);
       setStatus('Gespeichert.');
-      onSaved?.(); // BMI und biologisches Alter hängen davon ab
+      onSaved?.(); // BMI, biologisches Alter und Vorsorge-Plan hängen davon ab
     } catch (err) {
       setStatus('Fehler: ' + err.message);
     }
@@ -134,10 +134,10 @@ export function Profil({ onSaved }) {
       <form onSubmit={save}>
         <label className="field"><span>Grösse in cm, für den BMI</span>
           <input className="input" type="number" min="100" max="230" step="any" value={f.height_cm} onChange={set('height_cm')} /></label>
-        <label className="field"><span>Geburtsdatum, für das biologische Alter</span>
+        <label className="field"><span>Geburtsdatum, für biologisches Alter und Vorsorge</span>
           <input className="input" type="date" min="1900-01-01" autoComplete="bday" value={f.birth_date} onChange={set('birth_date')} /></label>
         <div className="profile-pair">
-          <label className="field"><span>Geschlecht</span>
+          <label className="field"><span>Geschlecht, für die Vorsorge</span>
             <select className="input" value={f.sex} onChange={set('sex')}><option value="">keine Angabe</option>{SEXES.map((s) => <option key={s}>{s}</option>)}</select></label>
           <label className="field"><span>Blutgruppe</span>
             <select className="input" value={f.blood_type} onChange={set('blood_type')}><option value="">keine Angabe</option>{BLOOD.map((b) => <option key={b} value={b}>{minus(b)}</option>)}</select></label>

@@ -1,6 +1,8 @@
 import express from 'express';
+import { cleanDiseases } from './vaccines.js';
 import { db } from './db.js';
 import { DIAGNOSIS_STATUS, HISTORY_KIND, findHistory, historyChanges, insertHistory, updateHistory } from './diagnoses.js';
+import { findVaccination, insertVaccination, listVaccinations, updateVaccination, vaccinationChanges } from './vaccinations.js';
 import { parsePartial, formatPartial, isBefore, compatible } from './partial-date.js';
 
 // Arztberichte: Diagnosen, Medikamente und empfohlene Kontrollen, die in der Prüfansicht einzeln bestätigt wurden.
@@ -23,6 +25,7 @@ export const listCheckups = () => db.prepare('SELECT * FROM checkups ORDER BY do
 export function annotate(suggestions) {
   const meds = listMedications();
   const checkups = listCheckups();
+  const shots = listVaccinations();
   const history = (kind, s) => {
     const d = findHistory({ kind, name: s.name, begin_on: parsePartial(s.begin) });
     if (!d) return null;
@@ -31,10 +34,12 @@ export function annotate(suggestions) {
   return suggestions.map((s) => {
     const med = meds.find((m) => same(m.name, s.name));
     const check = checkups.find((c) => same(c.name, s.name));
+    const shot = s.kind === 'impfung' && findVaccination({ name: s.name, given_on: parsePartial(s.begin), diseases: s.diseases || [] }, shots);
     const known = {
       ...Object.fromEntries(Object.keys(HISTORY_KIND).map((kind) => [kind, history(kind, s)])),
       medikament: med ? [med.dose, med.status].filter(Boolean).join(', ') : null,
       kontrolle: check ? (check.done_on ? 'erledigt' : check.due_on ? `fällig am ${deDay(check.due_on)}` : 'offen') : null,
+      impfung: shot ? `${shot.name}, ${formatPartial(shot.given_on)}` : null,
     };
     return { ...s, literal: !!norm(s.name) && ` ${norm(s.quote)} `.includes(` ${norm(s.name)} `), known };
   });
@@ -84,6 +89,18 @@ export function applySuggestions(docId, draft, log) {
           .run(s.name, s.dose || null, s.status, ...src, s.quote).lastInsertRowid;
         log.run('medication', id, s.name, 'neu', null, `${[s.dose, s.status].filter(Boolean).join(', ')} (${from})`);
       }
+    } else if (s.kind === 'impfung') {
+      const shot = { name: s.name, diseases: s.diseases, given_on: parsePartial(s.begin), lot: s.lot || null, place: s.place || null };
+      const old = findVaccination(shot);
+      if (old) {
+        // Schon im Impfpass: nur Fehlendes ergänzen
+        const merged = { ...old, diseases: cleanDiseases([...old.diseases, ...shot.diseases]), lot: old.lot || shot.lot, place: old.place || shot.place };
+        updateVaccination(old.id, merged);
+        for (const [field, a, b] of vaccinationChanges(old, merged)) log.run('vaccination', old.id, old.name, field, a, b);
+      } else {
+        const [document_id, source_label, source_day] = src;
+        log.run('vaccination', insertVaccination({ ...shot, document_id, source_label, source_day, quote: s.quote }), s.name, 'neu', null, `${formatPartial(shot.given_on)} (${from})`);
+      }
     } else {
       const id = db.prepare('INSERT INTO main.checkups (name, due_on, document_id, source_label, source_day, quote, person_id) VALUES (?, ?, ?, ?, ?, ?, person())')
         .run(s.name, s.due || null, ...src, s.quote).lastInsertRowid;
@@ -105,11 +122,11 @@ export function checkupReminders() {
     });
 }
 
-// Genau das geht bei jeder Frage an den Dr. Assistant mit. Laborbefunde fehlen, deren Werte gehen schon als Zahlen mit.
+// Genau das geht bei jeder Frage an den Dr. Assistant mit. Laborbefunde fehlen, deren Werte gehen schon als Zahlen mit. Impfausweise gehen nicht mit.
 export function chatReports() {
   const all = db.prepare(`
     SELECT doc_date AS datum, COALESCE(doc_type, 'Bericht') AS art, notes, findings FROM documents
-    WHERE status = 'done' AND COALESCE(doc_type, '') != 'Laborbefund' ORDER BY doc_date DESC, id DESC
+    WHERE status = 'done' AND COALESCE(doc_type, '') NOT IN ('Laborbefund', 'Impfausweis') ORDER BY doc_date DESC, id DESC
   `).all()
     .map(({ notes, findings, ...r }) => ({ ...r, zusammenfassung: notes || '', auffaelligkeiten: JSON.parse(findings || '[]') }))
     .filter((r) => r.zusammenfassung || r.auffaelligkeiten.length);
