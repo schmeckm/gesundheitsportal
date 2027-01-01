@@ -1,0 +1,46 @@
+[
+  {
+    "version": "0.7",
+    "date": "2027-01-01",
+    "items": [
+      "Version und Neuerungen stehen im Benutzermenü.",
+      "Update mit einem Befehl: zuerst ein geprüftes Backup, dann erst die neue Version.",
+      "Vorsorge-Plan und Impfpass.",
+      "Persönliche Ziele und Wochenrückblick.",
+      "KI-Modell in den Einstellungen wählbar.",
+      "Familie: Akten gemeinsam führen, nur mit Zustimmung. Zweiter Admin möglich.",
+      "Notfallblatt zum Ausdrucken.",
+      "Profilbild, Geschlecht und Blutgruppe im Profil.",
+      "Bericht als PDF mit Passwort an eine Praxis senden.",
+      "Neuer Bereich «Longevity»: biologisches Alter, Fitness, Vorher und nachher.",
+      "Taste «Formel» neben berechneten Werten.",
+      "Startseite aufgeräumt: Übersicht mit letzten Dokumenten und To-do, alles andere in eigenen Bereichen.",
+      "Anmeldung besser geschützt, auch mit vielen Daten schnell."
+    ]
+  },
+  {
+    "version": "0.6",
+    "date": "2026-12-31",
+    "items": [
+      "Eigene Konten mit getrennten Akten, Anmeldung mit Passkey.",
+      "Zusammenfassung für den Arzttermin, auf Wunsch als befristeter Link.",
+      "Termine mit Kalenderdatei und Hinweise über Telegram.",
+      "Krankheitshistorie und Befunde aus mehreren Fotos.",
+      "Ernährung aus Yazio und automatischer Apple-Import.",
+      "KI-Kosten mit Grenze pro Monat.",
+      "Dunkle Ansicht und bessere Bedienung am Handy."
+    ]
+  },
+  {
+    "version": "0.5",
+    "date": "2026-12-31",
+    "items": [
+      "Befunde vor dem Speichern prüfen, mehrere auf einmal hochladen, einzeln oder gesammelt löschen.",
+      "Import aus Gmail, Ornament und Apple Health.",
+      "Arztberichte auswerten, Diagnosen und Empfehlungen.",
+      "Übersicht aller Werte, Körperkarte, Zusammenhänge und Schilddrüse.",
+      "Dokumentenliste mit PDF-Export.",
+      "Automatisches Backup."
+    ]
+  }
+]

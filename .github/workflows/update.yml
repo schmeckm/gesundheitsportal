@@ -1,0 +1,38 @@
+# Spielt ein Update durch. Nur wenn sich etwas ändert, das ein Update kaputt machen kann.
+name: Update
+on:
+  pull_request:
+    paths:
+      - update.*
+      - Dockerfile
+      - .dockerignore
+      - docker-compose.yml
+      - src/db.js
+      - src/backup*.js
+      - test/docker/**
+      - .github/workflows/update.yml
+permissions:
+  contents: read
+concurrency:
+  group: update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    name: Update von einer alten Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: bash test/docker/update-test.sh
+
+  windows:
+    name: Skript unter Windows PowerShell
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - shell: powershell
+        run: ./test/docker/windows-test.ps1

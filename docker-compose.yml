@@ -3,6 +3,8 @@ services:
     build:
       context: .
       target: portal
+      args:
+        PORTAL_STAND: ${PORTAL_STAND:-}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -29,6 +31,8 @@ services:
     build:
       context: .
       target: backup
+      args:
+        PORTAL_STAND: ${PORTAL_STAND:-}
     # Fester Name, damit restic nach einem Abbruch die eigene Sperre erkennt
     hostname: gesundheitsportal-backup
     init: true
