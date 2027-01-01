@@ -1,0 +1,16 @@
+.ba-range { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 8px; }
+.ba-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; table-layout: fixed; }
+.ba-table :is(th, td) { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; overflow-wrap: break-word; }
+.ba-table thead th { font-size: 13px; font-weight: 400; color: var(--muted); padding-block: 4px; }
+.ba-table tbody tr { border-top: 1px solid var(--line); }
+.ba-table .corr-more { margin-top: 2px; }
+/* Handy: jeder Wert als eigener Block, Spaltenname vor dem Wert */
+@media (max-width: 600px) {
+  .ba-table thead { display: none; }
+  .ba-table :is(table, tbody, tr, th) { display: block; }
+  .ba-table tbody tr { padding: 10px 0; }
+  .ba-table tbody th { padding: 0 0 4px; }
+  .ba-table td { display: grid; grid-template-columns: 96px minmax(0, 1fr); padding: 3px 0; }
+  .ba-table td::before { content: attr(data-label); color: var(--muted); }
+}
+.ba-choice { margin-bottom: 12px; }
