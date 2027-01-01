@@ -64,6 +64,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Helle Oberfläche als Standard, dunkle Ansicht im Benutzermenü. Alle Farben stehen in `client/src/styles.css`.
 - Gesamtstatus oben auf der Übersicht: Laborwerte im Referenzbereich, Kennwerte als Ringe und letzte Aktualisierung.
+- Letzte drei Dokumente mit Vorschaubild und Status auf der Übersicht, daneben eine To-do-Liste: Befunde prüfen, Gesundheitsprofil vervollständigen (mit Fortschritt) und nächste Kontrolle planen. Erledigtes verschwindet von selbst. Die Schritte des Profils stehen in `src/todo.js`.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
@@ -75,7 +76,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 
 | Bereich | Inhalt |
 | --- | --- |
-| Übersicht | Gesamtstatus, Befunde zum Prüfen, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
+| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
 | Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |

@@ -9,7 +9,8 @@ const when = (c) => (c.due_on ? `${fmtDate(c.due_on)}${c.due_time ? `, ${c.due_t
 const SUGGESTIONS = ['Blutabnahme', 'Besprechung der Laborwerte', 'Hausarzt', 'Facharzt', 'Vorsorge'];
 
 // ---- Erinnerungen, eigene Termine und Kontrollen aus Berichten ----
-export function Erinnerungen({ refreshKey, onChange }) {
+// plan: zählt hoch, sobald die To-do-Liste das Formular für einen neuen Termin öffnet
+export function Erinnerungen({ refreshKey, onChange, plan = 0 }) {
   const [hints, setHints] = useState(null);
   const [list, setList] = useState([]);
   const [edit, setEdit] = useState(null); // {} = neuer Termin, sonst der Eintrag
@@ -22,6 +23,7 @@ export function Erinnerungen({ refreshKey, onChange }) {
       .then(([h, i]) => { setHints(h); setList(i.checkups); setError(''); })
       .catch((e) => setError(e.message));
   }, [refreshKey]);
+  useEffect(() => { if (plan) setEdit({}); }, [plan]);
 
   async function run(call, done) {
     setError('');
@@ -82,7 +84,7 @@ export function Erinnerungen({ refreshKey, onChange }) {
 
       {edit ? (
         <TerminForm
-          key={edit.id || 'neu'}
+          key={edit.id || `neu-${plan}`}
           item={edit}
           onClose={() => setEdit(null)}
           onSave={async (f) => {

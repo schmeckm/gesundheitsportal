@@ -29,6 +29,7 @@ import { firstDay, lastDay, formatPartial } from './partial-date.js';
 import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
+import { todoRouter } from './todo.js';
 import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
@@ -776,6 +777,7 @@ const REPORTS_PROMPT = `
 
 app.use('/api', reportsRouter);
 app.use('/api', remindersRouter);
+app.use('/api', todoRouter);
 
 app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   const message = String(req.body?.message || '').slice(0, 2000);
