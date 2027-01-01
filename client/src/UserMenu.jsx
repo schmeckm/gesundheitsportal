@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, KeyRound, LogOut, Moon, Settings, Sun, UserRound, Users } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, KeyRound, LogOut, Moon, Settings, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
 import { post } from './api.js';
-import { Konten } from './accounts.jsx';
+import { Verwaltung } from './accounts.jsx';
+import { Familie } from './family.jsx';
 import { KiKosten } from './ai-costs.jsx';
 import { Einstellungen } from './settings.jsx';
 import { Passkeys } from './passkeys.jsx';
@@ -9,11 +10,14 @@ import { MenuBild, Profil } from './profile.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 
-// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Konten, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
-export default function UserMenu({ username, owner, onLogout, theme, onTheme, onProfile }) {
+// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Familie, Verwaltung, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
+export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile }) {
+  const { username, admin, requests } = me;
+  const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const [family, setFamily] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -45,17 +49,18 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
 
   return (
     <div className="usermenu" ref={wrap}>
-      <button ref={trigger} className="btn" aria-label={`Benutzermenü ${username}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <MenuBild /> <span className="usermenu-name">{username}</span> <ChevronDown size={15} />
+      <button ref={trigger} className="btn" aria-label={`Benutzermenü ${username}${requests ? ', neue Anfrage' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {own ? <MenuBild /> : <User size={18} />} <span className="usermenu-name">{username}</span>{requests > 0 && <span className="badge-dot" aria-hidden="true">{requests}</span>} <ChevronDown size={15} />
       </button>
       {open && (
         <div className="usermenu-list">
-          <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> Profil</button>
+          <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> {own ? 'Profil' : `Profil von ${me.records.find((r) => r.id === me.person).name}`}</button>
+          <button onClick={() => { setOpen(false); setFamily(true); }}><HeartHandshake size={16} /> Familie{requests > 0 && <span className="badge-dot">{requests}</span>}</button>
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
-          {owner && <button onClick={() => { setOpen(false); setAccounts(true); }}><Users size={16} /> Konten</button>}
-          {owner && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
-          {owner && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
+          {admin && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
+          {admin && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
+          {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
           <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
@@ -65,7 +70,8 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
       {formulas && <Formeln onClose={() => { setFormulas(false); trigger.current?.focus(); }} />}
       {pwOpen && <PasswordDialog username={username} onClose={closePassword} />}
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
-      {accounts && <Konten onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
+      {family && <Familie me={me} onChange={onFamily} onClose={() => { setFamily(false); trigger.current?.focus(); }} />}
+      {accounts && <Verwaltung me={me} onCosts={() => setCosts(true)} onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
       {costs && <KiKosten onClose={() => { setCosts(false); trigger.current?.focus(); }} />}
       {settings && <Einstellungen onClose={() => { setSettings(false); trigger.current?.focus(); }} />}
     </div>

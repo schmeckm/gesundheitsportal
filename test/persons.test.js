@@ -116,7 +116,7 @@ test('Bestehende Datenbank: nichts geht verloren, alles gehört der ersten Perso
   let srv = await start(t, dir, {}, PORT);
   check();
   const url = `http://127.0.0.1:${PORT}`;
-  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', person: 1, owner: true, must_change: false });
+  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'test', own: true }], requests: 0 });
   const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   assert.equal(login.status, 200);
   await srv.stop();
@@ -173,7 +173,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   // Jede Tabelle ist entweder persönlich oder steht hier bewusst als Ausnahme
   process.env.DB_PATH = path.join(dir, 'leer.db');
   const { PERSONAL } = await import('../src/db.js');
-  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'persons', 'sessions', 'users']);
+  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'audit_by', 'family', 'persons', 'sessions', 'users']);
   for (const n of PERSONAL) assert.ok(columnsOf(db, n).includes('person_id'), n);
   assert.throws(() => db.prepare("INSERT INTO questions (text) VALUES ('x')").run(), /person_id fehlt/);
 

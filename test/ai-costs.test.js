@@ -83,7 +83,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
   assert.match(r.data.error, /Monatsgrenze.*du die Grenze im Benutzermenü/);
   r = await chat('berta');
   assert.equal(r.status, 429);
-  assert.match(r.data.error, /eingerichtet hat, die Grenze ändert/);
+  assert.match(r.data.error, /Admin-Rechten die Grenze ändert/);
   assert.doesNotMatch(r.data.error, /0\.12/);
   r = await upload('anna', '%PDF-1.4 zwei');
   assert.equal(r.status, 429);

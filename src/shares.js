@@ -2,7 +2,7 @@
 // Nur lesend, befristet, jederzeit widerrufbar. In der Datenbank steht nur der Hash des Schlüssels.
 import express from 'express';
 import crypto from 'node:crypto';
-import { db, asPerson } from './db.js';
+import { db, account, asPerson } from './db.js';
 
 export const SECTIONS = ['fragen', 'historie', 'medikamente', 'auffaellig', 'labor', 'schilddruese', 'zeitachse', 'checkin'];
 export const MAX_DAYS = 30;
@@ -41,7 +41,8 @@ export function publicShare(app, chronology) {
     const token = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization || '')?.[1];
     // Suche über alle Personen, deshalb main.shares
     const s = token && db.prepare(`
-      SELECT s.id, s.person_id, s.sections, s.expires_at, u.username FROM main.shares s JOIN users u ON u.person_id = s.person_id
+      SELECT s.id, s.person_id, s.sections, s.expires_at, COALESCE(u.username, p.name) AS username
+      FROM main.shares s JOIN persons p ON p.id = s.person_id LEFT JOIN users u ON u.person_id = s.person_id
       WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`).get(sha256(token), Date.now());
     if (!s) return res.status(404).json({ error: 'Diese Freigabe gibt es nicht, sie ist abgelaufen oder wurde widerrufen.' });
     db.prepare('UPDATE main.shares SET uses = uses + 1, last_used_at = ? WHERE id = ?').run(Date.now(), s.id);
@@ -56,6 +57,10 @@ const json = express.json({ limit: '5kb' });
 sharesRouter.get('/shares', (req, res) => res.json(list()));
 
 sharesRouter.post('/shares', json, (req, res) => {
+  // Ein Link gilt weiter, auch wenn die Person das Mitführen ihrer Akte beendet. Deshalb erstellt ihn nur sie selbst.
+  if (req.person !== account().id && db.prepare('SELECT 1 FROM users WHERE person_id = ?').get(req.person)) {
+    return res.status(403).json({ error: 'Einen Link erstellt nur die Person selbst in ihrem Konto. Du kannst die Zusammenfassung ausdrucken oder als PDF an die Praxis senden.' });
+  }
   const label = String(req.body?.label || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const days = req.body?.days;
   const chosen = Array.isArray(req.body?.sections) ? req.body.sections : [];

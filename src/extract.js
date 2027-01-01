@@ -1,5 +1,5 @@
 import { checkLimit, currentModel, modelMissing, recordUsage } from './ai-costs.js';
-import { isOwner } from './db.js';
+import { account } from './db.js';
 
 const API_KEY = process.env.ANTHROPIC_API_KEY;
 
@@ -79,9 +79,9 @@ export async function callClaude({ purpose, system, content, schema, complete = 
   if (!res.ok) {
     const text = await res.text();
     if (modelMissing(res.status, text)) {
-      throw new Error(`Das KI-Modell «${model}» ist für diesen Anthropic-Zugang nicht verfügbar. ${isOwner()
+      throw new Error(`Das KI-Modell «${model}» ist für diesen Anthropic-Zugang nicht verfügbar. ${account()?.admin
         ? 'Wähle im Benutzermenü unter «Einstellungen» ein anderes.'
-        : 'Ein anderes wählt, wer das Portal eingerichtet hat.'}`);
+        : 'Ein anderes wählt jemand mit Admin-Rechten.'}`);
     }
     throw new Error(`Anthropic API ${res.status}: ${text}`);
   }

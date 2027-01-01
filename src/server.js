@@ -9,8 +9,9 @@ import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { AsyncResource } from 'node:async_hooks';
-import { db, OWNER, asPerson, isOwner } from './db.js';
+import { db, OWNER, asPerson, asAccount, isOwner, showsOperations } from './db.js';
 import { accountRoutes } from './accounts.js';
+import { familyRoutes, canOpen, recordsOf, requestsFor } from './family.js';
 import { aiCostRoutes, AiLimitError } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
@@ -101,9 +102,12 @@ function cookieValue(req) {
 function currentUser(req) {
   const token = cookieValue(req);
   if (!token) return null;
-  return db.prepare('SELECT u.username, u.person_id, u.must_change FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
+  return db.prepare('SELECT u.username, u.person_id, u.must_change, u.admin, s.open_person, s.token_hash FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
     .get(sha256(token), Date.now()) || null;
 }
+const isAdmin = (user) => user.person_id === OWNER || !!user.admin;
+// Die offene Akte. Die Erlaubnis wird bei jeder Anfrage neu geprüft, ohne sie gilt die eigene Akte.
+const openRecord = (user) => (user.open_person && canOpen(user.person_id, user.open_person) ? user.open_person : user.person_id);
 
 // Fehlversuche in 15 Minuten: 5 pro Adresse. Pro Konto 30 pro Stunde, falls jemand viele Adressen benutzt. Der Passkey geht dann weiterhin.
 const byAddress = attemptLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
@@ -112,7 +116,11 @@ const TOO_MANY = { error: 'Zu viele Fehlversuche. Bitte 15 Minuten warten.' };
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
-const me = (user) => ({ username: user.username, person: user.person_id, owner: user.person_id === OWNER, must_change: !!user.must_change });
+// account = angemeldet, person = offene Akte, records = alle Akten, zwischen denen dieses Konto wechseln kann
+const me = (user) => ({
+  username: user.username, account: user.person_id, person: openRecord(user), owner: user.person_id === OWNER, admin: isAdmin(user), must_change: !!user.must_change,
+  records: recordsOf(user.person_id, user.username), requests: requestsFor(user.person_id),
+});
 
 app.get('/api/me', (req, res) => {
   const user = currentUser(req);
@@ -153,7 +161,8 @@ function startSession(res, user) {
     maxAge: SESSION_MS,
     secure: secure(res.req),
   });
-  res.json(me(user));
+  db.prepare('UPDATE users SET last_login_at = ? WHERE username = ?').run(Date.now(), user.username);
+  res.json(me(db.prepare('SELECT username, person_id, must_change, admin FROM users WHERE username = ?').get(user.username)));
 }
 passkeyLogin(app, {
   startSession,
@@ -201,16 +210,27 @@ app.post('/api/import/apple', (req, res, next) => {
 // Freigabe-Link für Ärztinnen und Ärzte, prüft seinen eigenen Schlüssel
 publicShare(app, () => chronology());
 
-// Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten dieser Person (asPerson, siehe db.js)
+// Diese Wege gehören zum angemeldeten Konto, auch wenn gerade die Akte einer anderen Person offen ist
+const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|family)(\/|$)/i;
+
+// Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten der offenen Akte (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Anmeldung erforderlich' });
   // Hat sich in einem anderen Tab jemand anderes angemeldet, darf eine noch offene Seite nicht in dessen Akte schreiben
-  if (req.headers['x-person'] && req.headers['x-person'] !== String(user.person_id)) return res.status(401).json({ error: 'In diesem Browser ist inzwischen ein anderes Konto angemeldet.' });
+  const open = openRecord(user);
+  const shown = req.headers['x-person'];
+  if (shown && shown !== String(open)) {
+    // Gleiches Konto, aber inzwischen eine andere Akte offen oder die Erlaubnis beendet: neu laden statt abmelden
+    if (shown === String(user.open_person) || canOpen(user.person_id, Number(shown))) return res.status(409).json({ error: 'Inzwischen ist eine andere Akte offen. Bitte die Seite neu laden.', record_changed: true });
+    return res.status(401).json({ error: 'In diesem Browser ist inzwischen ein anderes Konto angemeldet.' });
+  }
   if (user.must_change && req.path !== '/password') return res.status(403).json({ error: 'Bitte zuerst ein eigenes Passwort setzen.' });
   req.user = user.username;
-  req.person = user.person_id;
-  asPerson(user.person_id, next);
+  req.account = user.person_id;
+  req.session = user.token_hash;
+  req.person = ACCOUNT_PATHS.test(req.path) ? user.person_id : open;
+  asAccount({ id: user.person_id, username: user.username, admin: isAdmin(user) }, () => asPerson(req.person, next));
 });
 
 // ---- Passwort ändern. Andere Geräte werden dabei abgemeldet. ----
@@ -248,6 +268,7 @@ app.post('/api/password', express.json({ limit: '1kb' }), (req, res) => {
 });
 
 accountRoutes(app, confirmPassword);
+familyRoutes(app, confirmPassword);
 passkeyRoutes(app, confirmPassword);
 aiCostRoutes(app);
 
@@ -1074,7 +1095,7 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
 
 app.get('/api/audit', (req, res) => {
   res.json(
-    db.prepare('SELECT at, parameter, field, old_value, new_value, source FROM audit_log ORDER BY id DESC LIMIT 200').all(),
+    db.prepare('SELECT at, parameter, field, old_value, new_value, source, username AS by FROM audit_log LEFT JOIN audit_by ON audit_id = id ORDER BY id DESC LIMIT 200').all(),
   );
 });
 
@@ -1324,7 +1345,7 @@ function reminders({ checkups = true } = {}) {
 
   if (checkups) out.push(...checkupReminders());
 
-  const backup = isOwner() && backupReminder();
+  const backup = showsOperations() && backupReminder();
   if (backup) out.push(backup);
 
   return out;

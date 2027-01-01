@@ -1,0 +1,33 @@
+/* Akte wechseln */
+.record-switch { margin-left: auto; flex: none; display: flex; align-items: center; gap: 8px; }
+.record-switch select { min-height: 44px; width: 150px; text-overflow: ellipsis; }
+.record-switch select.other { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); font-weight: 600; }
+/* Platz für die Auswahl: Schriftzug und Benutzername weichen, für Screenreader bleibt die Überschrift */
+.topbar:has(.record-switch) :is(.brand .small, .usermenu-name) { display: none; }
+.topbar:has(.record-switch) .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 520px) { .record-switch select { width: 190px; } }
+.record-note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 10px max(16px, calc((100% - 1100px) / 2 + 16px)); background: var(--warn-soft); color: var(--warn-text); border-bottom: 1px solid var(--warn-line);
+}
+.record-note p { margin: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+@media print { .record-switch, .record-note { display: none; } }
+
+/* Dialog «Familie» */
+.accounts h4 { margin: 20px 0 4px; font-size: 15px; }
+.family-form { margin: 10px 0; }
+.family-form p { margin: 0 0 6px; }
+.family-answer { margin-top: 10px; }
+.family-others { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.family-others .link-btn { min-height: 44px; }
+
+/* Offene Anfrage im Benutzermenü */
+.badge-dot { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--filled); color: var(--on-accent); font-size: 12px; font-weight: 600; }
+.usermenu-list .badge-dot { margin-left: auto; }
+
+/* Verwaltung */
+.dialog.accounts.admin { width: min(720px, calc(100vw - 24px)); }
+.admin-state { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 12px 0; }
+.admin-state > div { padding: 12px; background: var(--bg); border-radius: var(--r-s); }
+.admin-state p { margin: 0; }
+.admin-state .problem { color: var(--warn-text); }
