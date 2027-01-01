@@ -23,6 +23,7 @@ import { Gesamtstatus } from './status.jsx';
 import { LetzteDokumente, ToDo } from './home.jsx';
 import { Ziele } from './goals.jsx';
 import { Wochenrueckblick } from './week-review.jsx';
+import { Notfallblatt } from './emergency.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente, Aenderungen } from './cards-b.jsx';
 
@@ -105,6 +106,7 @@ export default function App() {
     'akte/': () => <Ueberblick part="historie" refreshKey={refresh} onChange={bump} />,
     'akte/dokumente': () => <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />,
     'akte/medikamente': () => <Einnahme history refreshKey={refresh} />,
+    'akte/notfall': () => <Notfallblatt refreshKey={refresh} onChange={() => setDocs((n) => n + 1)} />,
     'akte/zeitachse': () => <Zeitachse key={refresh} />,
     'akte/aenderungen': () => <Aenderungen refreshKey={docsKey} />,
     'assistant/': () => (

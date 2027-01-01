@@ -59,6 +59,7 @@ function seed(db, dir, mark, person) {
   if (has) add('passkeys', { credential_id: mark, public_key: Buffer.from(mark), counter: 0, transports: '[]', rp_id: 'localhost', name: mark, created_at: 1 });
   if (has) add('photos', { image: enc(mark) });
   if (has) add('goals', { metric: 'schritte', target: person === 2 ? 2222 : 1111, start_day: TODAY });
+  if (has) add('emergency_card', { data: JSON.stringify({ full_name: mark, allergies: [{ name: mark, reaction: '' }] }), picks: '{}' });
   if (has) add('practices', { name: mark, email: `${mark}@praxis.example` });
   if (has) add('shares', { label: mark, token_hash: mark, sections: '["labor"]', created_at: 1, expires_at: Date.now() + 1e6 });
 }
@@ -194,7 +195,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   const FOREIGN = /ANNAS|\b1111\b|"111"|1911-11-11/;
 
   // Zuerst Lesen ohne Kennung: eigene Daten kommen an
-  for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid']) {
+  for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid', '/api/emergency']) {
     assert.match((await call('berta', 'GET', p)).text, /BERTAS|1\.234/, p);
   }
 

@@ -4,7 +4,7 @@ export const AREAS = [
   { id: 'werte', label: 'Werte', tabs: [['', 'Alle Werte'], ['ernaehrung', 'Ernährung'], ['schilddruese', 'Schilddrüse'], ['zusammenhaenge', 'Zusammenhänge'], ['befinden', 'Befinden'], ['woche', 'Wochenrückblick']] },
   { id: 'longevity', label: 'Longevity', tabs: [['', 'Biologisches Alter'], ['fitness', 'Fitness'], ['vergleich', 'Vorher und nachher']] },
   { id: 'hinzufuegen', label: 'Hinzufügen' },
-  { id: 'akte', label: 'Akte', tabs: [['', 'Krankheitshistorie'], ['dokumente', 'Dokumente'], ['medikamente', 'Medikamente'], ['zeitachse', 'Zeitachse'], ['aenderungen', 'Änderungen']] },
+  { id: 'akte', label: 'Akte', tabs: [['', 'Krankheitshistorie'], ['dokumente', 'Dokumente'], ['medikamente', 'Medikamente'], ['notfall', 'Notfallblatt'], ['zeitachse', 'Zeitachse'], ['aenderungen', 'Änderungen']] },
   { id: 'assistant', label: 'Assistant' },
 ];
 
