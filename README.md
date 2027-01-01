@@ -52,10 +52,11 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Mehrere Originale zusammen als ein PDF speichern, zum Beispiel für den Arzttermin.
 - Erklärung zum ausgewählten Wert: fester Text mit Quelle (bisher TSH, freies T4, TPO-Antikörper), dazu auf Klick eine persönliche Einordnung durch den Dr. Assistant.
 - Übersicht aller Werte mit Mini-Verlauf, Favoriten, Suche und wählbarem Zeitraum. Antippen öffnet den grossen Verlauf mit dem Referenzbereich des jeweiligen Befunds und Medikamentenwechseln. Apple-Tageswerte erscheinen als Durchschnitt und ohne Ampelpunkt, weil dafür kein Referenzbereich hinterlegt ist. Von Hand erfasste Vitalwerte sind enthalten, Blutdruck als Wertepaar. Der BMI wird aus Gewicht und Grösse im Profil berechnet.
-- Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte, dazu Energie und Nährstoffe aus einer Ernährungs-App wie Yazio. Mit eigenem Schlüssel auch automatisch vom iPhone.
+- Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, VO₂max und Trainingsminuten als Tageswerte, dazu Energie und Nährstoffe aus einer Ernährungs-App wie Yazio. Mit eigenem Schlüssel auch automatisch vom iPhone.
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV), mit der Ernährung und mit Laborwerten, jeweils mit Anzahl der Tage, Belastbarkeit und Unsicherheitsbereich.
 - Vorher und nachher: einen Tag wählen, zum Beispiel den Beginn einer Umstellung, und Schlaf, Gewicht und Laborwerte davor und danach vergleichen.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht (kg oder lbs, gespeichert in kg), Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
+- Karte «Fitness» mit VO₂max, Ruhepuls, HRV und Trainingsminuten pro Woche: letzter Stand mit Datum, Verlauf und Vergleich mit dem eigenen Verlauf davor. Angebrochene Wochen sind gekennzeichnet und zählen nicht in den Vergleich, Wochen ohne Angaben erscheinen als Lücke. Die Rechenregeln stehen in `client/src/fitness-data.js`.
 - Karte «Ernährung» mit allen Nährwerten eines Tages und dem eigenen Durchschnitt der 30 Tage davor. Sie steht unter «Werte».
 - Vitalwerte stehen in derselben Übersicht wie die Laborwerte. Von Hand erfasste Werte und Apple Health bleiben im Diagramm und in der Tabelle als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
 - Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Jeder Wert ist nach dem Referenzbereich als gut, grenzwertig (äusserste 10 % des Bereichs) oder auffällig gekennzeichnet. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
@@ -79,7 +80,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 | --- | --- |
 | Übersicht | Gesamtstatus, letzte Dokumente, To-do, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
 | Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
-| Longevity | Biologisches Alter, Vorher und nachher, weitere Karten folgen |
+| Longevity | Biologisches Alter, Fitness, Vorher und nachher |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
 | Assistant | Dr. Assistant, Auswertung, Empfehlungen |
@@ -331,12 +332,12 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 
 | Wert | Berechnung |
 | --- | --- |
-| Ruhepuls, HRV, Gewicht | Mittel aller Messungen des Tages |
-| Schritte, aktive Energie | Tagessumme. Pro Stunde zählt nur das Gerät mit dem höchsten Wert, damit iPhone und Watch nicht doppelt zählen. Kleine Abweichungen zur Health-App sind möglich. |
+| Ruhepuls, HRV, Gewicht, VO₂max | Mittel aller Messungen des Tages |
+| Schritte, aktive Energie, Trainingsminuten | Tagessumme. Pro Stunde zählt nur das Gerät mit dem höchsten Wert, damit iPhone und Watch nicht doppelt zählen. Kleine Abweichungen zur Health-App sind möglich. |
 | Energie, Eiweiss, Kohlenhydrate, Zucker, Ballaststoffe, Fett (Ernährung) | Tagessumme aller Einträge. Schreiben mehrere Ernährungs-Apps in Apple Health, zählt pro Tag und Nährwert nur die mit der höchsten Summe. Tage ohne Eintrag fehlen, sie zählen nicht als 0. |
 | Schlaf | Geschlafene Stunden von 18 bis 18 Uhr, dem Tag des Aufwachens zugeordnet. Zeit im Bett und Wachphasen zählen nicht. Pro Nacht zählt eine Quelle, bevorzugt die mit Schlafphasen. |
 
-Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API. Ernährungswerte gehen dabei nicht mit, auch nicht bei den Empfehlungen. Nur wenn du bei einem Ernährungswert selbst auf «Meine Messungen erklären» klickst, gehen dessen Monatsmittel hinaus.
+Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Fragst du den Dr. Assistant, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API. Ernährungswerte, VO₂max und Trainingsminuten gehen dabei nicht mit, auch nicht bei den Empfehlungen. Nur wenn du bei einem dieser Werte selbst auf «Meine Messungen erklären» klickst, gehen dessen Monatsmittel hinaus.
 
 ### Ernährung aus Yazio
 
@@ -356,7 +357,7 @@ Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale e
 | Data Type, Format | Health Metrics, JSON |
 | Summarize Data, Time Grouping | ein, Day |
 | Date Range | Default (gestern und heute). «Since Last Sync» lehnt das Portal ab, weil damit halbe Tage ganze überschreiben würden. |
-| Health Metrics | Sleep Analysis, Resting Heart Rate, Heart Rate Variability (SDNN), Step Count, Weight & Body Mass, Active Energy, Dietary Energy, Protein, Carbohydrates, Dietary Sugar, Fiber, Total Fat |
+| Health Metrics | Sleep Analysis, Resting Heart Rate, Heart Rate Variability (SDNN), Step Count, Weight & Body Mass, Active Energy, VO2 Max, Apple Exercise Time, Dietary Energy, Protein, Carbohydrates, Dietary Sugar, Fiber, Total Fat |
 
 3. Einmal von Hand auslösen. Unter «Hinzufügen», «Apple Health» steht danach, wann zuletzt Daten ankamen.
 

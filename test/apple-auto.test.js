@@ -24,13 +24,15 @@ test('Tageswerte mit denselben Namen und Einheiten wie beim Datei-Upload', () =>
     metric('resting_heart_rate', 'count/min', at('2026-03-01', 58.4)), metric('dietary_energy', 'kcal', at('2026-03-01', 2100), at('2026-03-02', 0)),
     metric('sleep_analysis', 'hr', { date: '2026-03-01 00:00:00 +0100', totalSleep: 7.255, asleep: 0.5, core: 6.755 }),
     metric('protein', 'g', at('2026-03-01', 90), at('kaputt', 90), at('2026-03-02', null)), metric('step_count', 'xyz', at('2026-03-01', 5)),
-    metric('vo2_max', 'ml', at('2026-03-01', 40)),
+    metric('vo2_max', 'ml/(kg·min)', at('2026-03-01', 41.26)), metric('apple_exercise_time', 'min', at('2026-03-01', 34), at('2026-03-02', 0)),
+    metric('flights_climbed', 'count', at('2026-03-01', 4)),
   ));
   assert.deepEqual(r.rows.map((x) => [x.parameter, x.value, x.unit]), [
     ['Gewicht', 69.9, 'kg'], ['Aktive Energie', 100, 'kcal'], ['Ruhepuls', 58, 'Schläge/min'],
     ['Energie (Ernährung)', 2100, 'kcal'], ['Schlaf', 7.26, 'h'], ['Eiweiss (Ernährung)', 90, 'g'],
+    ['VO₂max', 41.3, 'ml/kg/min'], ['Trainingsminuten', 34, 'min'], ['Trainingsminuten', 0, 'min'],
   ]);
-  assert.deepEqual([r.ignored, r.skipped], [3, ['vo2_max']]);
+  assert.deepEqual([r.ignored, r.skipped], [3, ['flights_climbed']]);
 });
 
 test('Einstellungen der App, die falsche Tageswerte ergäben, werden abgelehnt', () => {
@@ -90,10 +92,12 @@ test('Server: gesperrt ohne Schlüssel, 401 bei falschem, Schlüssel öffnet son
   assert.deepEqual(food.days, [{ day: '2026-03-01', values: { 'Energie (Ernährung)': 2100 } }]);
   assert.deepEqual(food.names[3], { name: 'Zucker (Ernährung)', label: 'davon Zucker', unit: 'g' });
   assert.equal((await fetch(`${url}/api/nutrition`, { headers: auth })).status, 401);
+  await send(auth, JSON.stringify(body(metric('vo2_max', 'mL/min·kg', at('2026-03-01', 41)), metric('apple_exercise_time', 'min', at('2026-03-02', 25)), metric('hrv', 'ms'))));
+  assert.deepEqual(await get('/api/fitness'), { last: '2026-03-02', series: { 'VO₂max': [{ day: '2026-03-01', value: 41 }], Ruhepuls: [], HRV: [], Trainingsminuten: [{ day: '2026-03-02', value: 25 }] } });
   for (const secret of [TOKEN, 'b2b2', '4711', '4321']) assert.ok(!log.includes(secret), 'nicht im Log');
 });
 
-test('Ernährung geht nicht an die Anthropic-API, erscheint aber im Portal', async (t) => {
+test('Ernährung, VO₂max und Trainingsminuten gehen nicht an die Anthropic-API, erscheinen aber im Portal', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-auto-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   process.env.DB_PATH = path.join(dir, 't.db');
@@ -106,9 +110,12 @@ test('Ernährung geht nicht an die Anthropic-API, erscheint aber im Portal', asy
   const add = db.prepare("INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id) VALUES (?, ?, ?, ?, ?, 1)");
   add.run(today, 'Schritte', 5000, 'Schritte', 'apple');
   add.run(today, 'Zucker (Ernährung)', 40, 'g', 'apple');
+  add.run(today, 'VO₂max', 41, 'ml/kg/min', 'apple');
+  add.run(today, 'Trainingsminuten', 30, 'min', 'apple');
   add.run(today, 'Testwert', 1, 'mg/l', 'lab');
   assert.match(JSON.stringify(buildSummary()), /Schritte/);
-  assert.doesNotMatch(JSON.stringify(buildSummary()), /Ernährung/);
+  assert.doesNotMatch(JSON.stringify(buildSummary()), /Ernährung|VO₂max|Trainingsminuten/);
   assert.match(JSON.stringify(buildSummary({ nutrition: true }).korrelationen), /Ernährung/);
   assert.match(JSON.stringify(bodyView()), /Ernährung/);
+  assert.match(JSON.stringify(bodyView()), /VO₂max/);
 });

@@ -103,6 +103,16 @@ test('Ernährung: Summe pro Tag, Mahlzeiten nicht doppelt, eine App pro Tag', as
   assert.equal(r.rows.length, 2);
 });
 
+test('VO₂max als Mittel, Trainingsminuten als Summe ohne doppelte Geräte', async () => {
+  const at = (t) => `2026-03-01 ${t}`;
+  const min = (source, from, to, n) => rec(`${Q}AppleExerciseTime`, source, at(from), at(to), n, 'min');
+  const r = await read(wrap(
+    rec(`${Q}VO2Max`, 'Watch', at('10:00:00'), at('10:00:00'), 41.457, 'mL/min·kg') + rec(`${Q}VO2Max`, 'Watch', at('18:00:00'), at('18:00:00'), 42.1, 'mL/min·kg')
+    + min('Watch', '10:00:00', '10:01:00', 1) + min('Watch', '10:01:00', '10:30:00', 29) + min('iPhone', '10:00:00', '10:20:00', 20) + min('iPhone', '15:00:00', '15:05:00', 5),
+  ));
+  assert.deepEqual(r.rows.map((x) => [x.day, x.parameter, x.value, x.unit]), [['2026-03-01', 'VO₂max', 41.8, 'ml/kg/min'], ['2026-03-01', 'Trainingsminuten', 35, 'min']]);
+});
+
 test('Einträge über die Grenze eines Leseblocks gehen nicht verloren', async () => {
   let body = '';
   for (let i = 0; i < 12000; i++) body += steps('Zoës iPhone', '2026-03-01 10:00:00', '2026-03-01 10:01:00', 1); // über 3 MB

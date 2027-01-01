@@ -41,6 +41,7 @@ import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { parseLive, validToken } from './apple-auto.js';
 import { NUTRITION_PARAMETERS, nutritionDays } from './nutrition.js';
+import { FITNESS_PARAMETERS, fitnessView } from './fitness.js';
 import { gmailRoutes } from './gmail.js';
 import { questionsRouter, openQuestions } from './questions.js';
 
@@ -881,7 +882,7 @@ async function importAppleFile(req) {
   if (!size) throw new AppleHealthError('Keine Datei');
 
   const { rows, ignored } = await readExport(file);
-  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, Ernährung).');
+  if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, VO₂max, Trainingsminuten, Ernährung).');
 
   const summary = new Map();
   db.transaction(() => {
@@ -1281,6 +1282,16 @@ app.get('/api/nutrition', (req, res) => {
     WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${names.map(() => '?').join(',')})
     ORDER BY measured_on
   `).all(...names)));
+});
+
+// VO₂max, Ruhepuls, HRV und Trainingsminuten für die Karte «Fitness»
+app.get('/api/fitness', (req, res) => {
+  const rows = db.prepare(`
+    SELECT measured_on AS day, parameter, value FROM measurements
+    WHERE source = 'apple' AND value IS NOT NULL AND parameter IN (${FITNESS_PARAMETERS.map(() => '?').join(',')})
+    ORDER BY measured_on
+  `).all(...FITNESS_PARAMETERS);
+  res.json(fitnessView(rows, db.prepare("SELECT MAX(measured_on) AS d FROM measurements WHERE source = 'apple'").get().d));
 });
 
 // ---- Vorsorge-Erinnerungen (aus dem Laborverlauf abgeleitet) ----

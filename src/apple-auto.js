@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { QUANTITIES, AppleHealthError } from './apple-health.js';
 import { NUTRITION } from './nutrition.js';
+import { FITNESS } from './fitness.js';
 import { isDay } from './trends.js';
 
 // Automatischer Import: Die App Health Auto Export schickt Tageswerte als JSON.
@@ -17,7 +18,7 @@ const LIVE = new Map([
   ['step_count', QUANTITIES[`${HK}StepCount`]],
   ['active_energy', QUANTITIES[`${HK}ActiveEnergyBurned`]],
   ['sleep_analysis', { parameter: 'Schlaf', unit: 'h', mode: 'sleep', digits: 2, factors: { hr: 1, h: 1, min: 1 / 60 } }],
-  ...NUTRITION.map((n) => [n.live, n.q]),
+  ...[...FITNESS, ...NUTRITION].map((n) => [n.live, n.q]),
 ]);
 
 const SETTINGS = 'Bitte in Health Auto Export «Summarize Data» einschalten und als Zeitgruppe «Day» wählen.';
