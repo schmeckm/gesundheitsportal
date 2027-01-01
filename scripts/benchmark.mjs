@@ -68,7 +68,7 @@ try {
   const lab = db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source, person_id) VALUES (?, ?, ?, ?, 'manuell', 1)");
   for (let i = 0; i < days; i += 30) for (const [parameter, unit] of [['TSH', 'mU/l'], ['Ferritin', 'µg/l']]) lab.run(day(i), parameter, 2 + (i % 7) / 10, unit);
   db.close();
-  await time('uebersicht_laden', () => Promise.all(['/api/me', '/api/overview', '/api/documents', '/api/trends', '/api/todo', '/api/reminders', '/api/goals'].map((p) => call('GET', p).catch((e) => { if (!/404/.test(e.message)) throw e; }))), 5);
+  await time('uebersicht_laden', () => Promise.all(['/api/me', '/api/values', '/api/documents', '/api/reminders', '/api/trends', '/api/vitals', '/api/analysis'].map((p) => call('GET', p))), 5);
   await time('bericht', () => call('GET', '/api/chronology'), 3);
   let file;
   await time('backup', async () => { file = await call('POST', '/api/admin/backup/create', { passphrase: 'erfundenes Backup-Passwort', password: 'erfundenes-passwort' }); });

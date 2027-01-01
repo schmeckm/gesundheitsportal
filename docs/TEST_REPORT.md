@@ -13,25 +13,25 @@ Stand: 1. Januar 2027. Alle Werte und Konten sind erfunden.
 
 ## Messung
 
-`node scripts/benchmark.mjs 30`, `365` und `1825`. 24 Messwerte pro Tag, dazu zwei Laborwerte im Monat. Gemessen auf einem Linux-Rechner mit Node 22, ganzer Prozess ausserhalb von Docker. Beim Hoster sind die Zeiten länger.
+`node scripts/benchmark.mjs 30`, `365` und `1825`. 19 einzelne Messwerte pro Tag, dazu Schlaf, Blutdruck und Puls. Zwei Laborwerte im Monat. Gemessen auf einem Linux-Rechner mit Node 22, ganzer Prozess ausserhalb von Docker. Beim Hoster sind die Zeiten länger.
 
 | | 30 Tage | 1 Jahr | 5 Jahre |
 | --- | --- | --- | --- |
-| Start, leer | 1580 ms | 1603 ms | 1559 ms |
-| Leerlauf, MB | 117 | 116 | 113 |
-| Rechenzeit im Leerlauf | 0 ms in 10 s | 100 ms in 10 s | 10 ms in 10 s |
-| Anmelden | 350 ms, danach 118 MB | 365 ms, danach 96 MB | 363 ms, danach 115 MB |
-| Gesamten Zeitraum importieren | 17 ms, danach 118 MB | 183 ms, danach 109 MB | 856 ms, danach 151 MB |
-| Sieben Tage importieren | 4 ms, danach 119 MB | 7 ms, danach 109 MB | 3 ms, danach 148 MB |
-| Übersicht laden, sieben Abfragen | 23 ms, danach 132 MB | 79 ms, danach 143 MB | 307 ms, danach 209 MB |
-| Bericht (Chronologie) | 3 ms, danach 132 MB | 10 ms, danach 143 MB | 34 ms, danach 209 MB |
-| Backup erstellen | 548 ms, danach 134 MB | 590 ms, danach 144 MB | 793 ms, danach 207 MB |
+| Start, leer | 1399 ms | 1425 ms | 1352 ms |
+| Leerlauf, MB | 110 | 111 | 112 |
+| Rechenzeit im Leerlauf | 80 ms in 10 s | 80 ms in 10 s | 80 ms in 10 s |
+| Anmelden | 375 ms, danach 89 MB | 359 ms, danach 91 MB | 359 ms, danach 91 MB |
+| Gesamten Zeitraum importieren | 18 ms, danach 90 MB | 176 ms, danach 103 MB | 842 ms, danach 143 MB |
+| Sieben Tage importieren | 5 ms, danach 90 MB | 6 ms, danach 102 MB | 4 ms, danach 141 MB |
+| Übersicht laden, sieben Abfragen | 23 ms, danach 104 MB | 86 ms, danach 137 MB | 299 ms, danach 201 MB |
+| Bericht (Chronologie) | 3 ms, danach 105 MB | 9 ms, danach 137 MB | 34 ms, danach 201 MB |
+| Backup erstellen | 531 ms, danach 107 MB | 603 ms, danach 138 MB | 797 ms, danach 207 MB |
 | Backup, MB | 0,0 | 0,3 | 1,5 |
-| Backup zurückholen, ohne Neustart | 540 ms | 568 ms | 713 ms |
-| Start mit Daten | 833 ms | 839 ms | 835 ms |
+| Backup zurückholen, ohne Neustart | 534 ms | 572 ms | 680 ms |
+| Start mit Daten | 832 ms | 840 ms | 813 ms |
 | Datenbank, MB | 1,2 | 3,3 | 15,7 |
-| Speicher am Ende, MB | 109 | 144 | 207 |
-| Höchststand, MB | 197 | 209 | 273 |
+| Speicher am Ende, MB | 107 | 138 | 207 |
+| Höchststand, MB | 170 | 202 | 269 |
 
 Ein Bericht als PDF und das Auslesen von Befunden sind nicht gemessen.
 

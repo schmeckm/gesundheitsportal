@@ -13,7 +13,7 @@ Stand: 1. Januar 2027. **Ergebnis: bereit für einen Probebetrieb mit wenigen Le
 | Apple-Import | **teilweise** | nur mit nachgestellten Daten, nicht mit einem iPhone |
 | Keine doppelten Werte | ja | `test/health-import.test.js` |
 | Backup und Zurückholen | ja | Browser und Container |
-| Unter 512 MB | ja | höchstens 273 MB |
+| Unter 512 MB | ja | höchstens 270 MB |
 | Kosten aus Messungen | ja | [COST_ANALYSIS.md](COST_ANALYSIS.md) |
 | Automatische Tests | ja | [TEST_REPORT.md](TEST_REPORT.md) |
 | Keine offene kritische Schwachstelle | keine bekannt | eigene Durchsicht, keine unabhängige Prüfung |

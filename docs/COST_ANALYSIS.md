@@ -10,7 +10,7 @@ Auf einem Linux-Rechner, nicht beim Anbieter. Einzelheiten: [TEST_REPORT.md](TES
 | --- | --- |
 | Arbeitsspeicher im Container, Leerlauf | 44 MB |
 | Nach Nutzung, fünf Jahre Daten | rund 210 MB (ganzer Prozess) |
-| Höchststand | 273 MB |
+| Höchststand | rund 270 MB |
 | Rechenzeit im Leerlauf | 0 bis 1 Prozent eines Kerns |
 | Datenbank mit fünf Jahren Tageswerten | 16 MB |
 
