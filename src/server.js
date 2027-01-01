@@ -48,7 +48,7 @@ import { todoRouter } from './todo.js';
 import { vaccinationsRouter, listVaccinations } from './vaccinations.js';
 import { preventionRouter, preventionReminders } from './prevention.js';
 import { goalsRouter } from './goals.js';
-import { applyBandRows, applyBands, loseRouter } from './lose.js';
+import { applyBandRows, applyBands, bandTimeline, loseRouter } from './lose.js';
 import { weekReviewRouter } from './week-review.js';
 import { profileRouter, suggestProfile } from './profile.js';
 import { initializeFirstUser, setupRoutes } from './setup.js';
@@ -1484,7 +1484,7 @@ app.get('/api/timeline', (req, res) => {
     };
   });
   const impfungen = listVaccinations().map((v) => ({ lane: 'historie', day: firstDay(v.given_on), date: v.given_on, to: null, label: `Impfung: ${v.name}` }));
-  res.json([...historie, ...impfungen, ...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
+  res.json([...historie, ...impfungen, ...befunde, ...einnahmen, ...checkins, ...symptome, ...bandTimeline()].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
 // ---- Arzt-Zusammenfassung für den Ausdruck. Welche Abschnitte gedruckt werden, wählt die Druckseite. ----
@@ -1595,13 +1595,24 @@ function chronology() {
     fragen: openQuestions(),
     laborwerte: labor.series,
     labor_ohne_datum: labor.undated.length,
-    labor_ohne_zahl: labor.textual,
+    // Qualitative Angaben wie «negativ» gehören in den Befund, nicht in die Arzt-Zusammenfassung.
+    labor_ohne_zahl: [],
     berichtsmedikamente: listMedications().map(({ name, dose, status, source_label, source_day }) => ({ name, dose, status, quelle: source_label, quelle_tag: source_day })),
     zeitachse: zeitachse.sort(byDay),
-    historie: historie.map((h) => ({
-      art: HISTORY_KIND[h.kind], name: h.name, status: DIAGNOSIS_STATUS[h.status] || '', beginn: formatPartial(h.begin_on), ende: formatPartial(h.end_on), notiz: h.note || '',
-      quelle: h.source_label ? [h.source_label, h.source_day && formatPartial(h.source_day)].filter(Boolean).join(', ') : '',
-    })),
+    // Datum zuerst: Beginn, sonst das Briefdatum. Gleicher Tag und dieselbe Quelle bilden einen Block.
+    historie: historie.map((h) => {
+      const tag = h.begin_on || h.source_day || h.end_on || '';
+      return {
+        art: HISTORY_KIND[h.kind], name: h.name, status: DIAGNOSIS_STATUS[h.status] || '', datum: formatPartial(tag), tag,
+        beginn: formatPartial(h.begin_on), ende: formatPartial(h.end_on), notiz: h.note || '',
+        quelle: h.source_label || '', block: `${tag}|${h.document_id || ''}|${h.source_label || ''}`,
+      };
+    }).sort((a, b) => {
+      if (!a.tag !== !b.tag) return a.tag ? -1 : 1;
+      if (a.tag && b.tag && a.tag !== b.tag) return firstDay(b.tag).localeCompare(firstDay(a.tag));
+      if (a.block !== b.block) return a.block.localeCompare(b.block, 'de');
+      return a.name.localeCompare(b.name, 'de');
+    }).map(({ tag, ...h }) => h),
     medikamente,
     ausreisser: ausreisser.sort(byDay),
     schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null).reverse(), bereich: INDEX_RANGE },

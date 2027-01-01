@@ -53,3 +53,25 @@ export function bandPlace(value, low, high) {
 export function bandText(place) {
   return { in: 'in der Bandbreite', under: 'unter der Bandbreite', over: 'über der Bandbreite' }[place] || '';
 }
+
+// Auswahl für die Eiweissrechnung. Das Portal setzt keinen Faktor selbst.
+export const PROTEIN_GOALS = [
+  { id: '0.8', g: 0.8, label: '0.8 g pro kg, DGE Erwachsene' },
+  { id: '1.0', g: 1.0, label: '1.0 g pro kg, DGE ab 65' },
+  { id: '1.4', g: 1.4, label: '1.4 g pro kg, ISSN untere Angabe' },
+  { id: '1.6', g: 1.6, label: '1.6 g pro kg' },
+  { id: '2.0', g: 2.0, label: '2.0 g pro kg, ISSN obere Angabe' },
+];
+
+export function proteinGrams(kg, factor) {
+  if (!(kg > 0) || !(factor > 0)) return null;
+  return Math.round(kg * factor);
+}
+
+export function weightChoices({ weight, goal }) {
+  return [
+    weight && { id: 'aktuell', label: `Aktuelles Gewicht, ${weight.value.toLocaleString('de-CH')} kg`, kg: weight.value },
+    goal?.start_value != null && { id: 'start', label: `Startgewicht, ${goal.start_value.toLocaleString('de-CH')} kg`, kg: goal.start_value },
+    goal?.target != null && { id: 'ziel', label: `Zielgewicht, ${goal.target.toLocaleString('de-CH')} kg`, kg: goal.target },
+  ].filter(Boolean);
+}

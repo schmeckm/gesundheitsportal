@@ -99,6 +99,35 @@ function foodRows() {
   `).all(...names);
 }
 
+function latestWeight() {
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+  const { day } = db.prepare(`
+    SELECT MAX(day) AS day FROM (
+      SELECT measured_on AS day FROM measurements WHERE parameter = 'Gewicht' AND value IS NOT NULL
+      UNION ALL SELECT substr(at, 1, 10) FROM entries WHERE kind = 'vital' AND name = 'Gewicht'
+    ) WHERE day <= ?`).get(today);
+  if (!day) return null;
+  const apple = db.prepare("SELECT value FROM measurements WHERE parameter = 'Gewicht' AND measured_on = ? AND value IS NOT NULL ORDER BY source = 'apple' DESC").get(day);
+  const manual = db.prepare("SELECT value FROM entries WHERE kind = 'vital' AND name = 'Gewicht' AND substr(at, 1, 10) = ? ORDER BY at DESC").get(day);
+  const value = apple?.value ?? manual?.value;
+  return value ? { day, value } : null;
+}
+
+const placeText = (place) => ({ in: 'in der Bandbreite', under: 'unter der Bandbreite', over: 'über der Bandbreite' }[place] || '');
+
+// Tage mit Nährwerten, an denen eine eigene Bandbreite gesetzt ist. Für die Zeitachse.
+export function bandTimeline(bands = loadBands(), days = nutritionDays(foodRows()).days) {
+  const set = bands.filter((b) => b.low != null || b.high != null);
+  if (!set.length) return [];
+  return days.slice(-500).flatMap((d) => {
+    const parts = set.map((b) => {
+      const place = bandPlace(d.values[b.parameter], b.low, b.high);
+      return place && `${b.parameter.replace(' (Ernährung)', '')} ${placeText(place)}`;
+    }).filter(Boolean);
+    return parts.length ? [{ lane: 'ernaehrung', day: d.day, label: parts.join(' · ') }] : [];
+  });
+}
+
 export function applyBands(series, bands = loadBands()) {
   const by = new Map(bands.map((b) => [b.parameter, b]));
   return series.map((s) => {
@@ -148,6 +177,8 @@ export function loseView() {
     ...food,
     lose,
     goal: lose ? { start_value: goal.start_value, target: goal.target, start_day: goal.start_day } : null,
+    gewichtsziel: goal ? { start_value: goal.start_value, target: goal.target } : null,
+    weight: latestWeight(),
     bands,
     last: last && { day: last.day, values },
     status: last ? dayStatus(values, bands) : [],

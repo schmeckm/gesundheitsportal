@@ -127,10 +127,19 @@ test('Krankheitshistorie und mehrseitige Scans', async (t) => {
     ['Testdiagnose ohne · früher · bis 10.2020', '2019-01-01', '2019', '2020-10-31'],
     ['Testeingriff · Eingriff', '2021-01-01', '2021', null], ['Testereignis · Ereignis', '2020-03-01', '2020-03', null], ['Testeingriff · Eingriff', '2018-01-01', '2018', null],
   ]);
+  assert.equal((await add({ kind: 'diagnose', name: 'Testbefund A', status: 'bestaetigt', document_id: 1 })).status, 200);
+  assert.equal((await add({ kind: 'diagnose', name: 'Testbefund B', status: 'bestaetigt', document_id: 1 })).status, 200);
   const c = await get('/api/chronology');
   assert.deepEqual(c.zeitachse.map((z) => z.day), ['2015-03', '2018', '2019', '2020-01-31', '2020-03', '2021']);
-  assert.deepEqual(c.historie.find((h) => h.name === 'Testereignis'), { art: 'Ereignis', name: 'Testereignis', status: '', beginn: '03.2020', ende: '', notiz: 'Testnotiz', quelle: 'Arztbrief, Praxis Muster, 31.01.2020' });
-  assert.equal(c.historie.length, 6);
+  assert.deepEqual(c.historie.find((h) => h.name === 'Testereignis'), { art: 'Ereignis', name: 'Testereignis', status: '', datum: '03.2020', beginn: '03.2020', ende: '', notiz: 'Testnotiz', quelle: 'Arztbrief, Praxis Muster', block: '2020-03|1|Arztbrief, Praxis Muster' });
+  assert.equal(c.historie.find((h) => h.name === 'Falsch zugeordnet').datum, '31.01.2020');
+  const sameDay = c.historie.filter((h) => h.name === 'Testbefund A' || h.name === 'Testbefund B');
+  assert.deepEqual(sameDay.map((h) => [h.name, h.datum, h.block]), [
+    ['Testbefund A', '31.01.2020', '2020-01-31|1|Arztbrief, Praxis Muster'],
+    ['Testbefund B', '31.01.2020', '2020-01-31|1|Arztbrief, Praxis Muster'],
+  ]);
+  assert.equal(c.historie[0].datum, '2021');
+  assert.equal(c.historie.length, 8);
 
   // Bericht gelöscht: Verweis bleibt, auch nach einer Änderung
   await call('POST', '/api/documents/delete', { ids: [1] });

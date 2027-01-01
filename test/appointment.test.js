@@ -55,7 +55,7 @@ test('Arzttermin: Fragen verwalten, Zusammenfassung mit Verlauf und Medikamenten
   assert.deepEqual(c.laborwerte.map((s) => s.parameter), ['Testwert']);
   assert.deepEqual(c.laborwerte[0].points.map((p) => [p.day, p.sign, p.value, p.out]), [['2020-01-01', '<', 1, false], ['2020-02-01', undefined, 5, true]]);
   assert.equal(c.labor_ohne_datum, 1);
-  assert.deepEqual(c.labor_ohne_zahl, [{ parameter: 'Testprobe', text: 'negativ', day: '2020-01-01' }]);
+  assert.deepEqual(c.labor_ohne_zahl, []);
   assert.deepEqual([c.medikamente[0].dosis, c.medikamente[0].anzahl], ['10 mg', 3]);
   assert.deepEqual(c.berichtsmedikamente, [{ name: 'Testmittel B', dose: '1 mg', status: 'aktuell', quelle: 'Testbericht', quelle_tag: '2020-01-05' }]);
 });

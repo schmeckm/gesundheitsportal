@@ -175,6 +175,14 @@ export const FORMULAS = {
     limits: 'Die 5 Prozentpunkte hat das Portal festgelegt, sie sind keine medizinische Grenze. Fehlt ein Nährwert, gibt es keinen Teller. Tage ohne Eintrag zählen nicht als 0.',
     source: null,
   },
+  'eiweiss-gewicht': {
+    title: 'Eiweiss aus Gewicht und Ziel',
+    group: 'Ernährung',
+    formula: 'Eiweiss in g = Gewicht in kg × gewählter Faktor in g/kg',
+    text: 'Du wählst das Gewicht und den Faktor. 0.8 g/kg ist der DGE-Referenzwert für Erwachsene von 19 bis unter 65 Jahren, 1.0 g/kg der Schätzwert ab 65. 1.4 bis 2.0 g/kg nennt die ISSN für Menschen, die trainieren. 1.6 g/kg liegt dazwischen. Das Ergebnis kann als Untergrenze der eigenen Bandbreite übernommen werden.',
+    limits: 'Das ist eine Rechenhilfe, keine persönliche Vorgabe. Die DGE rechnet bei Übergewicht mit dem Normalgewicht. Schwangerschaft, Stillzeit, Nierenerkrankung und andere Besonderheiten gehören in die Praxis. Ohne Speichern gilt der Vorschlag nicht.',
+    source: { name: 'DGE, Referenzwert Protein', url: 'https://www.dge.de/wissenschaft/referenzwerte/protein/' },
+  },
   'ernaehrung-schnitt': {
     title: 'Durchschnitt der Nährwerte',
     group: 'Ernährung',

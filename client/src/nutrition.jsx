@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Utensils } from 'lucide-react';
 import { api, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
-import { averageBefore, bandPlace, bandText, neighbours, plateOf, ratioOk, SHARE_NAMES, SHARE_SLACK, valuesBefore } from './nutrition-day.js';
+import { averageBefore, bandPlace, bandText, neighbours, plateOf, proteinGrams, PROTEIN_GOALS, ratioOk, SHARE_NAMES, SHARE_SLACK, valuesBefore, weightChoices } from './nutrition-day.js';
 import { Formel } from './formula.jsx';
 import { LoseCoach } from './lose-coach.jsx';
 import './nutrition.css';
@@ -35,7 +35,61 @@ function Plate({ title, share }) {
   );
 }
 
-function BandForm({ bands, onSaved }) {
+function ProteinCalc({ choices, onTake }) {
+  const [weightId, setWeightId] = useState(choices[0]?.id || '');
+  const [goalId, setGoalId] = useState('');
+  const chosen = choices.find((c) => c.id === weightId) || choices[0];
+  const factor = PROTEIN_GOALS.find((g) => g.id === goalId);
+  const grams = chosen && factor ? proteinGrams(chosen.kg, factor.g) : null;
+  if (!choices.length) return <p className="small muted">Für die Eiweissrechnung fehlt noch ein Gewicht.</p>;
+  return (
+    <div className="protein-calc">
+      <p className="small muted">Eiweiss aus Gewicht und Ziel. Den Faktor wählst du selbst.</p>
+      <div className="row">
+        <label className="field"><span>Gewicht</span>
+          <select className="input" value={chosen.id} onChange={(e) => setWeightId(e.target.value)}>
+            {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Ziel</span>
+          <select className="input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+            <option value="">Bitte wählen</option>
+            {PROTEIN_GOALS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {grams != null && (
+        <p>Vorschlag: <b>{num(grams)} g</b> Eiweiss am Tag <Formel id="eiweiss-gewicht" values={[['Gewicht', `${chosen.kg.toLocaleString('de-CH')} kg`], ['Ziel', `${factor.g.toLocaleString('de-CH')} g/kg`]]} calc={`${chosen.kg.toLocaleString('de-CH')} × ${factor.g.toLocaleString('de-CH')} = ${num(grams)} g`} />
+          {' '}<button type="button" className="btn" onClick={() => onTake(grams)}>Als Untergrenze übernehmen</button></p>
+      )}
+    </div>
+  );
+}
+
+function BandLauf({ days, bands, onDay }) {
+  const set = bands.filter((b) => b.low != null || b.high != null);
+  if (!set.length || !days.length) return null;
+  const shown = days.slice(-30);
+  return (
+    <div className="band-lauf">
+      <p className="small muted">Bandbreite der letzten Tage mit Eintrag. Ein Punkt öffnet den Tag.</p>
+      <div className="band-lauf-tage">
+        {shown.map((d) => {
+          const places = set.map((b) => bandPlace(d.values[b.parameter], b.low, b.high)).filter(Boolean);
+          const out = places.some((p) => p !== 'in');
+          const text = set.map((b) => {
+            const place = bandPlace(d.values[b.parameter], b.low, b.high);
+            return place ? `${b.parameter.replace(' (Ernährung)', '')} ${bandText(place)}` : null;
+          }).filter(Boolean).join(', ');
+          return <button key={d.day} type="button" className={`band-tag${out ? ' out' : places.length ? ' in' : ''}`} title={`${fmtDate(d.day)}: ${text || 'kein Wert'}`} aria-label={`${fmtDate(d.day)}: ${text || 'kein Wert'}`} onClick={() => onDay(d.day)} />;
+        })}
+      </div>
+      <p className="small"><a className="link" href="#akte/zeitachse">Auf der Zeitachse ansehen</a></p>
+    </div>
+  );
+}
+
+function BandForm({ bands, choices, onSaved }) {
   const start = Object.fromEntries(BAND_ORDER.map((p) => {
     const b = bandOf(bands, p) || {};
     return [p, { low: b.low ?? '', high: b.high ?? '', share: b.share ?? '' }];
@@ -71,7 +125,8 @@ function BandForm({ bands, onSaved }) {
   return (
     <form className="band-form" onSubmit={save}>
       <h3>Eigene Bandbreite und Soll-Aufteilung</h3>
-      <p className="small muted">Die Zahlen setzt du selbst. Das Portal empfiehlt keine. Leer lassen heisst: kein Bereich.</p>
+      <p className="small muted">Die übrigen Zahlen setzt du selbst. Leer lassen heisst: kein Bereich.</p>
+      <ProteinCalc choices={choices} onTake={(grams) => set('Eiweiss (Ernährung)', 'low', String(grams))} />
       {BAND_ORDER.map((p) => (
         <fieldset key={p}>
           <legend>{p.replace(' (Ernährung)', '')}</legend>
@@ -102,13 +157,14 @@ export function Ernaehrung() {
   if (error) return <Card title="Ernährung" icon={<Utensils size={16} />} wide><div className="alert" role="alert">Fehler: {error}</div></Card>;
   if (!data) return <Card title="Ernährung" icon={<Utensils size={16} />} wide><p className="muted">Lade …</p></Card>;
 
-  const { days, names, bands = [], lose } = data;
+  const { days, names, bands = [], lose, weight, gewichtsziel } = data;
+  const choices = weightChoices({ weight, goal: gewichtsziel });
   if (!days.length) {
     return (
       <>
         <Card title="Ernährung" icon={<Utensils size={16} />} wide>
           <p className="muted">Noch keine Nährwerte. Sie kommen aus einer Ernährungs-App wie Yazio über den Import von <a className="link" href="#hinzufuegen/apple">Apple Health</a>.</p>
-          <BandForm bands={bands} onSaved={setData} />
+          <BandForm bands={bands} choices={choices} onSaved={setData} />
         </Card>
         {lose && <LoseCoach data={data} onSaved={setData} />}
       </>
@@ -175,7 +231,8 @@ export function Ernaehrung() {
           </div>
         ) : <p className="muted" aria-live="polite">Für diesen Tag ist nichts eingetragen.</p>}
         <p className="small muted">{day === last ? 'Der neueste Tag ist beim Import oft noch nicht zu Ende. ' : ''}Gezählt wird nur, was in der Ernährungs-App eingetragen ist. Durchschnitt: <Formel id="ernaehrung-schnitt" values={means} /></p>
-        <BandForm key={JSON.stringify(bands)} bands={bands} onSaved={setData} />
+        <BandLauf days={days} bands={bands} onDay={setDay} />
+        <BandForm key={JSON.stringify(bands)} bands={bands} choices={choices} onSaved={setData} />
         <p className="small muted">Stand {fmtDate(day)}</p>
       </Card>
       {lose && <LoseCoach data={data} onSaved={setData} />}

@@ -52,7 +52,7 @@ Gmail liest das Postfach erst, wenn die angemeldete Person «Aus Gmail» öffnet
 
 Vor dem Auslesen schätzt `POST /api/documents/estimate` und `GET /api/documents/:id/estimate` die Kosten aus Modellpreis, Seitenzahl oder Dateigrösse. Die Anthropic-API wird dafür nicht aufgerufen.
 
-Beim Abnehmziel vergleicht `src/lose.js` die Ernährung mit der eigenen Bandbreite und zeigt den Teller. Tipps zum Abnehmen gehen erst nach Klick an die Anthropic-API. Akte fragen bekommt die Ernährungswerte weiter nicht von selbst.
+Beim Abnehmziel vergleicht `src/lose.js` die Ernährung mit der eigenen Bandbreite und zeigt den Teller. Eiweiss kann aus Gewicht und gewähltem Faktor gerechnet werden. Die Lage zur Bandbreite steht auf der Ernährungskarte und auf der Zeitachse. Tipps zum Abnehmen gehen erst nach Klick an die Anthropic-API. Akte fragen bekommt die Ernährungswerte weiter nicht von selbst.
 
 ## Installation
 

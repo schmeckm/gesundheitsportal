@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { averageBefore, bandPlace, neighbours, plateOf, ratioOk } from '../src/nutrition-day.js';
+import { averageBefore, bandPlace, neighbours, plateOf, proteinGrams, ratioOk, weightChoices } from '../src/nutrition-day.js';
 
 // Alle Werte sind erfunden.
 const at = (d, v) => ({ day: `2026-03-${String(d).padStart(2, '0')}`, values: v == null ? {} : { A: v } });
@@ -29,4 +29,12 @@ test('Teller: Anteile aus Gramm, fehlender Wert ergibt keinen Teller', () => {
   assert.equal(bandPlace(90, 80, 140), 'in');
   assert.equal(bandPlace(70, 80, 140), 'under');
   assert.equal(bandPlace(150, 80, 140), 'over');
+});
+
+test('Eiweiss aus Gewicht und gewähltem Faktor', () => {
+  assert.equal(proteinGrams(80, 1.6), 128);
+  assert.equal(proteinGrams(75.5, 0.8), 60);
+  assert.equal(proteinGrams(0, 1.6), null);
+  assert.deepEqual(weightChoices({ weight: { value: 80 }, goal: { start_value: 82, target: 75 } }).map((c) => [c.id, c.kg]), [['aktuell', 80], ['start', 82], ['ziel', 75]]);
+  assert.deepEqual(weightChoices({}).map((c) => c.id), []);
 });

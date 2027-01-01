@@ -51,7 +51,7 @@ export const KNOWLEDGE = [
     what: 'Eiweiss aus der Ernährung ist die Tagessumme aus der Ernährungs-App. Eiweiss braucht der Körper unter anderem für Muskeln und Gewebe. Beim Abnehmen achten viele darauf, genug davon zu essen.',
     high: 'Mehr Eiweiss als die eigene Obergrenze ist nicht automatisch schädlich, kann aber die übrige Aufteilung verschieben. Was für dich gilt, klärst du ärztlich.',
     low: 'Weniger Eiweiss als die eigene Untergrenze heisst: an diesem Tag kam weniger zusammen, als du dir vorgenommen hast. Tage ohne Eintrag zählen nicht als 0.',
-    note: 'Dieser Wert ist nicht das Eiweiss im Blut. Die Bandbreite und der Soll-Anteil setzt du selbst oder übernimmst eine Vorgabe aus der Praxis.',
+    note: 'Dieser Wert ist nicht das Eiweiss im Blut. Die Bandbreite und der Soll-Anteil setzt du selbst, rechnest die Untergrenze aus Gewicht und gewähltem Faktor oder übernimmst eine Vorgabe aus der Praxis.',
     source: { name: 'MedlinePlus, Eiweiss in der Ernährung (englisch)', url: 'https://medlineplus.gov/dietaryproteins.html' },
   },
   {

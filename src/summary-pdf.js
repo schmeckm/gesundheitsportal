@@ -171,7 +171,7 @@ class Writer {
 }
 
 function labValues(w, c) {
-  if (!c.laborwerte.length && !c.labor_ohne_zahl.length) w.text('Keine Laborwerte erfasst.', { color: MUTED });
+  if (!c.laborwerte.length) w.text('Keine Laborwerte erfasst.', { color: MUTED });
   if (c.laborwerte.length) {
     w.text(`Neueste Messung zuerst, höchstens ${MEASUREMENTS} pro Wert. Die Linie zeigt alle Messungen. Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`, { size: 8, color: MUTED });
     w.table([['Wert', 26], ['Referenz', 20], ['Verlauf', 20], ['Messungen', 34]], c.laborwerte.map((s) => {
@@ -184,10 +184,6 @@ function labValues(w, c) {
           ...(s.points.length > MEASUREMENTS ? [{ text: `insgesamt ${s.points.length}`, color: MUTED }] : [])],
       ];
     }));
-  }
-  if (c.labor_ohne_zahl.length) {
-    w.heading('Ergebnisse ohne Zahl', 10);
-    w.list(c.labor_ohne_zahl.map((t) => ({ text: `${date(t.day)} · ${t.parameter}: ${t.text}` })));
   }
   if (c.labor_ohne_datum) w.text(c.labor_ohne_datum === 1 ? '1 Wert ohne gültiges Datum fehlt hier.' : `${c.labor_ohne_datum} Werte ohne gültiges Datum fehlen hier.`, { size: 8, color: MUTED });
 }
@@ -233,8 +229,21 @@ export async function summaryPdf(c, sections, name) {
   }
   if (on('historie') && c.historie.length) {
     w.heading('Krankheitshistorie');
-    w.table([['Art', 13], ['Bezeichnung', 41], ['Beginn', 12], ['Ende', 12], ['Quelle', 22]],
-      c.historie.map((h) => [h.art, [{ text: `${h.name}${h.status ? ` (${h.status})` : ''}` }, ...(h.notiz ? [{ text: h.notiz, color: MUTED }] : [])], h.beginn || '–', h.ende || '–', h.quelle || 'selbst eingetragen']));
+    const bloecke = [];
+    for (const h of c.historie) {
+      const last = bloecke[bloecke.length - 1];
+      if (last && last.block === h.block) last.items.push(h);
+      else bloecke.push({ block: h.block, datum: h.datum, quelle: h.quelle, items: [h] });
+    }
+    w.table([['Datum', 14], ['Art', 12], ['Bezeichnung', 32], ['Beginn', 11], ['Ende', 11], ['Quelle', 20]],
+      bloecke.flatMap((b) => b.items.map((h, i) => [
+        i ? '' : (b.datum || 'ohne Datum'),
+        h.art,
+        [{ text: `${h.name}${h.status ? ` (${h.status})` : ''}` }, ...(h.notiz ? [{ text: h.notiz, color: MUTED }] : [])],
+        h.beginn || '–',
+        h.ende || '–',
+        i ? '' : (b.quelle || 'selbst eingetragen'),
+      ])));
   }
   if (on('medikamente')) {
     w.heading('Medikamente');

@@ -48,6 +48,8 @@ h3 { font-size: 13px; margin: 12px 0 4px; }
 .auswahl legend { font-weight: 600; padding: 0 4px; }
 .auswahl label { display: inline-flex; min-height: 44px; gap: 7px; align-items: center; margin: 4px 18px 4px 0; padding: 4px 0; cursor: pointer; font-size: 14px; }
 .labor td:first-child { min-width: 110px; }
+.historie td.datum { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.historie tr.block td { border-top: 1px solid #cfcfcf; }
 .messung { display: inline-block; margin-right: 12px; white-space: nowrap; }
 .spark { display: block; }
 .spark path { fill: none; stroke: #4b5563; stroke-width: 1.4; }
@@ -166,18 +168,28 @@ function labor(c) {
       <td>${letzte.map((p) => `<span class="messung"><span class="datum">${datum(p.day)}</span> <span${p.out ? ' class="warn"' : ''}>${p.sign ? `${esc(p.sign)} ` : ''}${zahl(p.value)}</span></span>`).join(' ')}${s.points.length > MESSUNGEN ? `<span class="meta">insgesamt ${s.points.length}</span>` : ''}</td></tr>`;
   });
   if (zeilen.length) hinweise.unshift(`Neueste Messung zuerst, höchstens ${MESSUNGEN} pro Wert. <span class="nurbreit">Die Linie zeigt alle Messungen. </span>Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`);
-  const text = c.labor_ohne_zahl.length
-    ? `<h3>Ergebnisse ohne Zahl</h3><ul class="liste">${c.labor_ohne_zahl.map((t) => `<li><span class="datum">${datum(t.day)}</span> · ${esc(t.parameter)}: ${esc(t.text)}</li>`).join('')}</ul>` : '';
-  return (zeilen.length ? `<table class="labor"><thead><tr><th>Wert</th><th>Referenz</th><th>Verlauf</th><th>Messungen</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>` : text ? '' : leer('Keine Laborwerte erfasst.'))
-    + text + (hinweise.length ? `<p class="meta">${hinweise.join(' ')}</p>` : '');
+  return (zeilen.length ? `<table class="labor"><thead><tr><th>Wert</th><th>Referenz</th><th>Verlauf</th><th>Messungen</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>` : leer('Keine Laborwerte erfasst.'))
+    + (hinweise.length ? `<p class="meta">${hinweise.join(' ')}</p>` : '');
 }
 
-// Diagnosen, Eingriffe und Ereignisse, auch solche ohne Datum. Fehlt der Abschnitt, ist nichts eingetragen.
+// Diagnosen, Eingriffe und Ereignisse. Das Datum steht in der ersten Spalte der ersten Zeile.
+// Mehrere Einträge vom selben Tag und derselben Quelle stehen als Block darunter.
 function historie(liste) {
   if (!liste.length) return '';
-  return `<table><thead><tr><th>Art</th><th>Bezeichnung</th><th>Beginn</th><th>Ende</th><th>Quelle</th></tr></thead><tbody>
-      ${liste.map((h) => `<tr><td>${esc(h.art)}</td><td>${esc(h.name)}${h.status ? ` (${esc(h.status)})` : ''}${h.notiz ? `<div class="meta">${esc(h.notiz)}</div>` : ''}</td><td>${esc(h.beginn || '–')}</td><td>${esc(h.ende || '–')}</td><td>${esc(h.quelle || 'selbst eingetragen')}</td></tr>`).join('')}
-    </tbody></table>`;
+  const bloecke = [];
+  for (const h of liste) {
+    const last = bloecke[bloecke.length - 1];
+    if (last && last.block === h.block) last.items.push(h);
+    else bloecke.push({ block: h.block, datum: h.datum, quelle: h.quelle, items: [h] });
+  }
+  const zeilen = bloecke.flatMap((b) => b.items.map((h, i) => {
+    const name = `${esc(h.name)}${h.status ? ` (${esc(h.status)})` : ''}${h.notiz ? `<div class="meta">${esc(h.notiz)}</div>` : ''}`;
+    const rest = `<td>${esc(h.art)}</td><td>${name}</td><td>${esc(h.beginn || '–')}</td><td>${esc(h.ende || '–')}</td>`;
+    if (i) return `<tr>${rest}</tr>`;
+    const span = b.items.length > 1 ? ` rowspan="${b.items.length}"` : '';
+    return `<tr class="block"><td class="datum"${span}>${esc(b.datum || 'ohne Datum')}</td>${rest}<td${span}>${esc(b.quelle || 'selbst eingetragen')}</td></tr>`;
+  }));
+  return `<table class="historie"><thead><tr><th>Datum</th><th>Art</th><th>Bezeichnung</th><th>Beginn</th><th>Ende</th><th>Quelle</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>`;
 }
 
 function medikamente(c) {

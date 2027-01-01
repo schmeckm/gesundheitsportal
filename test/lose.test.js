@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-lose-'));
 process.env.DB_PATH = path.join(dir, 't.db');
 process.env.APP_ENCRYPTION_KEY = Buffer.alloc(32, 1).toString('base64');
 const { db, asPerson } = await import('../src/db.js');
-const { applyBands, bandPlace, checkTips, cleanBands, isLoseGoal, loseRouter, plateOf, ratioOk } = await import('../src/lose.js');
+const { applyBands, bandPlace, bandTimeline, checkTips, cleanBands, isLoseGoal, loseRouter, plateOf, ratioOk } = await import('../src/lose.js');
 const { goalsRouter } = await import('../src/goals.js');
 test.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -36,6 +36,13 @@ test('Teller, Verhältnis und Lage in der Bandbreite', () => {
   const series = applyBands([{ parameter: 'Eiweiss (Ernährung)', points: [{ day: '2026-03-01', value: 70 }] }], [{ parameter: 'Eiweiss (Ernährung)', low: 80, high: 140 }]);
   assert.equal(series[0].band, true);
   assert.equal(series[0].points[0].out, true);
+  assert.deepEqual(bandTimeline(
+    [{ parameter: 'Eiweiss (Ernährung)', low: 80, high: 140 }],
+    [{ day: '2026-03-01', values: { 'Eiweiss (Ernährung)': 70 } }, { day: '2026-03-02', values: { 'Eiweiss (Ernährung)': 90 } }],
+  ), [
+    { lane: 'ernaehrung', day: '2026-03-01', label: 'Eiweiss unter der Bandbreite' },
+    { lane: 'ernaehrung', day: '2026-03-02', label: 'Eiweiss in der Bandbreite' },
+  ]);
 });
 
 test('Coach-Tipps ohne Grundlage oder mit Dosis fallen weg', () => {
@@ -68,6 +75,7 @@ test('Über die Schnittstelle: Bandbreite, Teller nur beim Abnehmen, zwei Person
   const empty = await call('GET', '/nutrition');
   assert.equal(empty.lose, false);
   assert.equal(empty.plate, null);
+  assert.equal(empty.weight, null);
   assert.deepEqual(empty.days, [{ day: '2026-03-01', values: { 'Energie (Ernährung)': 1800, 'Eiweiss (Ernährung)': 90, 'Kohlenhydrate (Ernährung)': 180, 'Fett (Ernährung)': 60 } }]);
 
   const saved = await call('PUT', '/nutrition/bands', { bands: [
