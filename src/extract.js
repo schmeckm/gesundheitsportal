@@ -1,4 +1,4 @@
-import { checkLimit, currentModel, modelMissing, recordUsage } from './ai-costs.js';
+import { currentModel, modelMissing, recordUsage, reserveCall } from './ai-costs.js';
 import { account } from './db.js';
 import { checkConsent } from './consent.js';
 import { CLAUDE } from './providers.js';
@@ -62,10 +62,18 @@ const MAX_TOKENS = 16000;
 // schema: optionales JSON-Schema, an das sich die Antwort halten muss
 // complete: Eine abgeschnittene Antwort ist unbrauchbar. Ohne complete kommt der lesbare Teil mit einem Hinweis zurück.
 // purpose: befund, chat, erklaerung oder empfehlung, für die Übersicht der KI-Kosten
-export async function callClaude({ purpose, system, content, schema, complete = !!schema }) {
+export async function callClaude(options) {
   if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in der .env');
   checkConsent(CLAUDE);
-  checkLimit();
+  const release = reserveCall(options.purpose);
+  try {
+    return await send(options);
+  } finally {
+    release();
+  }
+}
+
+async function send({ purpose, system, content, schema, complete = !!schema }) {
   const model = currentModel();
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {

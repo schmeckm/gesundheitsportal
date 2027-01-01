@@ -13,7 +13,7 @@ import { db, OWNER, asPerson, asAccount, isOwner, showsOperations } from './db.j
 import { accountRoutes } from './accounts.js';
 import { versionRoutes } from './version.js';
 import { familyRoutes, canOpen, recordsOf, requestsFor } from './family.js';
-import { aiCostRoutes, AiLimitError } from './ai-costs.js';
+import { aiCostRoutes, AiLimitError, oneByOne } from './ai-costs.js';
 import { passkeyLogin, passkeyRoutes } from './passkeys.js';
 import { publicShare, sharesRouter } from './shares.js';
 import { practiceRoutes } from './practices.js';
@@ -222,7 +222,7 @@ app.post('/api/import/apple', (req, res, next) => {
 publicShare(app, () => chronology());
 
 // Diese Wege gehören zum angemeldeten Konto, auch wenn gerade die Akte einer anderen Person offen ist
-const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|family|notice|privacy)(\/|$)/i;
+const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family|notice|privacy)(\/|$)/i;
 
 // Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten der offenen Akte (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
@@ -320,7 +320,10 @@ function receiveFile(req, res, next) {
 
 // Kostet Guthaben: genau ein Aufruf der Anthropic-API. Das Ergebnis wartet danach auf die Prüfung.
 // Ohne Zustimmung zur KI geht nichts hinaus: Der Befund ist gespeichert und wartet darauf, dass jemand die Werte von Hand einträgt.
-async function readDocument(docId, buffer, mime, res) {
+// Mehrere Befunde desselben Kontos warten aufeinander.
+const readDocument = (docId, buffer, mime, res) => oneByOne(async () => {
+  // Beim Warten gelöscht: kein Aufruf mehr
+  if (!db.prepare('SELECT 1 FROM documents WHERE id = ?').get(docId)) return res.status(410).json({ error: 'Der Befund wurde vor dem Auslesen gelöscht.' });
   if (configured(CLAUDE) && !hasConsent(CLAUDE)) {
     const json = JSON.stringify({ ...draftFromExtraction({ doc_type: 'Laborbefund' }), warning: 'Ohne Zustimmung zur KI nicht ausgelesen. Trage Datum und Werte von Hand ein.' });
     db.prepare("UPDATE main.documents SET status = 'review', origin = 'ohne-ki', doc_type = 'Laborbefund', extraction = ?, draft = ? WHERE person_id = person() AND id = ?").run(json, json, docId);
@@ -340,7 +343,7 @@ async function readDocument(docId, buffer, mime, res) {
     const saved = err instanceof AiLimitError ? ' Die Datei ist gespeichert und lässt sich dann in der Liste der Befunde mit «Nochmal einlesen» auslesen.' : '';
     res.status(err.status || 500).json({ error: err.message + saved });
   }
-}
+});
 
 const labRows = () => db.prepare("SELECT measured_on, parameter, value, value_text, unit FROM measurements WHERE source != 'apple' ORDER BY measured_on DESC, id DESC").all();
 

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Moon, ScrollText, Settings, Shield, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Moon, ScrollText, Settings, Shield, ShieldCheck, Sun, TriangleAlert, User, UserRound } from 'lucide-react';
 import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
-import { KiKosten } from './ai-costs.jsx';
+import { budgetState } from './ai-budget.js';
+import { KiKosten, KiVerbrauch } from './ai-costs.jsx';
 import { Einstellungen } from './settings.jsx';
 import { Passkeys } from './passkeys.jsx';
 import { MenuBild, Profil } from './profile.jsx';
@@ -12,7 +13,7 @@ import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 import { Datenschutz, Nutzungshinweis } from './privacy.jsx';
 
-// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, hell oder dunkel, Abmelden
 export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
@@ -22,6 +23,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
   const [family, setFamily] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
+  const [budget, setBudget] = useState(''); // 'near' ab 80 Prozent der Monatsgrenze, 'full' wenn erreicht
   const [settings, setSettings] = useState(false);
   const [formulas, setFormulas] = useState(false);
   const [privacy, setPrivacy] = useState(false);
@@ -32,6 +34,8 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
   const wrap = useRef(null);
   const trigger = useRef(null);
 
+  // Beim Laden, beim Öffnen des Menüs und nach dem Schliessen der KI-Kosten
+  useEffect(() => { if (admin) api('/api/ai-costs').then((d) => setBudget(budgetState(d))).catch(() => {}); }, [admin, open, costs]);
   useEffect(() => { api('/api/version').then(setInfo).catch(() => {}); }, []);
   useEffect(() => {
     if (!open) return undefined;
@@ -56,8 +60,8 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
 
   return (
     <div className="usermenu" ref={wrap}>
-      <button ref={trigger} className="btn" aria-label={`Benutzermenü ${username}${requests ? ', neue Anfrage' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {own ? <MenuBild /> : <User size={18} />} <span className="usermenu-name">{username}</span>{requests > 0 && <span className="badge-dot" aria-hidden="true">{requests}</span>} <ChevronDown size={15} />
+      <button ref={trigger} className="btn" aria-label={`Benutzermenü ${username}${requests ? ', neue Anfrage' : ''}${budget ? ', Hinweis zu den KI-Kosten' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {own ? <MenuBild /> : <User size={18} />} <span className="usermenu-name">{username}</span>{requests > 0 && <span className="badge-dot" aria-hidden="true">{requests}</span>}{budget && <TriangleAlert className="costs-dot" size={16} aria-hidden="true" />} <ChevronDown size={15} />
       </button>
       {open && (
         <div className="usermenu-list">
@@ -67,7 +71,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
           <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> Version {info?.version}</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {admin && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
-          {admin && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
+          <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> {admin ? 'KI-Kosten' : 'KI-Verbrauch'}{budget && <TriangleAlert className="costs-dot" size={16} role="img" aria-label={budget === 'full' ? 'Monatsgrenze erreicht' : 'Monatsgrenze bald erreicht'} />}</button>
           {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
           <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
           <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
@@ -85,7 +89,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
       {passkeys && <Passkeys username={username} onClose={() => { setPasskeys(false); trigger.current?.focus(); }} />}
       {family && <Familie me={me} onChange={onFamily} onClose={() => { setFamily(false); trigger.current?.focus(); }} />}
       {accounts && <Verwaltung me={me} onCosts={() => setCosts(true)} onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
-      {costs && <KiKosten onClose={() => { setCosts(false); trigger.current?.focus(); }} />}
+      {costs && React.createElement(admin ? KiKosten : KiVerbrauch, { onClose: () => { setCosts(false); trigger.current?.focus(); } })}
       {settings && <Einstellungen onClose={() => { setSettings(false); trigger.current?.focus(); }} />}
     </div>
   );

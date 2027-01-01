@@ -274,7 +274,10 @@ Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Gutha
 
 - **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`, die der anderen Anbieter in `src/providers.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
 - **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell, Tokenzahl und das Konto, keine Inhalte. Die Summe je Konto steht unter „Verwaltung“. Ältere Aufrufe haben keine Zuordnung. Aufrufe vor dem Einbau dieser Funktion fehlen.
-- **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
+- **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen. Ab 80 Prozent zeigt das Benutzermenü der Admins eine Warnung.
+- **Tageslimit pro Konto:** Anfangs 20 Berichte und 50 Fragen, auch für Admins. Zu den Fragen zählen Dr. Assistant, Erklärungen und Empfehlungen, die lokale KI zählt nicht. Admins ändern oder leeren die Zahlen unter „KI-Kosten“. Ein neuer Tag beginnt um Mitternacht Schweizer Zeit. Gescheiterte Aufrufe ohne Antwort zählen nicht.
+- **Viele Berichte auf einmal:** Das Portal liest sie für jedes Konto nacheinander. Am Tageslimit bleiben die übrigen gespeichert und lassen sich am nächsten Tag mit „Nochmal einlesen“ auslesen.
+- **Eigener Verbrauch:** Konten ohne Admin-Rechte sehen im Benutzermenü unter „KI-Verbrauch“ nur ihre eigenen Aufrufe, nicht die Gesamtkosten.
 
 ## KI-Modell wählen
 
