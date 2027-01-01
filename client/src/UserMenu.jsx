@@ -46,7 +46,7 @@ export default function UserMenu({ username, owner, onLogout, theme, onTheme, on
       </button>
       {open && (
         <div className="usermenu-list">
-          <button onClick={() => { setOpen(false); setProfile(true); }}><Ruler size={16} /> Profil (Grösse)</button>
+          <button onClick={() => { setOpen(false); setProfile(true); }}><Ruler size={16} /> Profil</button>
           <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {owner && <button onClick={() => { setOpen(false); setAccounts(true); }}><Users size={16} /> Konten</button>}
