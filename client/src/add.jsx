@@ -116,7 +116,8 @@ export function Sheet({ label = 'Eintrag erfassen', wide = false, locked = false
     el.querySelector('[data-autofocus]')?.focus();
     // Die Bildschirmtastatur verdeckt sonst den unteren Teil: Fenster auf den sichtbaren Bereich setzen
     const view = window.visualViewport;
-    if (!view) return undefined;
+    // close() gibt den Fokus an die Taste zurück, die das Fenster geöffnet hat
+    if (!view) return () => el.close();
     const fit = () => {
       el.style.setProperty('--keyboard', `${Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop))}px`);
       el.style.setProperty('--visible', `${Math.round(view.height)}px`);
@@ -124,7 +125,7 @@ export function Sheet({ label = 'Eintrag erfassen', wide = false, locked = false
     fit();
     view.addEventListener('resize', fit);
     view.addEventListener('scroll', fit);
-    return () => { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); };
+    return () => { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); el.close(); };
   }, []);
   return (
     <dialog ref={ref} className={`dialog sheet${wide ? ' sheet-wide' : ''}`} aria-label={label} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); if (!locked) onClose(); }}>
