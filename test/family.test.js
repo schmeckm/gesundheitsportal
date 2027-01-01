@@ -18,7 +18,7 @@ async function portal(t, port) {
   };
   const srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 80; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const db = new Database(env.DB_PATH);
   t.after(() => { db.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   for (const [i, name] of ['berta', 'carla'].entries()) {

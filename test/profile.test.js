@@ -15,7 +15,7 @@ test('Profil: Angaben, Profilbild und Vorschlag aus dem Apple-Export', async (t)
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${PORT}`;
-  for (let i = 0; i < 50; i++) { try { await fetch(`${base}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${base}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const call = (method, p, body, type = 'application/json') => fetch(base + p, { method, headers: { cookie, ...(body && { 'content-type': type }) }, body });

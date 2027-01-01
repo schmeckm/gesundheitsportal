@@ -18,7 +18,7 @@ test('Fehlerhafte Anfragen beenden das Portal nicht und landen nicht im Log', as
   let log = '';
   for (const s of [srv.stdout, srv.stderr]) s.on('data', (d) => { log += d; });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const send = (p, body, headers = {}) => fetch(URL_ + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: URL_, ...headers }, body });
 
   // Ohne Anmeldung: ein Fehler in einer async-Funktion

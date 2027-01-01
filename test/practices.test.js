@@ -24,7 +24,7 @@ test('An Praxis senden: PDF mit Passwort, Versand nur nach Bestätigung, nie dop
   const mails = () => google().filter((c) => c.path.endsWith('/messages/send'));
   const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/mock-google.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 
   let cookie = '';
   const call = async (method, p, body) => {

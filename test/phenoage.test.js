@@ -95,7 +95,7 @@ test('Profil und Abfrage im Portal', async (t) => {
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${PORT}`;
-  for (let i = 0; i < 50; i++) { try { await fetch(`${base}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${base}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const call = (method, p, body, cookie) => fetch(base + p, { method, headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: body && JSON.stringify(body) });
   const cookie = (await call('POST', '/api/login', { username: 'test', password: 'erstes-passwort' })).headers.get('set-cookie').split(';')[0];
   const get = async (p) => (await call('GET', p, undefined, cookie)).json();

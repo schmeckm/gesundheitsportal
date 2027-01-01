@@ -8,7 +8,7 @@ import { DISEASES, diseasesOf } from '../src/vaccines.js';
 import { DISEASES as CLIENT } from '../client/src/vaccines.js';
 
 // Ausweis und Chargen sind erfunden, die KI ist nachgestellt
-const PORT = 4103;
+const PORT = 4171;
 const URL_ = `http://127.0.0.1:${PORT}`;
 const CARD = {
   doc_date: null, doc_type: 'Impfausweis', notes: '', findings: [], values: [],
@@ -34,7 +34,7 @@ test('Impfausweis hochladen, prüfen, übernehmen. Von Hand eintragen, ändern, 
   fs.writeFileSync(env.MOCK_REPLY, JSON.stringify(CARD));
   const srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   let cookie = '';
   const call = async (method, p, body) => {
     const r = await fetch(URL_ + p, { method, headers: { cookie, ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });

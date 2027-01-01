@@ -42,7 +42,7 @@ test('Passkey einrichten, anmelden, missbrauchen und entfernen', async (t) => {
   let srv;
   const start = async () => {
     srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 80; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   // Ein Neustart leert den Zähler der Fehlversuche
   const restart = async () => { await new Promise((r) => { srv.on('close', r); srv.kill(); }); await start(); };

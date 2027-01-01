@@ -49,7 +49,7 @@ test('Sichern bei laufendem Portal und vollständig wiederherstellen', { skip: !
   let db;
   const up = async () => {
     srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   const down = async () => { const end = new Promise((r) => srv.once('exit', r)); srv.kill(); await end; };
   t.after(() => { db?.close(); srv?.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

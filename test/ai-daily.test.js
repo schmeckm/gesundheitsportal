@@ -20,7 +20,7 @@ test('Tageslimit je Konto: eigener Verbrauch, gleichzeitige Aufrufe, Berichte na
   const reply = (text) => f('reply', JSON.stringify({ model: 'claude-sonnet-5-6', stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 10_000, output_tokens: 2_000 } }));
   const srv = spawn(process.execPath, ['--import', './test/agreed.mjs', '--import', './test/mock-recommend.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const db = new Database(env.DB_PATH);
   t.after(() => db.close());
   db.prepare('INSERT INTO persons (id) VALUES (2)').run();

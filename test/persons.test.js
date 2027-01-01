@@ -74,7 +74,7 @@ const start = async (t, dir, env, port, args = []) => {
   srv.stderr.on('data', (d) => { stderr += d; });
   const closed = new Promise((r) => { srv.on('close', r); });
   t.after(() => srv.kill());
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 300; i++) {
     try { await fetch(`http://127.0.0.1:${port}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
   return { stop: () => { srv.kill(); return closed; }, stderr: () => stderr };

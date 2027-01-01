@@ -35,7 +35,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
   const reply = (text, more = {}) => f('reply', JSON.stringify({ model: 'claude-sonnet-5-6', stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 10_000, output_tokens: 2_000 }, ...more }));
   const srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
   t.after(() => srv.kill());
-  for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const db = new Database(env.DB_PATH);
   t.after(() => db.close());
   db.prepare('INSERT INTO persons (id) VALUES (2)').run();
@@ -121,7 +121,7 @@ test('KI-Modell: Startwert aus der .env, Auswahl gilt sofort für alle, nur das 
   t.after(() => srv.kill());
   const start = async () => {
     srv = spawn(process.execPath, ['--import', './test/mock-recommend.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   await start();
   const db = new Database(env.DB_PATH);

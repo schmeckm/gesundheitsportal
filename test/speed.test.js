@@ -54,7 +54,7 @@ test('Grosse Antworten kommen komprimiert', async (t) => {
     stdio: 'ignore',
   });
   t.after(() => { srv.kill(); fs.rmSync(srvDir, { recursive: true, force: true }); });
-  for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const r = await fetch(`${URL_}/chronologie.html`, { headers: { 'accept-encoding': 'gzip' } });
   assert.equal(r.headers.get('content-encoding'), 'gzip');
   assert.match(await r.text(), /Zusammenfassung/);

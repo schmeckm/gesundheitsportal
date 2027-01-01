@@ -23,7 +23,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
   let srv;
   const start = async () => {
     srv = spawn(process.execPath, ['--import', './test/mock-anthropic.mjs', '--import', './test/mock-google.mjs', '--import', './test/agreed.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-    for (let i = 0; i < 50; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    for (let i = 0; i < 300; i++) { try { await fetch(`${URL_}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   };
   t.after(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   await start();

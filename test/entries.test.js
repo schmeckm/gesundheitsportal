@@ -43,7 +43,7 @@ test('Erfassen, ändern, löschen und Verlauf', async (t) => {
   let db;
   t.after(() => { db?.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   const url = `http://127.0.0.1:${PORT}`;
-  for (let i = 0; i < 50; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   let cookie;
   const call = (p, body, method = body ? 'POST' : 'GET') => fetch(url + p, { method, headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: body && JSON.stringify(body) });
   const json = async (...a) => (await call(...a)).json();

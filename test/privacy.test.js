@@ -34,7 +34,7 @@ test('Hinweis bestätigen, KI je Akte und Anbieter zustimmen, ohne Zustimmung ge
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), MOCK_ANSWERS: answers, MOCK_LOG: log, ANTHROPIC_API_KEY: 'k-claude', OPENAI_API_KEY: 'k-openai',
   };
   const srv = spawn(process.execPath, ['--import', './test/mock-providers.mjs', 'src/server.js'], { env, stdio: 'ignore' });
-  for (let i = 0; i < 80; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const db = new Database(env.DB_PATH);
   t.after(() => { db.close(); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   db.prepare('INSERT INTO persons (id) VALUES (2)').run();
