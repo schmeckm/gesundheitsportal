@@ -40,6 +40,7 @@ test('Arzttermin: Fragen verwalten, Zusammenfassung mit Verlauf und Medikamenten
   db = new Database(env.DB_PATH);
   const add = db.prepare('INSERT INTO measurements (measured_on, parameter, value, value_text, unit, ref_high, source, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, 1)');
   add.run('2020-02-01', 'Testwert', 5, null, 'mg/l', 4, 'lab');
+  add.run('2020-02-01', 'Testwert', 5, null, 'mg/l', 4, 'lab');
   add.run('2020-01-01', 'Testwert', 1, '< 1', 'mg/l', 4, 'lab');
   add.run('unbekannt', 'Testwert', 2, null, 'mg/l', 4, 'lab');
   add.run('2020-01-01', 'Testprobe', null, 'negativ', null, null, 'lab');

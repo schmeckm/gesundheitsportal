@@ -124,7 +124,7 @@ A Mac is only needed to build the native iPhone app. Hosting options: [Günstige
 
 ## Name, Zeichen und Farben
 
-Auf dem Homescreen, im Browser-Tab und auf der Anmeldeseite heisst die App **Heimakte**. Der Untertitel bleibt «Dein persönliches Gesundheitsportal».
+Auf dem Homescreen, im Browser-Tab und auf der Anmeldeseite heisst die App **Heimakte**. Der Untertitel bleibt «Dein persönliches Gesundheitsportal». Auf der Anmeldeseite lässt sich das Passwort mit dem Auge einblenden.
 
 Das Zeichen ist ein weisses Haus mit drei Aktenlinien auf Schweizer Rot `#c41e2a`. Es steht für die eigene Akte zu Hause, ohne Kreuz und ohne Anlehnung an fremde App-Zeichen. Dieselbe Form liegt als `client/public/icons/logo.png`, als PWA-Symbole und als App-Icon unter iOS und Android.
 
@@ -152,7 +152,7 @@ Die Oberfläche nutzt helles Grau, dunkle Schrift und dieses Rot, in der hellen 
 - Karte «Fitness» mit VO₂max, Ruhepuls, HRV und Trainingsminuten pro Woche: letzter Stand mit Datum, Verlauf und Vergleich mit dem eigenen Verlauf davor. Angebrochene Wochen sind gekennzeichnet und zählen nicht in den Vergleich, Wochen ohne Angaben erscheinen als Lücke. Die Rechenregeln stehen in `client/src/fitness-data.js`.
 - Karte «Ernährung» mit allen Nährwerten eines Tages und dem eigenen Durchschnitt der 30 Tage davor. Sie steht unter «Werte». Die eigene Bandbreite und die Soll-Aufteilung setzt du selbst. Beim Abnehmziel zeigt die Karte, ob Eiweiss reicht, den Teller mit Ist und Soll und, nach Klick, Tipps vom Gesundheitscoach. Rechenregeln: `src/lose.js`.
 - Vitalwerte stehen in derselben Übersicht wie die Laborwerte. Von Hand erfasste Werte und Apple Health bleiben im Diagramm und in der Tabelle als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an Akte fragen.
-- Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Jeder Wert ist nach dem Referenzbereich als gut, grenzwertig (äusserste 10 % des Bereichs) oder auffällig gekennzeichnet. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
+- Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, auch wenn der Befund «Freies T4», «Freies Thyroxin (T4)» oder «Freies T3» schreibt, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Jeder Wert ist nach dem Referenzbereich als gut, grenzwertig (äusserste 10 % des Bereichs) oder auffällig gekennzeichnet. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
 - Hilfe mit Formel neben jedem berechneten Wert: Formel, eingesetzte eigene Zahlen, Erklärung, Grenzen und Quelle. Alle Formeln stehen auch im Benutzermenü, die Texte in `client/src/formulas.js`.
 - Medikamente und Einnahmezeiten erfassen.
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
@@ -169,7 +169,7 @@ Die Oberfläche nutzt helles Grau, dunkle Schrift und dieses Rot, in der hellen 
 - Impfpass: Impfausweis fotografieren oder von Hand eintragen. Das Portal liest Datum, Impfstoff und Charge aus, jede Impfung wird vor dem Übernehmen geprüft. Unleserliche Daten bleiben leer. Der amtliche Nachweis bleibt der Ausweis.
 - Vorsorge-Plan: welche Untersuchungen und Impfungen für Alter und Geschlecht allgemein empfohlen sind, wann die letzte war und wann die nächste ansteht. Ist sie fällig, steht sie bei den Erinnerungen. Grundlage sind der Schweizerische Impfplan 2026 (BAG und EKIF) und EviPrev 2026, ab 18 Jahren. Die Regeln mit Stand und Quellen stehen in `src/prevention.js` und müssen jedes Jahr mit den neuen Ausgaben abgeglichen werden. Der Plan ist keine persönliche ärztliche Empfehlung.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
-- Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an Akte fragen.
+- Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Derselbe Laborwert steht einmal, auch wenn er unter anderem Namen, in anderer Einheit oder aus einem zweiten Import noch einmal gelesen wurde. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an Akte fragen.
 - Notfallblatt fürs Portemonnaie: Notfallkontakte, Allergien, Medikamente, Diagnosen und Blutgruppe, gefaltet so gross wie eine Bankkarte oder als A4-Seite. Medikamente und Diagnosen kommen aus der Akte und lassen sich einzeln abwählen. Fehlt eine Angabe, steht «nicht erfasst» darauf. Passt nicht alles auf die Karte, sagt das Portal das vor dem Drucken. Allergien und Notfallkontakte gehen nicht an Akte fragen und stehen nicht in der Zusammenfassung für den Arzttermin.
 - Bericht an eine Praxis senden: als PDF mit Passwort über das eigene Gmail-Konto, jeder Versand einzeln bestätigt. Oder das PDF speichern und selbst verschicken.
 - Akte fragen beantwortet Fragen zu den eigenen Daten.
@@ -802,7 +802,7 @@ Für den Import liest das Portal dein Postfach nur, es kann damit nichts senden,
 
 **2. Verbinden und importieren**
 
-«Mit Google verbinden» klicken und den Lesezugriff erlauben. Danach erscheint die Liste der gefundenen Anhänge. Die Suche gilt Laborberichten, Arztbriefen, Spitalberichten, Radiologie und ähnlichen Unterlagen. Wahrscheinliche Befunde stehen oben. Mit «Ansehen» öffnest du einen Anhang, ohne ihn zu speichern und ohne die KI. Ankreuzen, importieren und die Werte wie beim Hochladen prüfen. Fehlt ein Befund, hilft der Name des Labors oder der Praxis als Suchbegriff.
+«Mit Google verbinden» klicken und den Lesezugriff erlauben. Danach erscheint die Liste der gefundenen Anhänge. Die Suche gilt Laborberichten, Arztbriefen, Spitalberichten, Radiologie und ähnlichen Unterlagen. Wahrscheinliche Befunde stehen oben. Mit «Ansehen» öffnest du einen Anhang, ohne ihn zu speichern und ohne die KI. Das PDF erscheint im Dialog. Ankreuzen, importieren und die Werte wie beim Hochladen prüfen. Fehlt ein Befund, hilft der Name des Labors oder der Praxis als Suchbegriff.
 
 **Gut zu wissen**
 

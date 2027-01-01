@@ -8,8 +8,8 @@ export const SYSTEMS = [
   {
     id: 'hormone', name: 'Hormone', werte: [
       ['TSH', 'TSH basal', 'basales TSH', 'TSH sensitiv', 'TSH ultrasensitiv', 'Thyreotropin'],
-      ['fT4', 'Freies T4', 'T4 frei', 'T4 freies', 'Freies Thyroxin', 'Thyroxin frei'],
-      ['fT3', 'Freies T3', 'T3 frei', 'T3 freies', 'Freies Trijodthyronin', 'Trijodthyronin frei'],
+      ['fT4', 'Freies T4', 'T4 frei', 'T4 freies', 'Free T4', 'Freies Thyroxin', 'Thyroxin frei', 'Freies Thyroxin (T4)', 'Freies T4 (fT4)'],
+      ['fT3', 'Freies T3', 'T3 frei', 'T3 freies', 'Free T3', 'Freies Trijodthyronin', 'Trijodthyronin frei', 'Freies Trijodthyronin (T3)', 'Freies T3 (fT3)'],
       ['T4', 'T4 gesamt', 'Thyroxin'], ['T3', 'T3 gesamt', 'Trijodthyronin'],
       ['TPO-Antikörper', 'TPO-AK', 'Anti-TPO', 'Anti-TPO-Antikörper', 'Anti-TPO-AK', 'TPO', 'Thyreoperoxidase-Antikörper'],
       ['Thyreoglobulin-Antikörper', 'Tg-AK', 'TAK', 'Anti-Tg', 'Tg-Antikörper'], ['Thyreoglobulin'],

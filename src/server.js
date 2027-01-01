@@ -41,6 +41,7 @@ import { cleanEntry, entryText } from './entries.js';
 import { mergeOriginals } from './export-pdf.js';
 import { firstDay, lastDay, formatPartial } from './partial-date.js';
 import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
+import { forSummary, uniqueMeasurements } from './summary.js';
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
@@ -1517,30 +1518,31 @@ function chronology() {
       FROM documents d WHERE d.status = 'done' ORDER BY day
     `)
     .all();
+  // Gleiche Messung nur einmal, auch wenn sie in einem zweiten Befund noch einmal gelesen wurde
+  const laborZeilen = uniqueMeasurements(forSummary(db
+    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source, document_id, source FROM measurements WHERE source != 'apple'")
+    .all()));
+  const docDay = new Map(docs.map((d) => [d.id, d.day]));
+  for (const v of laborZeilen) {
+    if (v.value == null || !outOfRange(v)) continue;
+    // Das Messdatum, nicht der Tag, an dem der Befund übernommen wurde
+    const day = isDay(v.measured_on) ? v.measured_on : (docDay.get(v.document_id) || v.measured_on);
+    const manuell = v.document_id == null ? ', manuell' : '';
+    ausreisser.push({ day, typ: 'Labor', text: `${v.parameter} ${v.value}${v.unit ? ' ' + v.unit : ''} (Referenz ${refText(v)})${manuell}` });
+  }
+
   for (const d of docs) {
-    const vals = db
-      .prepare('SELECT parameter, value, unit, ref_low, ref_high FROM measurements WHERE document_id = ? AND value IS NOT NULL')
-      .all(d.id);
-    const out = vals.filter(outOfRange);
     const findings = parseList(d.findings);
-    for (const v of out) {
-      ausreisser.push({ day: d.day, typ: 'Labor', text: `${v.parameter} ${v.value}${v.unit ? ' ' + v.unit : ''} (Referenz ${refText(v)})` });
-    }
+    const out = laborZeilen.some((v) => v.document_id === d.id && v.value != null && outOfRange(v));
     for (const f of findings) ausreisser.push({ day: d.day, typ: 'Untersuchung', text: f });
     zeitachse.push({
       day: d.day,
       typ: 'befund',
       titel: [d.doc_type || 'Befund', d.lab || d.provider].filter(Boolean).join(' · '),
       details: d.notes || '',
-      ausreisser: out.length + findings.length > 0,
+      ausreisser: out || findings.length > 0,
     });
   }
-
-  // Laborwerte ohne Befund (manuell eingetragen)
-  db.prepare("SELECT measured_on AS day, parameter, value, unit, ref_low, ref_high FROM measurements WHERE document_id IS NULL AND source != 'apple' AND value IS NOT NULL")
-    .all()
-    .filter(outOfRange)
-    .forEach((v) => ausreisser.push({ day: v.day, typ: 'Labor', text: `${v.parameter} ${v.value}${v.unit ? ' ' + v.unit : ''} (Referenz ${refText(v)}), manuell` }));
 
   // Medikamente: Beginn und Umfang je Präparat
   const medikamente = db
@@ -1583,10 +1585,8 @@ function chronology() {
     });
   }
 
-  // Laborwerte im Verlauf, ohne Apple-Tageswerte
-  const labor = buildSeries(db
-    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source FROM measurements WHERE source != 'apple'")
-    .all());
+  // Laborwerte im Verlauf, ohne Apple-Tageswerte. Namen und doppelte Messungen sind schon zusammengeführt.
+  const labor = buildSeries(laborZeilen);
 
   const byDay = (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
   return {

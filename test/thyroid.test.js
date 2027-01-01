@@ -18,7 +18,7 @@ test('Formel mit natürlichem Logarithmus und Bereich aus Jostel et al. 2009', (
 });
 
 test('Namen: Schreibweisen ja, verwandte Werte nein', () => {
-  assert.deepEqual(['TSH basal', 'Freies T4 (fT4)', 'Free T4', 'T3 frei'].map(thyroidKind), ['tsh', 'ft4', 'ft4', 'ft3']);
+  assert.deepEqual(['TSH basal', 'Freies T4 (fT4)', 'Free T4', 'T3 frei', 'Freies Thyroxin (T4)', 'Freies Trijodthyronin (T3)', 'Free T3'].map(thyroidKind), ['tsh', 'ft4', 'ft4', 'ft3', 'ft4', 'ft3', 'ft3']);
   for (const n of ['TSH-Rezeptor-Antikörper', 'T4 gesamt', 'T3', 'TPO-AK', 'constructor', '']) assert.equal(thyroidKind(n), null);
 });
 

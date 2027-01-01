@@ -43,6 +43,7 @@ test('Namen finden zusammen, ähnliche bleiben getrennt', () => {
   assert.equal(valueKey('GOT'), valueKey('Aspartat-Aminotransferase (AST)'));
   assert.equal(valueKey('GPT (ALAT)'), valueKey('Alanin-Aminotransferase (ALT)'));
   assert.equal(valueKey('freies T4'), valueKey('Freies Thyroxin (T4)'));
+  assert.equal(valueKey('Freies Thyroxin (FT4)'), valueKey('fT4'));
   assert.notEqual(valueKey('Harnstoff'), valueKey('Blut-Harnstoff-Stickstoff'));
   assert.notEqual(valueKey('Glukose im Urin'), valueKey('Glukose'));
   assert.notEqual(valueKey('Erythrozytenverteilungsbreite (EVB)'), valueKey('Erythrozytenverteilungsbreite (EVB-SD)'));

@@ -66,8 +66,8 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
   assert.equal((await upload('anna', '%PDF-1.4 eins')).status, 500);
 
   r = await call('anna', 'GET', '/api/ai-costs');
-  assert.ok(Math.abs(r.data.spent - 0.12) < 1e-9);
-  assert.deepEqual(r.data.by.map((x) => [x.purpose, x.calls]).sort(), [['befund', 1], ['chat', 2]]);
+  assert.ok(Math.abs(r.data.spent - 0.16) < 1e-9);
+  assert.deepEqual(r.data.by.map((x) => [x.purpose, x.calls]).sort(), [['befund', 2], ['chat', 2]]);
   assert.doesNotMatch(JSON.stringify([r.data, db.prepare('SELECT * FROM ai_usage').all()]), /Geheime|berta/);
 
   // Andere Konten sehen und ändern nichts
@@ -76,7 +76,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
   for (const limit of [0, -1, '5', 10_001, undefined]) assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit })).status, 400);
 
   // Grenze erreicht: kein Aufruf mehr, die Datei bleibt
-  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.12 })).data.limit, 0.12);
+  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.16 })).data.limit, 0.16);
   reply(befund);
   const before = sent();
   r = await chat('anna');
@@ -100,7 +100,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
 
   // Ein früherer Monat zählt nicht zur Grenze
   db.prepare("UPDATE ai_usage SET month = '2020-01'").run();
-  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.01 })).data.earlier[0].calls, 4);
+  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.01 })).data.earlier[0].calls, 5);
   reply('Antwort');
   assert.equal((await chat('anna')).status, 200);
 });

@@ -1,4 +1,4 @@
-import { currentMaxTokens, currentModel, modelMissing, recordUsage, reserveCall } from './ai-costs.js';
+import { BEFUND_MIN_TOKENS, checkLimit, currentMaxTokens, currentModel, modelMissing, nextTokenChoice, recordUsage, reserveCall } from './ai-costs.js';
 import { account } from './db.js';
 import { checkConsent } from './consent.js';
 import { CLAUDE } from './providers.js';
@@ -79,42 +79,54 @@ export async function callClaude(options) {
 
 async function send({ purpose, system, content, schema, complete = !!schema }) {
   const model = currentModel();
+  // Befunde oft länger als Chat-Antworten. Unter 64'000 Tokens bricht die Erkennung sonst ab.
+  let maxTokens = purpose === 'befund' ? Math.max(currentMaxTokens(), BEFUND_MIN_TOKENS) : currentMaxTokens();
+  let counted = false;
 
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'x-api-key': currentAnthropicKey(),
-      'anthropic-version': '2023-06-01',
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: currentMaxTokens(),
-      system,
-      messages: [{ role: 'user', content }],
-      ...(schema && { output_config: { format: { type: 'json_schema', schema } } }),
-    }),
-  });
+  for (;;) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': currentAnthropicKey(),
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        system,
+        messages: [{ role: 'user', content }],
+        ...(schema && { output_config: { format: { type: 'json_schema', schema } } }),
+      }),
+    });
 
-  if (!res.ok) {
-    const text = await res.text();
-    if (modelMissing(res.status, text)) {
-      throw new Error(`Das KI-Modell «${model}» ist für diesen Anthropic-Zugang nicht verfügbar. ${account()?.admin
-        ? 'Wähle im Benutzermenü unter «Einstellungen» ein anderes.'
-        : 'Ein anderes wählt jemand mit Admin-Rechten.'}`);
+    if (!res.ok) {
+      const text = await res.text();
+      if (modelMissing(res.status, text)) {
+        throw new Error(`Das KI-Modell «${model}» ist für diesen Anthropic-Zugang nicht verfügbar. ${account()?.admin
+          ? 'Wähle im Benutzermenü unter «Einstellungen» ein anderes.'
+          : 'Ein anderes wählt jemand mit Admin-Rechten.'}`);
+      }
+      throw new Error(`Anthropic API ${res.status}: ${text}`);
     }
-    throw new Error(`Anthropic API ${res.status}: ${text}`);
+    const data = await res.json();
+    recordUsage(purpose, data.model || model, data.usage, { daily: !counted });
+    counted = true;
+    const text = data.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
+    if (data.stop_reason === 'refusal') throw new Error('Die KI hat die Anfrage abgelehnt.');
+    if (data.stop_reason === 'max_tokens') {
+      const higher = complete && nextTokenChoice(maxTokens);
+      if (higher) {
+        checkLimit();
+        maxTokens = higher;
+        continue;
+      }
+      if (complete || !text.trim()) throw new Error(cutError(purpose));
+      return `${text}\n\n*Die Antwort war zu lang und bricht hier ab.*`;
+    }
+    if ((schema && data.stop_reason !== 'end_turn') || !text.trim()) throw new Error('Die Antwort war unvollständig. Bitte noch einmal versuchen.');
+    return text;
   }
-  const data = await res.json();
-  recordUsage(purpose, data.model || model, data.usage);
-  const text = data.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
-  if (data.stop_reason === 'refusal') throw new Error('Die KI hat die Anfrage abgelehnt.');
-  if (data.stop_reason === 'max_tokens') {
-    if (complete || !text.trim()) throw new Error(cutError(purpose));
-    return `${text}\n\n*Die Antwort war zu lang und bricht hier ab.*`;
-  }
-  if ((schema && data.stop_reason !== 'end_turn') || !text.trim()) throw new Error('Die Antwort war unvollständig. Bitte noch einmal versuchen.');
-  return text;
 }
 
 // Liest ein Dokument (PDF oder Bild) aus und liefert strukturierte Werte
