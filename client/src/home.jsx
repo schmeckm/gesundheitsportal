@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarPlus, Check, ChevronDown, ChevronRight, Circle, ClipboardCheck, FolderOpen, ListTodo, Plus, UserRound } from 'lucide-react';
+import { CalendarPlus, CalendarRange, Check, ChevronDown, ChevronRight, Circle, ClipboardCheck, FolderOpen, ListTodo, Plus, UserRound } from 'lucide-react';
 import { api, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
 import { Profil } from './profile.jsx';
@@ -123,10 +123,11 @@ export function ToDo({ refreshKey, onChange, onReview, onOrnament, onPlan }) {
               )}
             </Punkt>
           )}
+          {data.week_review && <Punkt icon={CalendarRange} title="Wochenrückblick ansehen" note={<span className="muted small">Schlaf, Bewegung, Gewicht und Befinden</span>} onClick={() => { window.location.hash = '#werte/woche'; }} />}
           {!data.planned && <Punkt icon={CalendarPlus} title="Nächste Kontrolle planen" note={<span className="muted small">Zum Beispiel eine Blutabnahme</span>} onClick={onPlan} />}
         </ul>
       )}
-      {data && complete && data.planned && !review.count && !review.ornament && <p className="muted">Alles erledigt</p>}
+      {data && complete && data.planned && !data.week_review && !review.count && !review.ornament && <p className="muted">Alles erledigt</p>}
       {height && <Sheet label="Profil" onClose={() => setHeight(false)}><Profil onSaved={onChange} /></Sheet>}
     </Card>
   );

@@ -1,11 +1,11 @@
-// KI-Kosten: Verbrauch je Aufruf der Anthropic-API, geschätzte Kosten und Grenze pro Monat.
+// KI-Kosten: Verbrauch je Aufruf der Anthropic-API, geschätzte Kosten und Grenze pro Monat. Dazu das gewählte KI-Modell.
 // Gespeichert werden nur Zeitpunkt, Zweck, Modell, Tokenzahlen und das Konto, das den Aufruf ausgelöst hat, keine Inhalte.
 import express from 'express';
 import { db, account } from './db.js';
 
 // US-Dollar je Million Tokens: Eingabe, Ausgabe, Cache schreiben (5 Minuten), Cache lesen.
 // Quelle: https://platform.claude.com/docs/en/about-claude/pricing
-export const PRICES_AS_OF = '2026-12-31';
+export const PRICES_AS_OF = '2027-01-01';
 const PRICES = {
   'claude-fable-5-2': [8, 40, 10, 0.2],
   'claude-fable-5-1': [10, 50, 12.5, 0.25],
@@ -28,6 +28,41 @@ const PRICES = {
 const HAIKU_LONG = [0.5, 2.5, 0.625, 0.05]; // Haiku 5.5 bei mehr als 100'000 Eingabe-Tokens
 // Unbekanntes Modell: mit dem höchsten Preis der Liste rechnen, damit die Grenze eher zu früh als zu spät greift
 const FALLBACK = PRICES['claude-fable-5'];
+
+// Zur Auswahl in den Einstellungen. Jedes Modell braucht einen Preis oben.
+// Quelle: https://platform.claude.com/docs/en/about-claude/models/overview
+// keeps: Anthropic verlangt für das Modell, Anfragen und Antworten 30 Tage aufzubewahren (Covered Models),
+// https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
+export const MODELS = [
+  { id: 'claude-haiku-5-5', name: 'Haiku 5.5', text: 'Am günstigsten und schnell, für einfache Aufgaben' },
+  { id: DEFAULT_MODEL, name: 'Sonnet 5.6', text: 'Ausgewogen zwischen Tempo und Können' },
+  { id: 'claude-opus-5-6', name: 'Opus 5.6', text: 'Für anspruchsvolle Aufgaben', keeps: true },
+  { id: 'claude-fable-5-2', name: 'Fable 5.2', text: 'Für besonders schwierige Aufgaben, am teuersten', keeps: true },
+];
+
+// Gewählt in den Einstellungen, sonst der Eintrag aus der .env, sonst das Standardmodell
+const envModel = () => process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
+export const currentModel = () => db.prepare('SELECT model FROM ai_settings WHERE id = 1').get().model || envModel();
+
+// Die API kennt das Modell nicht (404) oder der Zugang erfüllt dessen Aufbewahrung nicht (400)
+export const modelMissing = (status, text) =>
+  (status === 404 && text.includes('not_found_error')) || (status === 400 && text.includes('must have data retention enabled'));
+
+// Ein Modell aus der .env, das nicht zur Auswahl gehört, steht zusätzlich in der Liste
+function modelChoice() {
+  const current = currentModel();
+  const list = [...MODELS];
+  for (const id of new Set([envModel(), current])) if (!list.some((m) => m.id === id)) list.push({ id, name: id, text: 'Bisher eingestelltes Modell' });
+  return {
+    current,
+    prices_as_of: PRICES_AS_OF,
+    models: list.map((m) => {
+      const { cost, known } = costOf(m.id, { input_tokens: 10_000, output_tokens: 2_000 });
+      return { ...m, example: known ? cost : null };
+    }),
+  };
+}
 
 // Kosten eines Aufrufs in US-Dollar aus dem Feld usage der Antwort
 export function costOf(model, usage) {
@@ -105,10 +140,18 @@ export function costsByAccount() {
 // Alle Konten verbrauchen dasselbe Guthaben, die Übersicht gehört zur Verwaltung
 export function aiCostRoutes(app) {
   app.use('/api/ai-costs', (req, res, next) => {
-    if (!account().admin) return res.status(403).json({ error: 'Die KI-Kosten sehen nur Admins.' });
+    if (!account().admin) return res.status(403).json({ error: 'KI-Kosten und KI-Modell sehen und ändern nur Admins.' });
     next();
   });
   app.get('/api/ai-costs', (req, res) => res.json(overview()));
+  app.get('/api/ai-costs/model', (req, res) => res.json(modelChoice()));
+  // Gilt ab dem nächsten Aufruf für alle Konten
+  app.put('/api/ai-costs/model', express.json({ limit: '1kb' }), (req, res) => {
+    const model = req.body?.model;
+    if (!modelChoice().models.some((m) => m.id === model)) return res.status(400).json({ error: 'Dieses Modell steht nicht zur Auswahl.' });
+    db.prepare('UPDATE ai_settings SET model = ? WHERE id = 1').run(model);
+    res.json(modelChoice());
+  });
   // limit: Betrag in US-Dollar oder null für keine Grenze
   app.put('/api/ai-costs/limit', express.json({ limit: '1kb' }), (req, res) => {
     const limit = req.body?.limit;

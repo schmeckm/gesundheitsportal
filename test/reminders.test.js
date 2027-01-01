@@ -93,18 +93,18 @@ test('Telegram-Hinweise nach Uhrzeit: einmal, nachgeholt, ohne Bezeichnung', asy
   assert.equal(sent.length, 0);
   Object.assign(process.env, { TELEGRAM_BOT_TOKEN: '1:test', TELEGRAM_CHAT_ID: '1' });
 
-  // Wochenhinweis: Montag vor 8 Uhr nicht, bei Ausfall später, dann nur einmal
-  assert.equal(weekKey(zurich('2027-01-04', '07:59')), null);
-  assert.equal(weekKey(zurich('2027-01-10', '23:00')), '2027-01-04');
-  await run('2027-01-04', '07:59');
+  // Wochenhinweis: Sonntag vor 8 Uhr nicht, bei Ausfall später, dann nur einmal
+  assert.equal(weekKey(zurich('2027-01-03', '07:59')), null);
+  assert.equal(weekKey(zurich('2027-01-09', '23:00')), '2027-01-03');
+  await run('2027-01-03', '07:59');
   up = false;
-  await run('2027-01-04', '08:00');
+  await run('2027-01-03', '08:00');
   assert.equal(sent.length, 0);
   up = true;
-  await run('2027-01-04', '09:00');
-  await run('2027-01-04', '10:00');
+  await run('2027-01-03', '09:00');
+  await run('2027-01-03', '10:00');
   assert.equal(sent.length, 1);
-  assert.match(sent[0], /Wochenauswertung.*offene Erinnerungen/);
+  assert.match(sent[0], /Wochenrückblick.*offene Erinnerungen/);
 
   // Termin: am Vortag ab 8 Uhr, einmal
   await run('2027-01-05', '07:30');

@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'emergency_card'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
@@ -374,6 +374,8 @@ CREATE TABLE IF NOT EXISTS practices (
 // Profilbild (profile.js), verschlüsselt. Eigene Tabelle, weil «profile» als Ganzes an die Oberfläche geht.
 db.exec(`CREATE TABLE IF NOT EXISTS photos (image BLOB NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
 
+// Persönliche Ziele (goals.js), eines je Messgrösse. start_value nur beim Gewicht.
+db.exec(`CREATE TABLE IF NOT EXISTS goals (metric TEXT NOT NULL, target REAL NOT NULL, start_value REAL, start_day TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id, metric))`);
 // Notfallblatt (emergency.js) als JSON. data = eigene Angaben, picks = was von den Vorgaben abweichend an- oder abgewählt ist
 db.exec(`CREATE TABLE IF NOT EXISTS emergency_card (data TEXT NOT NULL, picks TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
 
@@ -401,6 +403,8 @@ CREATE TABLE IF NOT EXISTS ai_settings (
 );
 INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
 `);
+// Gewähltes KI-Modell, leer = Eintrag aus der .env
+if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_settings ADD COLUMN model TEXT');
 
 // Leer bei Aufrufen aus der Zeit davor und bei gelöschten Konten
 if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');

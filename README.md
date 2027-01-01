@@ -67,6 +67,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Medikamente und Einnahmezeiten erfassen.
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
+- Persönliche Ziele für Gewicht, Schritte, Schlaf und Training mit Fortschritt auf der Übersicht. Die Zahlen wählst du selbst. Rechenregeln: `src/goals.js`.
+- Wochenrückblick: jeden Sonntag, was sich bei Schlaf, Bewegung, Gewicht und Befinden gegenüber der Woche davor verändert hat. Ein neuer Rückblick steht im To-do, bis du ihn öffnest. Ziele und Rückblick gehen nicht an die Anthropic-API. Rechenregeln: `src/week-review.js`.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Helle Oberfläche als Standard, dunkle Ansicht im Benutzermenü. Alle Farben stehen in `client/src/styles.css`.
 - Biologisches Alter nach der veröffentlichten Formel PhenoAge (Levine et al. 2018) aus neun Blutwerten derselben Blutentnahme und dem Alter an diesem Tag, mit Verlauf. Fehlt ein Wert oder ist er ungenau, rechnet das Portal nicht und nennt ihn für den nächsten Bluttest. Ein grober Schätzwert, keine ärztliche Beurteilung. Die Auswertung geht nicht an die Anthropic-API. Rechenregeln: `src/phenoage.js`.
@@ -86,8 +88,8 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 
 | Bereich | Inhalt |
 | --- | --- |
-| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
-| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
+| Übersicht | Gesamtstatus, letzte Dokumente, To-do, Ziele, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
+| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden, Wochenrückblick |
 | Longevity | Biologisches Alter, Fitness, Vorher und nachher |
 | Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
 | Akte | Krankheitshistorie, Dokumente, Medikamente, Notfallblatt, Zeitachse, Änderungen |
@@ -174,7 +176,7 @@ Wichtige Werte:
 - `APP_ENCRYPTION_KEY`: verschlüsselt die Scans. Ohne diesen Schlüssel sind die Scans nicht mehr lesbar. Bewahre eine Kopie sicher auf.
 - `BIND_ADDRESS`: auf `127.0.0.1` lassen, dann ist das Portal nur auf dem Server selbst erreichbar und Tailscale Serve (Schritt 6) macht es im VPN zugänglich. Nie `0.0.0.0` eintragen, damit wäre es im ganzen Internet offen.
 - `PORT`: der Port, unter dem das Portal erreichbar ist, normalerweise 3000.
-- `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung.
+- `ANTHROPIC_API_KEY`: dein Schlüssel für die Befund-Erkennung. Das KI-Modell wählst du später im Portal, `ANTHROPIC_MODEL` ist nur der Startwert und darf leer bleiben.
 - `LAB_REMINDER_DAYS` und `TSH_REMINDER_DAYS`: nach wie vielen Tagen das Portal an eine Kontrolle erinnert.
 - `RESTIC_PASSWORD` und `BACKUP_DIR`: Passwort und Zielordner für das automatische Backup, siehe [Backup](#backup).
 - `IMPORT_TOKEN`: Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt, siehe [Automatisch vom iPhone](#automatisch-vom-iphone).
@@ -259,6 +261,14 @@ Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Gutha
 - **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
 - **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell, Tokenzahl und das Konto, keine Inhalte. Die Summe je Konto steht unter „Verwaltung“. Ältere Aufrufe haben keine Zuordnung. Aufrufe vor dem Einbau dieser Funktion fehlen.
 - **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
+
+## KI-Modell wählen
+
+Im Benutzermenü unter „Einstellungen“ wählen Admins das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart.
+
+- Zur Auswahl stehen Haiku 5.5, Sonnet 5.6, Opus 5.6 und Fable 5.2, jeweils mit den Kosten eines Beispiel-Aufrufs. Die Liste steht in `src/ai-costs.js`.
+- Ohne Auswahl gilt `ANTHROPIC_MODEL` aus der `.env`, ohne Eintrag Sonnet 5.6. Eine Auswahl im Portal geht der `.env` vor.
+- Für Opus 5.6 und Fable 5.2 verlangt Anthropic, [Anfragen und Antworten 30 Tage aufzubewahren](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
 
 ## Mit Passkey anmelden
 
@@ -357,7 +367,7 @@ Freiwillig. Ohne Telegram funktioniert alles andere genauso, die Erinnerungen st
 
 - bei neuen Werten ausserhalb des Referenzbereichs, eine pro Befund oder Eingabe,
 - am Tag vor einem Termin oder einer Kontrolle, ab 8 Uhr,
-- einmal pro Woche ab Montag, 8 Uhr,
+- einmal pro Woche ab Sonntag, 8 Uhr, wenn der Wochenrückblick bereit ist,
 - wenn das Backup fehlschlägt.
 
 Bei Terminen stehen Tag und Uhrzeit darin, aber nie Werte, Bezeichnungen, Notizen oder Diagnosen. War der Rechner aus, holt das Portal Termin- und Wochenhinweise nach dem Start nach, solange sie noch aktuell sind.

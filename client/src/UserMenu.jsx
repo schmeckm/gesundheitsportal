@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, KeyRound, LogOut, Moon, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, KeyRound, LogOut, Moon, Settings, ShieldCheck, Sun, User, UserRound } from 'lucide-react';
 import { post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
 import { KiKosten } from './ai-costs.jsx';
+import { Einstellungen } from './settings.jsx';
 import { Passkeys } from './passkeys.jsx';
 import { MenuBild, Profil } from './profile.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 
-// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Familie, Verwaltung, KI-Kosten, Formeln, hell oder dunkel, Abmelden
+// Benutzermenü oben rechts: Profil, Passwort ändern, Passkeys, Familie, Verwaltung, KI-Kosten, Einstellungen, Formeln, hell oder dunkel, Abmelden
 export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onProfile }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
@@ -19,6 +20,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
   const [family, setFamily] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [formulas, setFormulas] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
   const wrap = useRef(null);
@@ -58,6 +60,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
           <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {admin && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
           {admin && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> KI-Kosten</button>}
+          {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
           <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>
           <button onClick={() => { setOpen(false); onTheme(theme === 'hell' ? 'dunkel' : 'hell'); }}>{theme === 'hell' ? <Moon size={16} /> : <Sun size={16} />} {theme === 'hell' ? 'Dunkle Ansicht' : 'Helle Ansicht'}</button>
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
@@ -70,6 +73,7 @@ export default function UserMenu({ me, onFamily, onLogout, theme, onTheme, onPro
       {family && <Familie me={me} onChange={onFamily} onClose={() => { setFamily(false); trigger.current?.focus(); }} />}
       {accounts && <Verwaltung me={me} onCosts={() => setCosts(true)} onClose={() => { setAccounts(false); trigger.current?.focus(); }} />}
       {costs && <KiKosten onClose={() => { setCosts(false); trigger.current?.focus(); }} />}
+      {settings && <Einstellungen onClose={() => { setSettings(false); trigger.current?.focus(); }} />}
     </div>
   );
 }

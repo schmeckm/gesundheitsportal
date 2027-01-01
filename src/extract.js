@@ -1,7 +1,7 @@
-import { checkLimit, recordUsage } from './ai-costs.js';
+import { checkLimit, currentModel, modelMissing, recordUsage } from './ai-costs.js';
+import { account } from './db.js';
 
 const API_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-6';
 
 const EXTRACTION_PROMPT = `Du extrahierst Laborwerte und Angaben aus einem medizinischen Dokument.
 Antworte NUR mit JSON in genau diesem Format, ohne weiteren Text:
@@ -58,6 +58,7 @@ const MAX_TOKENS = 16000;
 export async function callClaude({ purpose, system, content, schema, complete = !!schema }) {
   if (!API_KEY) throw new Error('ANTHROPIC_API_KEY fehlt in der .env');
   checkLimit();
+  const model = currentModel();
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -67,7 +68,7 @@ export async function callClaude({ purpose, system, content, schema, complete = 
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       max_tokens: MAX_TOKENS,
       system,
       messages: [{ role: 'user', content }],
@@ -75,9 +76,17 @@ export async function callClaude({ purpose, system, content, schema, complete = 
     }),
   });
 
-  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${await res.text()}`);
+  if (!res.ok) {
+    const text = await res.text();
+    if (modelMissing(res.status, text)) {
+      throw new Error(`Das KI-Modell «${model}» ist für diesen Anthropic-Zugang nicht verfügbar. ${account()?.admin
+        ? 'Wähle im Benutzermenü unter «Einstellungen» ein anderes.'
+        : 'Ein anderes wählt jemand mit Admin-Rechten.'}`);
+    }
+    throw new Error(`Anthropic API ${res.status}: ${text}`);
+  }
   const data = await res.json();
-  recordUsage(purpose, data.model || MODEL, data.usage);
+  recordUsage(purpose, data.model || model, data.usage);
   const text = data.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
   if (data.stop_reason === 'refusal') throw new Error('Die KI hat die Anfrage abgelehnt.');
   if (data.stop_reason === 'max_tokens') {
