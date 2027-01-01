@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { swapIn } from './restore-swap.js';
+import { wipeIfRequested } from './restart.js';
 
 const DATA_DIR = path.dirname(process.env.DB_PATH || './data/health.db');
 
@@ -34,5 +35,6 @@ if (process.env.LOG_FORMAT === 'json') {
   }
 }
 
+if (wipeIfRequested()) console.log('Alle Daten wurden auf Wunsch gelöscht. Das Portal beginnt neu.');
 const old = swapIn();
 if (old) console.log(`Backup eingesetzt. Der bisherige Stand liegt im Datenverzeichnis unter ${old}.`);

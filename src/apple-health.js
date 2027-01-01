@@ -3,6 +3,7 @@ import { StringDecoder } from 'node:string_decoder';
 import yauzl from 'yauzl';
 import { NUTRITION } from './nutrition.js';
 import { FITNESS } from './fitness.js';
+import { BODY, convert } from './body-values.js';
 
 // Export der Health-App ("Alle Gesundheitsdaten exportieren") zu Tageswerten zusammenfassen.
 // Die XML kann mehrere GB gross sein. Sie wird deshalb am Stück durchgelesen und nie ganz geladen.
@@ -27,7 +28,7 @@ export const QUANTITIES = {
   HKQuantityTypeIdentifierBodyMass: { parameter: 'Gewicht', unit: 'kg', mode: 'mean', digits: 1, factors: KG },
   HKQuantityTypeIdentifierStepCount: { parameter: 'Schritte', unit: 'Schritte', mode: 'sum', digits: 0, factors: { count: 1, steps: 1 } },
   HKQuantityTypeIdentifierActiveEnergyBurned: { parameter: 'Aktive Energie', unit: 'kcal', mode: 'sum', digits: 0, factors: KCAL },
-  ...Object.fromEntries([...FITNESS, ...NUTRITION].map((n) => [n.id, n.q])),
+  ...Object.fromEntries([...FITNESS, ...NUTRITION, ...BODY].map((n) => [n.id, n.q])),
 };
 const SLEEP = 'HKCategoryTypeIdentifierSleepAnalysis';
 const ASLEEP = 'HKCategoryValueSleepAnalysisAsleep'; // auch AsleepCore, AsleepDeep, AsleepREM, AsleepUnspecified
@@ -91,7 +92,7 @@ export function createAggregator() {
 
     const q = QUANTITIES[r.type];
     const factor = q.factors[r.unit];
-    const value = r.value ? Number(r.value) * (factor ?? NaN) : NaN;
+    const value = r.value ? convert(Number(r.value), factor) : NaN;
     if (!Number.isFinite(value) || value < 0) { ignored++; return; }
 
     if (q.mode === 'mean') {

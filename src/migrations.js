@@ -6,6 +6,61 @@ import path from 'node:path';
 
 export const MIGRATIONS = [
   { version: 1, up: () => {} },
+  {
+    // Geräte für den automatischen Import, Verlauf der Sendungen, Trainings. Angaben zu Sitzungen, Einrichtung und letztem Backup.
+    version: 2,
+    up: (db) => {
+      const PERSON = 'person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE';
+      db.exec(`
+        CREATE TABLE import_devices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          token_hash TEXT NOT NULL UNIQUE,
+          created_at INTEGER NOT NULL,
+          rotated_at INTEGER,
+          last_used_at INTEGER,
+          ${PERSON}
+        );
+        CREATE INDEX idx_import_devices_person ON import_devices(person_id);
+        CREATE TABLE import_runs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          device_id INTEGER REFERENCES import_devices(id) ON DELETE SET NULL,
+          at INTEGER NOT NULL,
+          ok INTEGER NOT NULL,
+          added INTEGER NOT NULL DEFAULT 0,
+          changed INTEGER NOT NULL DEFAULT 0,
+          same INTEGER NOT NULL DEFAULT 0,
+          failed INTEGER NOT NULL DEFAULT 0,
+          skipped TEXT,
+          error TEXT,
+          ${PERSON}
+        );
+        CREATE INDEX idx_import_runs_person ON import_runs(person_id, at);
+        CREATE TABLE workouts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          external_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          started_at TEXT NOT NULL,
+          ended_at TEXT,
+          minutes REAL,
+          energy_kcal REAL,
+          distance_km REAL,
+          avg_hr REAL,
+          max_hr REAL,
+          device TEXT,
+          ${PERSON},
+          UNIQUE (person_id, external_id)
+        );
+        ALTER TABLE measurements ADD COLUMN device TEXT;
+        ALTER TABLE measurements ADD COLUMN raw_value TEXT;
+        ALTER TABLE sessions ADD COLUMN created_at INTEGER;
+        ALTER TABLE sessions ADD COLUMN seen_at INTEGER;
+        ALTER TABLE sessions ADD COLUMN label TEXT;
+        ALTER TABLE setup ADD COLUMN step INTEGER;
+        ALTER TABLE portal_settings ADD COLUMN backup_at INTEGER;
+      `);
+    },
+  },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1).version;
 

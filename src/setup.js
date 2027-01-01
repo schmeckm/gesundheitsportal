@@ -15,7 +15,7 @@ const firstStartFile = () => path.join(dataDir(), 'first-start.txt');
 
 const randomName = () => `admin-${Array.from({ length: 6 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join('')}`;
 
-const setupRow = () => db.prepare('SELECT completed_at FROM setup WHERE id = 1').get();
+const setupRow = () => db.prepare('SELECT completed_at, step FROM setup WHERE id = 1').get();
 
 export const setupPending = () => {
   const row = setupRow();
@@ -74,7 +74,30 @@ export function setupRoutes(app) {
   app.get('/api/setup', (req, res) => {
     if (req.account !== OWNER) return res.json({ pending: false });
     const profile = Object.fromEntries(db.prepare('SELECT key, value FROM profile').all().map((r) => [r.key, r.value]));
-    res.json({ pending: setupPending(), profile });
+    res.json({ pending: setupPending(), step: setupRow()?.step || 1, username: req.user, profile });
+  });
+
+  // Nach einer Unterbrechung geht es beim selben Schritt weiter
+  app.post('/api/setup/step', json, (req, res) => {
+    if (!ownerOnly(req, res)) return;
+    const step = Number(req.body?.step);
+    if (!setupPending() || !Number.isInteger(step) || step < 1 || step > 8) return res.status(409).json({ error: 'Die Einrichtung ist schon abgeschlossen.' });
+    db.prepare('UPDATE setup SET step = ? WHERE id = 1').run(step);
+    res.json({ step });
+  });
+
+  // Der vorgegebene Name lässt sich bei der Einrichtung durch einen eigenen ersetzen
+  app.post('/api/setup/username', json, (req, res) => {
+    if (!ownerOnly(req, res)) return;
+    if (!setupPending()) return res.status(409).json({ error: 'Die Einrichtung ist schon abgeschlossen.' });
+    const name = String(req.body?.username || '').trim().normalize('NFC');
+    if (!NAME.test(name)) return res.status(400).json({ error: 'Der Benutzername braucht 2 bis 40 Zeichen: Buchstaben, Ziffern, Punkt, Strich oder @, keine Leerzeichen.' });
+    if (db.prepare('SELECT username FROM users WHERE person_id != ?').all(OWNER).some((u) => u.username.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'Diesen Benutzernamen gibt es schon.' });
+    db.transaction(() => {
+      db.prepare('UPDATE sessions SET username = ? WHERE username = ?').run(name, req.user);
+      db.prepare('UPDATE users SET username = ? WHERE person_id = ?').run(name, OWNER);
+    })();
+    res.json({ username: name });
   });
 
   app.post('/api/setup/complete', json, (req, res) => {

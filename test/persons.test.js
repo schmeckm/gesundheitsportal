@@ -60,6 +60,11 @@ function seed(db, dir, mark, person) {
   if (has) add('vaccinations', { name: `Impfung ${mark}`, diseases: '["fsme"]', given_on: '2019-01-01', lot: mark, place: mark, quote: mark, source_label: mark });
   if (has) add('prevention', { item: 'blutdruck', done_on: person === 2 ? '2018-02-02' : '1911-11-11' });
   if (has) add('photos', { image: enc(mark) });
+  if (has) {
+    const device = add('import_devices', { name: `Gerät ${mark}`, token_hash: mark, created_at: 1 });
+    add('import_runs', { device_id: device, at: 1, ok: 0, skipped: mark, error: mark });
+    add('workouts', { external_id: mark, name: `Training ${mark}`, started_at: '2020-01-01T08:00', device: mark });
+  }
   if (has) add('goals', { metric: 'schritte', target: person === 2 ? 2222 : 1111, start_day: TODAY });
   if (has) add('emergency_card', { data: JSON.stringify({ full_name: mark, allergies: [{ name: mark, reaction: '' }] }), picks: '{}' });
   if (has) add('practices', { name: mark, email: `${mark}@praxis.example` });

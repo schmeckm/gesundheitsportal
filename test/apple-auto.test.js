@@ -29,7 +29,7 @@ test('Tageswerte mit denselben Namen und Einheiten wie beim Datei-Upload', () =>
   ));
   assert.deepEqual(r.rows.map((x) => [x.parameter, x.value, x.unit]), [
     ['Gewicht', 69.9, 'kg'], ['Aktive Energie', 100, 'kcal'], ['Ruhepuls', 58, 'Schläge/min'],
-    ['Energie (Ernährung)', 2100, 'kcal'], ['Schlaf', 7.26, 'h'], ['Eiweiss (Ernährung)', 90, 'g'],
+    ['Energie (Ernährung)', 2100, 'kcal'], ['Schlaf', 7.26, 'h'], ['Kernschlaf', 6.76, 'h'], ['Eiweiss (Ernährung)', 90, 'g'],
     ['VO₂max', 41.3, 'ml/kg/min'], ['Trainingsminuten', 34, 'min'], ['Trainingsminuten', 0, 'min'],
   ]);
   assert.deepEqual([r.ignored, r.skipped], [3, ['flights_climbed']]);

@@ -5,7 +5,8 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { db, OWNER, account, asPerson } from './db.js';
 import { costsByAccount } from './ai-costs.js';
-import { readStatus, backupReminder } from './backup-status.js';
+import { readStatus } from './backup-status.js';
+import { backupProblem } from './operations.js';
 import { onlyCarerOf } from './family.js';
 import { removeScans, scansOf } from './scans.js';
 
@@ -40,7 +41,7 @@ export function accountRoutes(app, confirmPassword) {
   // Alles für die Seite «Verwaltung». Keine Inhalte und keine Namen aus Akten.
   app.get('/api/admin', (req, res) => {
     const status = readStatus();
-    res.json({ accounts: list(), costs: costsByAccount(), backup: { last: status.lastSuccess || null, problem: backupReminder(status) } });
+    res.json({ accounts: list(), costs: costsByAccount(), backup: { last: status.lastSuccess || null, problem: backupProblem() } });
   });
 
   app.post('/api/accounts/:id/admin', json, (req, res) => {

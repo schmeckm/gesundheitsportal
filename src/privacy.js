@@ -40,6 +40,11 @@ function ways() {
       when: first ? 'Automatisch, sobald es etwas zu melden gibt.' : 'Betrifft deine eigene Akte nicht.',
     },
     {
+      name: 'Nach einer neuen Version suchen', to: 'GitHub (USA)', active: false, state: env('UPDATE_REPO') ? 'nur auf Knopfdruck eines Admins' : 'nicht eingerichtet',
+      data: ['Keine Daten aus dem Portal. GitHub sieht wie bei jedem Abruf die Internetadresse des Portals'],
+      when: 'Nur, wenn ein Admin auf «Nach neuer Version suchen» drückt.',
+    },
+    {
       name: 'Freigabe-Link', to: 'wer den Link hat', active: db.prepare('SELECT COUNT(*) AS n FROM shares WHERE revoked_at IS NULL AND expires_at > ?').get(Date.now()).n > 0,
       state: 'nur, wenn du einen erstellst',
       data: ['Die Abschnitte der Arzt-Zusammenfassung, die du auswählst, und dein Benutzername'],
@@ -62,7 +67,7 @@ export function privacyView() {
       { title: 'Was gespeichert wird', items: [
         'Was du einträgst oder hochlädst: Befunde, Messwerte, Diagnosen, Medikamente, Impfungen, Termine, Befinden, Ziele, Notfallangaben und Profil',
         'Was du importierst, zum Beispiel aus Apple Health, Yazio oder Ornament',
-        'Benutzername, letzte Anmeldung, deine Zustimmungen und ein Prüfwert deines Passworts, nicht das Passwort selbst',
+        'Benutzername, letzte Anmeldung, angemeldete Geräte mit Browser und Gerätetyp, deine Zustimmungen und ein Prüfwert deines Passworts, nicht das Passwort selbst',
         'Ein Protokoll der Änderungen und je KI-Aufruf Zeitpunkt, Zweck und Kosten, ohne Inhalt',
       ] },
       { title: 'Wo es liegt', items: [
@@ -80,10 +85,11 @@ export function privacyView() {
         'Das Löschen eines Kontos bleibt mit dem Benutzernamen im Protokoll des Admins',
         backup
           ? 'In Backups bleibt Gelöschtes länger: aufbewahrt werden 14 Tagesstände und 8 Wochenstände, also rund zwei Monate. War der Rechner länger aus, auch länger'
-          : 'Ein automatisches Backup ist zurzeit nicht eingerichtet',
+          : 'Ein automatisches Backup ist zurzeit nicht eingerichtet. In heruntergeladenen Backup-Dateien bleibt Gelöschtes, solange es die Datei gibt',
       ] },
       { title: 'Was du tun kannst', items: [
         'Einträge selbst ansehen, ändern und löschen, Befunde als PDF speichern',
+        'Unter «Meine Daten und Geräte» alles herunterladen, angemeldete Geräte abmelden oder dein Konto löschen',
         'Die Zustimmung zur KI hier jederzeit zurückziehen. Was schon gesendet wurde, lässt sich damit nicht zurückholen',
         'Für Auskunft, Berichtigung oder Löschung den Betreiber fragen',
       ] },

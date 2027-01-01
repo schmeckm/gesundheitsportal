@@ -47,7 +47,10 @@ import { profileRouter, suggestProfile } from './profile.js';
 import { initializeFirstUser, setupRoutes } from './setup.js';
 import { pairClaimRoute, pairRoutes } from './pair.js';
 import { beforeAfter, readChoice } from './before-after.js';
-import { backupReminder } from './backup-status.js';
+import { backupProblem, operationsRoutes } from './operations.js';
+import { deviceLabel, myDataRoutes } from './my-data.js';
+import { importDeviceRoutes, importRoute, storeImport } from './health-import.js';
+import { onRestart } from './restart.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
@@ -107,7 +110,7 @@ function cookieValue(req) {
 function currentUser(req) {
   const token = cookieValue(req);
   if (!token) return null;
-  return db.prepare('SELECT u.username, u.person_id, u.must_change, u.admin, u.notice_version, s.open_person, s.token_hash FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
+  return db.prepare('SELECT u.username, u.person_id, u.must_change, u.admin, u.notice_version, s.open_person, s.token_hash, s.seen_at FROM sessions s JOIN users u ON u.username = s.username WHERE s.token_hash = ? AND s.expires_at > ?')
     .get(sha256(token), Date.now()) || null;
 }
 const isAdmin = (user) => user.person_id === OWNER || !!user.admin;
@@ -172,8 +175,8 @@ app.post('/api/login', express.json({ limit: '1kb' }), async (req, res) => {
 function startSession(res, user) {
   const token = crypto.randomBytes(32).toString('base64url');
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
-  db.prepare('INSERT INTO sessions (token_hash, username, expires_at) VALUES (?, ?, ?)')
-    .run(sha256(token), user.username, Date.now() + SESSION_MS);
+  db.prepare('INSERT INTO sessions (token_hash, username, expires_at, created_at, seen_at, label) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(sha256(token), user.username, Date.now() + SESSION_MS, Date.now(), Date.now(), deviceLabel(res.req.headers['user-agent']));
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'strict',
@@ -219,20 +222,18 @@ app.post('/api/import/apple', (req, res, next) => {
     if (!(err instanceof AppleHealthError)) throw err;
     return res.status(400).json({ error: err.message });
   }
-  asPerson(OWNER, db.transaction(() => {
-    for (const r of result.rows) upsertApple.run(r.day, r.parameter, r.value, r.unit);
-    if (result.rows.length) {
-      db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES ('apple_auto_last', ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
-    }
-  }));
+  asPerson(OWNER, () => storeImport(result));
   res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
 });
+
+// Neuer Weg mit einem eigenen Schlüssel je Gerät
+importRoute(app);
 
 // Freigabe-Link für Ärztinnen und Ärzte, prüft seinen eigenen Schlüssel
 publicShare(app, () => chronology());
 
 // Diese Wege gehören zum angemeldeten Konto, auch wenn gerade die Akte einer anderen Person offen ist
-const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family|notice|privacy|setup|pair)(\/|$)/i;
+const ACCOUNT_PATHS = /^\/(password|passkeys|accounts|admin|ai-costs|ai-usage|family|notice|privacy|setup|pair|sessions|my-data)(\/|$)/i;
 
 // Alle übrigen API-Wege verlangen eine gültige Sitzung und sehen nur die Daten der offenen Akte (asPerson, siehe db.js)
 app.use('/api', (req, res, next) => {
@@ -253,6 +254,8 @@ app.use('/api', (req, res, next) => {
   req.account = user.person_id;
   req.session = user.token_hash;
   req.person = ACCOUNT_PATHS.test(req.path) ? user.person_id : open;
+  // Höchstens einmal pro Stunde schreiben, sonst arbeitet der Speicher bei jeder Anfrage
+  if (Date.now() - (user.seen_at || 0) > 3600000) db.prepare('UPDATE sessions SET seen_at = ? WHERE token_hash = ?').run(Date.now(), user.token_hash);
   inRecord(user, req.person, next);
 });
 
@@ -301,6 +304,9 @@ noticeRoutes(app);
 consentRoutes(app);
 privacyRoutes(app);
 versionRoutes(app);
+operationsRoutes(app, confirmPassword);
+myDataRoutes(app, confirmPassword);
+importDeviceRoutes(app, confirmPassword);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.
@@ -920,7 +926,7 @@ const upsertApple = db.prepare(`
   INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id)
   VALUES (?, ?, ?, ?, 'apple', person())
   ON CONFLICT(person_id, parameter, measured_on) WHERE source = 'apple'
-  DO UPDATE SET value = excluded.value, unit = excluded.unit
+  DO UPDATE SET value = excluded.value, unit = excluded.unit, device = NULL, raw_value = NULL
 `);
 
 // Stand des automatischen Wegs, für die Karte «Apple Health importieren»
@@ -1383,7 +1389,7 @@ function reminders({ checkups = true } = {}) {
   out.push(...preventionReminders());
   if (checkups) out.push(...checkupReminders());
 
-  const backup = showsOperations() && backupReminder();
+  const backup = showsOperations() && backupProblem();
   if (backup) out.push(backup);
 
   return out;
@@ -1583,7 +1589,7 @@ const server = app.listen(port, '0.0.0.0', (err) => {
 server.requestTimeout = 60 * 60 * 1000;
 
 // Docker und Anbieter halten mit SIGTERM an. Laufende Anfragen fertig beantworten, dann die Datenbank sauber schliessen.
-function stop() {
+function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   let ended = false;
@@ -1591,7 +1597,7 @@ function stop() {
     if (ended) return;
     ended = true;
     try { db.close(); } catch (err) { console.error('Datenbank nicht sauber geschlossen:', err.code || err.message); }
-    process.exit(0);
+    process.exit(code);
   };
   server.close(end);
   server.closeIdleConnections();
@@ -1599,4 +1605,5 @@ function stop() {
   server.closeAllConnections();
   setTimeout(end, 8000); // Docker wartet 10 Sekunden
 }
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, stop);
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => stop());
+onRestart(stop);
