@@ -41,15 +41,20 @@ test('Band gilt je Befund bis zur Mitte zum nächsten Messpunkt', () => {
 });
 
 test('Gruppen: Favoriten stehen nur oben, Suche ignoriert Gross- und Kleinschreibung', () => {
-  const list = [{ parameter: 'TSH' }, { parameter: 'Ferritin' }, { parameter: 'Schritte', daily: true }, { parameter: 'Blutdruck systolisch' }];
+  const list = [
+    { parameter: 'TSH', gruppe: 'Hormone' }, { parameter: 'Ferritin', gruppe: 'Blut' }, { parameter: 'Vitamin D', gruppe: 'Vitamine und Mineralstoffe' },
+    { parameter: 'Fantasiewert', gruppe: 'Weitere Biomarker' }, { parameter: 'Schritte', daily: true }, { parameter: 'Blutdruck systolisch' },
+  ];
   const names = (g) => g.map((x) => [x.title, x.items.map((s) => s.parameter)]);
   assert.deepEqual(names(groupSeries(list, ['TSH'])), [
-    ['Favoriten', ['TSH']], ['Vitalzeichen und Aktivität', ['Schritte', 'Blutdruck systolisch']], ['Laborwerte', ['Ferritin']]]);
-  assert.deepEqual(names(groupSeries(list, [], 'ferr')), [['Laborwerte', ['Ferritin']]]);
+    ['Favoriten', ['TSH']], ['Vitalzeichen und Aktivität', ['Schritte', 'Blutdruck systolisch']],
+    ['Blut', ['Ferritin']], ['Vitamine und Mineralstoffe', ['Vitamin D']], ['Weitere Biomarker', ['Fantasiewert']],
+  ]);
+  assert.deepEqual(names(groupSeries(list, [], 'ferr')), [['Blut', ['Ferritin']]]);
 });
 
 test('Auswahl: Vitalwerte, Laborwerte, Ernährung und Favoriten', () => {
-  const list = [{ parameter: 'TSH' }, { parameter: 'Schritte', daily: true }, { parameter: 'Fett (Ernährung)', daily: true }];
+  const list = [{ parameter: 'TSH', gruppe: 'Hormone' }, { parameter: 'Schritte', daily: true }, { parameter: 'Fett (Ernährung)', daily: true }];
   const names = (filter) => groupSeries(list, ['TSH'], '', filter).flatMap((g) => g.items.map((s) => s.parameter));
   assert.deepEqual(names('alle'), ['TSH', 'Schritte', 'Fett (Ernährung)']);
   assert.deepEqual(['favoriten', 'vital', 'labor', 'ernaehrung'].map(names), [['TSH'], ['Schritte'], ['TSH'], ['Fett (Ernährung)']]);

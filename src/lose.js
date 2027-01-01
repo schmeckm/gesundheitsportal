@@ -179,6 +179,10 @@ export function loseView() {
     goal: lose ? { start_value: goal.start_value, target: goal.target, start_day: goal.start_day } : null,
     gewichtsziel: goal ? { start_value: goal.start_value, target: goal.target } : null,
     weight: latestWeight(),
+    profile: (() => {
+      const p = Object.fromEntries(db.prepare('SELECT key, value FROM profile').all().map((r) => [r.key, r.value]));
+      return { height_cm: p.height_cm ? Number(p.height_cm) : null, birth_date: p.birth_date || null, sex: p.sex || null };
+    })(),
     bands,
     last: last && { day: last.day, values },
     status: last ? dayStatus(values, bands) : [],

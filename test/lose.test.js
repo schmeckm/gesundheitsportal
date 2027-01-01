@@ -76,6 +76,9 @@ test('Über die Schnittstelle: Bandbreite, Teller nur beim Abnehmen, zwei Person
   assert.equal(empty.lose, false);
   assert.equal(empty.plate, null);
   assert.equal(empty.weight, null);
+  assert.deepEqual(empty.profile, { height_cm: null, birth_date: null, sex: null });
+  db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES ('height_cm', '180', 1), ('birth_date', '1990-01-01', 1), ('sex', 'männlich', 1)").run();
+  assert.deepEqual((await call('GET', '/nutrition')).profile, { height_cm: 180, birth_date: '1990-01-01', sex: 'männlich' });
   assert.deepEqual(empty.days, [{ day: '2026-03-01', values: { 'Energie (Ernährung)': 1800, 'Eiweiss (Ernährung)': 90, 'Kohlenhydrate (Ernährung)': 180, 'Fett (Ernährung)': 60 } }]);
 
   const saved = await call('PUT', '/nutrition/bands', { bands: [
@@ -101,6 +104,7 @@ test('Über die Schnittstelle: Bandbreite, Teller nur beim Abnehmen, zwei Person
   assert.equal(other.lose, false);
   assert.deepEqual(other.bands, []);
   assert.deepEqual(other.days, []);
+  assert.deepEqual(other.profile, { height_cm: null, birth_date: null, sex: null });
   assert.equal((await call('POST', '/lose-tips', {})).code, 400);
   who = 1;
   assert.equal((await call('GET', '/nutrition')).bands.length, 4);

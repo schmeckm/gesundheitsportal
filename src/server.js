@@ -58,6 +58,7 @@ import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
+import { labGroup, withLabGroups } from './organs.js';
 import { findKnowledge } from './knowledge/index.js';
 import { buildPhenoAge, FORMULA, MARKERS, MIN_AGE } from './phenoage.js';
 import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from './thyroid.js';
@@ -792,7 +793,8 @@ app.get('/api/trends', (req, res) => {
   const weights = vitals.filter(isWeight).map((v) => ({ measured_on: v.at.slice(0, 10), parameter: v.name, value: v.value, unit: v.unit, lab: 'Von Hand', source: 'manuell' }));
   const { daily, rest } = splitDaily([...rows, ...weights]);
   const single = buildSeries(rest);
-  const series = applyBands(addVitals([...daily, ...single.series], vitals.filter((v) => !isWeight(v))))
+  const labs = single.series.map((s) => ({ ...s, gruppe: labGroup(s.parameter) }));
+  const series = applyBands(addVitals([...daily, ...labs], vitals.filter((v) => !isWeight(v))))
     .sort((a, b) => a.parameter.localeCompare(b.parameter, 'de'));
   const bmi = bmiSeries(series, height);
   res.json({
@@ -1595,7 +1597,7 @@ function chronology() {
     erstellt: new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich' }),
     tag: zurichToday(),
     fragen: openQuestions(),
-    laborwerte: labor.series,
+    laborwerte: withLabGroups(labor.series),
     labor_ohne_datum: labor.undated.length,
     // Qualitative Angaben wie «negativ» gehören in den Befund, nicht in die Arzt-Zusammenfassung.
     labor_ohne_zahl: [],

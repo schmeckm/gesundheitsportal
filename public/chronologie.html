@@ -162,13 +162,21 @@ function linie(points) {
 function labor(c) {
   const hinweise = [];
   if (c.labor_ohne_datum) hinweise.push(`${c.labor_ohne_datum} ${c.labor_ohne_datum === 1 ? 'Wert' : 'Werte'} ohne gültiges Datum ${c.labor_ohne_datum === 1 ? 'fehlt' : 'fehlen'} hier.`);
-  const zeilen = c.laborwerte.map((s) => {
+  const zeile = (s) => {
     const letzte = s.points.slice(-MESSUNGEN).reverse();
     return `<tr><td><b>${esc(s.parameter)}</b>${s.unit ? `<br>${esc(s.unit)}` : ''}</td><td>${bereich(letzte[0])}</td><td>${linie(s.points)}</td>
       <td>${letzte.map((p) => `<span class="messung"><span class="datum">${datum(p.day)}</span> <span${p.out ? ' class="warn"' : ''}>${p.sign ? `${esc(p.sign)} ` : ''}${zahl(p.value)}</span></span>`).join(' ')}${s.points.length > MESSUNGEN ? `<span class="meta">insgesamt ${s.points.length}</span>` : ''}</td></tr>`;
-  });
-  if (zeilen.length) hinweise.unshift(`Neueste Messung zuerst, höchstens ${MESSUNGEN} pro Wert. <span class="nurbreit">Die Linie zeigt alle Messungen. </span>Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`);
-  return (zeilen.length ? `<table class="labor"><thead><tr><th>Wert</th><th>Referenz</th><th>Verlauf</th><th>Messungen</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>` : leer('Keine Laborwerte erfasst.'))
+  };
+  const gruppen = [];
+  for (const s of c.laborwerte) {
+    const title = s.gruppe || 'Weitere Biomarker';
+    const last = gruppen[gruppen.length - 1];
+    if (last && last.title === title) last.items.push(s);
+    else gruppen.push({ title, items: [s] });
+  }
+  if (c.laborwerte.length) hinweise.unshift(`Neueste Messung zuerst, höchstens ${MESSUNGEN} pro Wert. <span class="nurbreit">Die Linie zeigt alle Messungen. </span>Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`);
+  const tabellen = gruppen.map((g) => `<h3>${esc(g.title)}</h3><table class="labor"><thead><tr><th>Wert</th><th>Referenz</th><th>Verlauf</th><th>Messungen</th></tr></thead><tbody>${g.items.map(zeile).join('')}</tbody></table>`).join('');
+  return (tabellen || leer('Keine Laborwerte erfasst.'))
     + (hinweise.length ? `<p class="meta">${hinweise.join(' ')}</p>` : '');
 }
 

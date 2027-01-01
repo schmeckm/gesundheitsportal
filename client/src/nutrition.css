@@ -23,6 +23,7 @@
 .protein-calc { margin: 0 0 12px; }
 .protein-calc .row { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .protein-calc .field { min-width: 180px; flex: 1; }
+.share-sum { margin: 0 0 8px; }
 .band-lauf { margin: 12px 0; }
 .band-lauf-tage { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
 .band-tag { width: 14px; height: 14px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--line); cursor: pointer; }

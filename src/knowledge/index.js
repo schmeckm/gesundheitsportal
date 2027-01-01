@@ -51,7 +51,7 @@ export const KNOWLEDGE = [
     what: 'Eiweiss aus der Ernährung ist die Tagessumme aus der Ernährungs-App. Eiweiss braucht der Körper unter anderem für Muskeln und Gewebe. Beim Abnehmen achten viele darauf, genug davon zu essen.',
     high: 'Mehr Eiweiss als die eigene Obergrenze ist nicht automatisch schädlich, kann aber die übrige Aufteilung verschieben. Was für dich gilt, klärst du ärztlich.',
     low: 'Weniger Eiweiss als die eigene Untergrenze heisst: an diesem Tag kam weniger zusammen, als du dir vorgenommen hast. Tage ohne Eintrag zählen nicht als 0.',
-    note: 'Dieser Wert ist nicht das Eiweiss im Blut. Die Bandbreite und der Soll-Anteil setzt du selbst, rechnest die Untergrenze aus Gewicht und gewähltem Faktor oder übernimmst eine Vorgabe aus der Praxis.',
+    note: 'Dieser Wert ist nicht das Eiweiss im Blut. Die Bandbreite und der Soll-Anteil setzt du selbst, übernimmst die Richtwerte aus Gewicht, Ziel und Aktivität oder eine Vorgabe aus der Praxis.',
     source: { name: 'MedlinePlus, Eiweiss in der Ernährung (englisch)', url: 'https://medlineplus.gov/dietaryproteins.html' },
   },
   {
@@ -61,7 +61,7 @@ export const KNOWLEDGE = [
     what: 'Kohlenhydrate aus der Ernährung sind die Tagessumme aus der Ernährungs-App. Sie liefern Energie, unter anderem aus Brot, Früchten und Zucker.',
     high: 'Mehr Kohlenhydrate als die eigene Obergrenze verschiebt oft die Aufteilung auf dem Teller. Ob das für dich passt, klärst du in der Praxis.',
     low: 'Weniger Kohlenhydrate als die eigene Untergrenze heisst: der Tag lag unter deiner Bandbreite.',
-    note: 'Zucker ist in den Kohlenhydraten schon enthalten. Die Bandbreite setzt du selbst.',
+    note: 'Zucker ist in den Kohlenhydraten schon enthalten. Die Bandbreite setzt du selbst oder übernimmst die Richtwerte aus Gewicht, Ziel und Aktivität.',
     source: { name: 'MedlinePlus, Kohlenhydrate (englisch)', url: 'https://medlineplus.gov/carbohydrates.html' },
   },
   {
@@ -91,7 +91,7 @@ export const KNOWLEDGE = [
     what: 'Fett aus der Ernährung ist die Tagessumme aus der Ernährungs-App. Fett liefert viel Energie und gehört zur Aufteilung auf dem Teller.',
     high: 'Mehr Fett als die eigene Obergrenze verschiebt oft die Aufteilung. Ob das für dich passt, klärst du in der Praxis.',
     low: 'Weniger Fett als die eigene Untergrenze heisst: der Tag lag unter deiner Bandbreite.',
-    note: 'Dieser Wert ist nicht das Blutfett. Die Bandbreite und der Soll-Anteil setzt du selbst.',
+    note: 'Dieser Wert ist nicht das Blutfett. Die Bandbreite und der Soll-Anteil setzt du selbst oder übernimmst die Richtwerte aus Gewicht, Ziel und Aktivität.',
     source: { name: 'MedlinePlus, Fett in der Ernährung (englisch)', url: 'https://medlineplus.gov/dietaryfats.html' },
   },
 ];

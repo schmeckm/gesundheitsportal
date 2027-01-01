@@ -53,6 +53,7 @@ test('Arzttermin: Fragen verwalten, Zusammenfassung mit Verlauf und Medikamenten
   const c = await summary();
   // Apple-Tageswerte gehören nicht zu den Laborwerten
   assert.deepEqual(c.laborwerte.map((s) => s.parameter), ['Testwert']);
+  assert.equal(c.laborwerte[0].gruppe, 'Weitere Biomarker');
   assert.deepEqual(c.laborwerte[0].points.map((p) => [p.day, p.sign, p.value, p.out]), [['2020-01-01', '<', 1, false], ['2020-02-01', undefined, 5, true]]);
   assert.equal(c.labor_ohne_datum, 1);
   assert.deepEqual(c.labor_ohne_zahl, []);

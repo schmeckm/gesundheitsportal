@@ -170,20 +170,32 @@ class Writer {
   }
 }
 
+function labRow(s) {
+  const last = s.points.slice(-MEASUREMENTS).reverse();
+  return [
+    [{ text: s.parameter, bold: true }, ...(s.unit ? [{ text: s.unit, color: MUTED }] : [])],
+    range(last[0]),
+    s.points.length > 1 ? { points: s.points } : '',
+    [...last.map((p) => ({ text: `${date(p.day)}  ${p.out ? '⚠ ' : ''}${p.sign ? `${p.sign} ` : ''}${num(p.value)}`, color: p.out ? WARN : INK })),
+      ...(s.points.length > MEASUREMENTS ? [{ text: `insgesamt ${s.points.length}`, color: MUTED }] : [])],
+  ];
+}
+
 function labValues(w, c) {
   if (!c.laborwerte.length) w.text('Keine Laborwerte erfasst.', { color: MUTED });
   if (c.laborwerte.length) {
     w.text(`Neueste Messung zuerst, höchstens ${MEASUREMENTS} pro Wert. Die Linie zeigt alle Messungen. Der Referenzbereich gehört zur neuesten Messung, ⚠ richtet sich nach dem Bereich des jeweiligen Befunds.`, { size: 8, color: MUTED });
-    w.table([['Wert', 26], ['Referenz', 20], ['Verlauf', 20], ['Messungen', 34]], c.laborwerte.map((s) => {
-      const last = s.points.slice(-MEASUREMENTS).reverse();
-      return [
-        [{ text: s.parameter, bold: true }, ...(s.unit ? [{ text: s.unit, color: MUTED }] : [])],
-        range(last[0]),
-        s.points.length > 1 ? { points: s.points } : '',
-        [...last.map((p) => ({ text: `${date(p.day)}  ${p.out ? '⚠ ' : ''}${p.sign ? `${p.sign} ` : ''}${num(p.value)}`, color: p.out ? WARN : INK })),
-          ...(s.points.length > MEASUREMENTS ? [{ text: `insgesamt ${s.points.length}`, color: MUTED }] : [])],
-      ];
-    }));
+    const gruppen = [];
+    for (const s of c.laborwerte) {
+      const title = s.gruppe || 'Weitere Biomarker';
+      const last = gruppen[gruppen.length - 1];
+      if (last && last.title === title) last.items.push(s);
+      else gruppen.push({ title, items: [s] });
+    }
+    for (const g of gruppen) {
+      w.heading(g.title, 10);
+      w.table([['Wert', 26], ['Referenz', 20], ['Verlauf', 20], ['Messungen', 34]], g.items.map(labRow));
+    }
   }
   if (c.labor_ohne_datum) w.text(c.labor_ohne_datum === 1 ? '1 Wert ohne gültiges Datum fehlt hier.' : `${c.labor_ohne_datum} Werte ohne gültiges Datum fehlen hier.`, { size: 8, color: MUTED });
 }
