@@ -50,5 +50,5 @@ CMD []
 
 # Ohne --target, etwa bei Railway, muss die letzte Stufe das Portal sein.
 # Compose bleibt bei target: portal und target: backup.
-FROM portal
+FROM portal AS railway
 CMD ["node", "src/server.js"]
