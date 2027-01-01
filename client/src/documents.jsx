@@ -13,6 +13,10 @@ const STATUS = {
   done: ['übernommen', CheckCheck],
   error: ['nicht erkannt', Ban],
 };
+export function Status({ doc }) {
+  const [label, Icon] = STATUS[doc.status] || [doc.status, Ban];
+  return <span className={`doc-state small ${doc.status}`}><Icon size={15} aria-hidden="true" /> {label}</span>;
+}
 const toggled = (set, id) => {
   const next = new Set(set);
   next.has(id) ? next.delete(id) : next.add(id);
@@ -79,27 +83,24 @@ export function DokumentListe({ docs, onOpen, onDelete, onReadAgain, reading, on
 
       {shown.length ? (
         <ul className="doc-list">
-          {shown.map((d) => {
-            const [label, Icon] = STATUS[d.status] || [d.status, Ban];
-            return (
-              <li key={d.id} className={`doc-card${selected.has(d.id) ? ' on' : ''}`}>
-                <button className="doc-open" onClick={() => onOpen(d)}>
-                  <Vorschau doc={d} />
-                  <span className="doc-text">
-                    <span className="doc-date">{fmtDate(d.doc_date)}</span>
-                    <span className="doc-title">{docTitle(d)}</span>
-                    <span className="muted small">{[d.first_parameter ? d.doc_type : d.filename, d.provider, `hochgeladen ${uploadDay(d.created_at)}`].filter(Boolean).join(' · ')}</span>
-                    <span className={`doc-state small ${d.status}`}><Icon size={15} aria-hidden="true" /> {label}</span>
-                  </span>
-                </button>
-                <span className="doc-side">
-                  <label className="doc-pick"><input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selected.has(d.id)} onChange={() => setSelected(toggled(selected, d.id))} /></label>
-                  <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => onDelete([d])}><Trash2 size={16} /></button>
+          {shown.map((d) => (
+            <li key={d.id} className={`doc-card${selected.has(d.id) ? ' on' : ''}`}>
+              <button className="doc-open" onClick={() => onOpen(d)}>
+                <Vorschau doc={d} />
+                <span className="doc-text">
+                  <span className="doc-date">{fmtDate(d.doc_date)}</span>
+                  <span className="doc-title">{docTitle(d)}</span>
+                  <span className="muted small">{[d.first_parameter ? d.doc_type : d.filename, d.provider, `hochgeladen ${uploadDay(d.created_at)}`].filter(Boolean).join(' · ')}</span>
+                  <Status doc={d} />
                 </span>
-                {d.status === 'error' && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><RotateCw size={15} /> Nochmal einlesen</button>}
-              </li>
-            );
-          })}
+              </button>
+              <span className="doc-side">
+                <label className="doc-pick"><input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selected.has(d.id)} onChange={() => setSelected(toggled(selected, d.id))} /></label>
+                <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => onDelete([d])}><Trash2 size={16} /></button>
+              </span>
+              {d.status === 'error' && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><RotateCw size={15} /> Nochmal einlesen</button>}
+            </li>
+          ))}
         </ul>
       ) : <p className="muted">Keine Dokumente mit diesem Status</p>}
 

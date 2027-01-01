@@ -7,7 +7,7 @@ import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { EigenesPasswort } from './accounts.jsx';
 import { Chat, Einnahme, Auswertung } from './cards-a.jsx';
-import { Pruefen, ZuPruefen } from './review.jsx';
+import { Pruefen } from './review.jsx';
 import { GmailImport, cameFromGoogle } from './gmail.jsx';
 import { OrnamentVorschau } from './ornament.jsx';
 import { Verlaeufe } from './trends.jsx';
@@ -17,6 +17,7 @@ import { Schilddruese } from './thyroid.jsx';
 import { FORMS, Hinzufuegen } from './add.jsx';
 import { applyTheme, savedTheme } from './theme.js';
 import { Gesamtstatus } from './status.jsx';
+import { LetzteDokumente, ToDo } from './home.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente, Aenderungen } from './cards-b.jsx';
 
@@ -32,6 +33,7 @@ export default function App() {
   const [review, setReview] = useState(null); // Befund, mit dem die Prüfung beginnt
   const [gmail, setGmail] = useState(cameFromGoogle); // nach der Google-Anmeldung gleich wieder offen
   const [ornament, setOrnament] = useState(false); // Vorschau eines Ornament-Exports
+  const [plan, setPlan] = useState(0); // To-do «Nächste Kontrolle planen» öffnet das Formular in der Terminkarte
   const [theme, setTheme] = useState(savedTheme);
   const docsKey = `${refresh}-${docs}`;
   const setUser = (me) => { setPerson(me?.person ?? null); setUserState(me); };
@@ -78,8 +80,9 @@ export default function App() {
     '/': () => (
       <>
         <Gesamtstatus refreshKey={refresh} />
-        <ZuPruefen card refreshKey={docsKey} onReview={setReview} onOrnament={() => setOrnament(true)} />
-        <Erinnerungen refreshKey={refresh} onChange={bump} />
+        <LetzteDokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
+        <ToDo refreshKey={docsKey} onChange={bump} onReview={setReview} onOrnament={() => setOrnament(true)} onPlan={() => setPlan((n) => n + 1)} />
+        <Erinnerungen refreshKey={refresh} onChange={bump} plan={plan} />
         <Arzttermin />
         <Koerper key={refresh} />
       </>
