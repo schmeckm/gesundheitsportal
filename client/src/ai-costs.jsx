@@ -6,11 +6,11 @@ import './accounts.css';
 import './ai-costs.css';
 
 const PURPOSE = { befund: 'Befunde auslesen', chat: 'Dr. Assistant', erklaerung: 'Erklärungen zu Werten', empfehlung: 'Empfehlungen' };
-const usd = (n) => (n > 0 && n < 0.01 ? 'unter USD 0.01' : `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+export const usd = (n) => (n > 0 && n < 0.01 ? 'unter USD 0.01' : `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const monthName = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
 const calls = (n) => `${n.toLocaleString('de-CH')} ${n === 1 ? 'Aufruf' : 'Aufrufe'}`;
 
-// ---- KI-Kosten und Grenze pro Monat (nur die Person, die das Portal eingerichtet hat) ----
+// ---- KI-Kosten und Grenze pro Monat (nur Admins) ----
 export function KiKosten({ onClose }) {
   const ref = useRef(null);
   const [data, setData] = useState(null);
@@ -81,7 +81,7 @@ export function KiKosten({ onClose }) {
             </details>
           )}
           {data.unknown.length > 0 && <p className="small">Für {data.unknown.join(', ')} kennt das Portal keinen Preis und rechnet vorsichtshalber mit einem hohen.</p>}
-          <p className="small muted">Schätzung aus dem gemeldeten Verbrauch und den Preisen vom {fmtDate(data.prices_as_of)}, ohne Steuern. Gezählt seit {fmtDate(data.since)}, alle Konten zusammen und ohne Inhalte. Verbindlich ist die Abrechnung in der <a className="link" href="https://platform.claude.com/" target="_blank" rel="noreferrer">Claude Console</a>.</p>
+          <p className="small muted">Schätzung aus dem gemeldeten Verbrauch und den Preisen vom {fmtDate(data.prices_as_of)}, ohne Steuern. Gezählt seit {fmtDate(data.since)}, alle Konten zusammen und ohne Inhalte. Die Summe je Konto steht unter «Verwaltung». Verbindlich ist die Abrechnung in der <a className="link" href="https://platform.claude.com/" target="_blank" rel="noreferrer">Claude Console</a>.</p>
         </>
       )}
     </dialog>

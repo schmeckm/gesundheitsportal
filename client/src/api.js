@@ -7,7 +7,7 @@ export class ApiError extends Error {
   }
 }
 
-// Kennung der angemeldeten Person. Der Server lehnt ab, wenn der Browser inzwischen ein anderes Konto benutzt.
+// Kennung der offenen Akte. Der Server lehnt ab, wenn in diesem Browser inzwischen ein anderes Konto oder eine andere Akte offen ist.
 let person = null;
 export const setPerson = (id) => { person = id; };
 
@@ -26,6 +26,7 @@ export async function api(path, opts = {}) {
   } catch {
     data = text;
   }
+  if (res.status === 409 && data?.record_changed) window.dispatchEvent(new Event('record-changed'));
   if (!res.ok) throw new ApiError(res.status, (data && data.error) || `Fehler ${res.status}`, data);
   return data;
 }

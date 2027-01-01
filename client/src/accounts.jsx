@@ -1,19 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { KeyRound, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { api, post } from './api.js';
+import { usd } from './ai-costs.jsx';
 import './accounts.css';
+import './family.css';
 
-// ---- Konten verwalten (nur die Person, die das Portal eingerichtet hat) ----
-export function Konten({ onClose }) {
+const when = (ms) => (ms ? new Date(ms).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) : null);
+
+// ---- Verwaltung (nur Admins): Konten, letzte Anmeldung, KI-Kosten je Konto, Stand des Backups. Keine Inhalte aus Akten. ----
+export function Verwaltung({ me, onCosts, onClose }) {
   const ref = useRef(null);
-  const [list, setList] = useState(null);
+  const [data, setData] = useState(null);
+  const list = data?.accounts;
   const [name, setName] = useState('');
   const [fresh, setFresh] = useState(null); // { username, password } nach dem Anlegen oder Zurücksetzen
-  const [ask, setAsk] = useState(null); // { what: 'reset' | 'delete', user }
+  const [ask, setAsk] = useState(null); // { what: 'reset' | 'delete' | 'admin', user }
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { ref.current.showModal(); api('/api/accounts').then(setList).catch((e) => setError(e.message)); }, []);
+  useEffect(() => { ref.current.showModal(); api('/api/admin').then(setData).catch((e) => setError(e.message)); }, []);
 
   async function run(call, done) {
     setBusy(true);
@@ -21,7 +26,7 @@ export function Konten({ onClose }) {
     setStatus('');
     try {
       const r = await call;
-      setList(r.accounts);
+      setData((d) => ({ ...d, accounts: r.accounts }));
       setFresh(r.password ? r : null);
       setAsk(null);
       done?.(r);
@@ -32,13 +37,23 @@ export function Konten({ onClose }) {
     }
   }
 
+  const costOf = (id) => data.costs.by.find((c) => c.id === id)?.cost || 0;
+  const rest = data ? data.costs.by.filter((c) => !list.some((u) => u.id === c.id)).reduce((n, c) => n + c.cost, 0) : 0;
+  const texts = {
+    delete: (u) => [`Konto «${u.username}» mit allen Befunden, Werten und Einträgen endgültig löschen? In älteren Backups bleiben die Daten, bis diese ablaufen.`, 'Endgültig löschen'],
+    reset: (u) => [`«${u.username}» bekommt ein neues Startpasswort und wird überall abgemeldet, Passkeys werden entfernt. Die Daten bleiben.`, 'Zurücksetzen'],
+    admin: (u) => (u.admin
+      ? [`«${u.username}» kann danach keine Konten mehr verwalten.`, 'Admin-Rechte entziehen']
+      : [`«${u.username}» kann dann Konten anlegen, löschen und Passwörter zurücksetzen, auch deines. Akten sieht die Person dadurch nicht. Mit einem zurückgesetzten Passwort könnte sie sich aber in dem Konto anmelden, das würdest du bemerken, weil deines nicht mehr gilt. Wähle nur jemanden, dem du vertraust.`, 'Zum Admin machen']),
+  };
+
   return (
-    <dialog ref={ref} className="dialog accounts" aria-labelledby="konten-titel" onClose={onClose}>
+    <dialog ref={ref} className="dialog accounts admin" aria-labelledby="konten-titel" onClose={onClose}>
       <div className="accounts-head">
-        <h3 id="konten-titel"><Users size={17} /> Konten</h3>
+        <h3 id="konten-titel"><ShieldCheck size={17} /> Verwaltung</h3>
         <button className="icon-btn" aria-label="Schliessen" onClick={() => ref.current.close()}><X size={18} /></button>
       </div>
-      <p className="small muted">Jedes Konto hat eine eigene, leere Akte. Niemand sieht im Portal die Daten eines anderen Kontos, auch du nicht. Wer Zugriff auf diesen Rechner und das Backup hat, kann die Datenbank aber lesen.</p>
+      <p className="small muted">Jedes Konto hat eine eigene Akte. Hier stehen keine Inhalte daraus, und auch als Admin siehst du fremde Akten nur, wenn die Person es unter «Familie» erlaubt. Wer Zugriff auf diesen Rechner und das Backup hat, kann die Datenbank aber lesen.</p>
       {error && <div className="alert" role="alert">{error}</div>}
       <div role="status">
         {status && <p className="small">{status}</p>}
@@ -51,15 +66,35 @@ export function Konten({ onClose }) {
         )}
       </div>
 
+      {data && (
+        <div className="admin-state">
+          <div>
+            <p><b>Backup</b></p>
+            {data.backup.last && <p className="small">Zuletzt am {when(data.backup.last)}</p>}
+            <p className={`small${data.backup.problem ? ' problem' : ''}`}>{data.backup.problem || 'In Ordnung'}</p>
+          </div>
+          <div>
+            <p><b>KI-Kosten diesen Monat</b></p>
+            <p className="small">{usd(data.costs.spent)} geschätzt{data.costs.limit != null && `, Grenze ${usd(data.costs.limit)}`}{rest > 0 && `, davon ${usd(rest)} ohne Zuordnung`}</p>
+            <button className="link-btn" onClick={onCosts}>Einzelheiten und Grenze</button>
+          </div>
+        </div>
+      )}
+
+      <h4>Konten</h4>
       <ul className="accounts-list">
         {list?.map((u) => (
           <li key={u.id}>
             <div className="accounts-row">
-              <span><b>{u.username}</b>{u.owner && ' (du)'}{u.must_change && <span className="muted small"> · hat noch kein eigenes Passwort</span>}</span>
-              {!u.owner && (
+              <span>
+                <b>{u.username}</b>{u.id === me.account && ' (du)'}{u.admin && <span className="muted small"> · Admin</span>}<br />
+                <span className="muted small">{u.last_login_at ? `Letzte Anmeldung ${when(u.last_login_at)}` : 'Letzte Anmeldung nicht bekannt'} · KI {usd(costOf(u.id))}{u.must_change && ' · hat noch kein eigenes Passwort'}</span>
+              </span>
+              {u.id !== me.account && (
                 <span className="accounts-actions">
+                  {me.owner && <button className="btn" onClick={() => { setError(''); setAsk({ what: 'admin', user: u }); }} aria-label={u.admin ? `${u.username} die Admin-Rechte entziehen` : `${u.username} zum Admin machen`}>{u.admin ? 'Kein Admin mehr' : 'Zum Admin'}</button>}
                   <button className="btn" onClick={() => { setError(''); setAsk({ what: 'reset', user: u }); }} aria-label={`Passwort von ${u.username} zurücksetzen`}><KeyRound size={15} /> Zurücksetzen</button>
-                  <button className="icon-btn" onClick={() => { setError(''); setAsk({ what: 'delete', user: u }); }} title="Löschen" aria-label={`Konto ${u.username} löschen`}><Trash2 size={16} /></button>
+                  {!u.owner && (me.owner || !u.admin) && <button className="icon-btn" onClick={() => { setError(''); setAsk({ what: 'delete', user: u }); }} title="Löschen" aria-label={`Konto ${u.username} löschen`}><Trash2 size={16} /></button>}
                 </span>
               )}
             </div>
@@ -67,12 +102,10 @@ export function Konten({ onClose }) {
               <Bestaetigen
                 key={ask.what}
                 danger={ask.what === 'delete'}
-                text={ask.what === 'delete'
-                  ? `Konto «${u.username}» mit allen Befunden, Werten und Einträgen endgültig löschen? In älteren Backups bleiben die Daten, bis diese ablaufen.`
-                  : `«${u.username}» bekommt ein neues Startpasswort und wird überall abgemeldet, Passkeys werden entfernt. Die Daten bleiben.`}
-                label={ask.what === 'delete' ? 'Endgültig löschen' : 'Zurücksetzen'}
+                text={texts[ask.what](u)[0]}
+                label={texts[ask.what](u)[1]}
                 busy={busy}
-                onOk={(password) => run(post(`/api/accounts/${u.id}/${ask.what}`, { password }), (r) => {
+                onOk={(password) => run(post(`/api/accounts/${u.id}/${ask.what}`, { password, ...(ask.what === 'admin' && { admin: !u.admin }) }), (r) => {
                   if (ask.what === 'delete') setStatus(`Konto «${u.username}» gelöscht.${r.left ? ` ${r.left} Scans liessen sich nicht löschen, siehe Server-Log.` : ''}`);
                 })}
                 onCancel={() => setAsk(null)}
@@ -86,7 +119,7 @@ export function Konten({ onClose }) {
         <input className="input grow" aria-label="Benutzername für das neue Konto" placeholder="Benutzername" autoComplete="off" autoCapitalize="none" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn primary" disabled={busy || !name.trim()}><UserPlus size={15} /> Konto anlegen</button>
       </form>
-      <p className="small muted">Befunde lesen und Fragen an den Dr. Assistant laufen für alle Konten über deinen Anthropic-Schlüssel und kosten dein Guthaben. Telegram-Hinweise und der automatische Apple-Import gelten nur für dich.</p>
+      <p className="small muted">Befunde lesen und Fragen an den Dr. Assistant laufen für alle Konten über denselben Anthropic-Schlüssel und dasselbe Guthaben. Telegram-Hinweise und der automatische Apple-Import gelten nur für das erste Konto.</p>
     </dialog>
   );
 }

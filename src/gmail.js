@@ -1,7 +1,7 @@
 // Gmail: Befunde importieren (nur lesen) und Berichte an Praxen senden (practices.js). Beides braucht eine eigene Erlaubnis. Zugangsdaten verschlüsselt in der Datenbank.
 import express from 'express';
 import crypto from 'node:crypto';
-import { db } from './db.js';
+import { db, account, asPerson } from './db.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 
 const READ = 'https://www.googleapis.com/auth/gmail.readonly';
@@ -22,9 +22,13 @@ export class GmailError extends Error {
   }
 }
 
-// ---- Zugangsdaten der angemeldeten Person: { client_id, client_secret, refresh_token, email, expired, scopes } ----
+// Das Postfach gehört immer zum angemeldeten Konto, auch wenn gerade die Akte einer anderen Person offen ist.
+// So sieht niemand fremde Mails, und ein Befund aus dem eigenen Postfach lässt sich in der Akte des Kindes ablegen.
+const mine = (fn) => asPerson(account().id, fn);
+
+// ---- Zugangsdaten des angemeldeten Kontos: { client_id, client_secret, refresh_token, email, expired, scopes } ----
 function load() {
-  const row = db.prepare('SELECT data FROM gmail_account').get();
+  const row = mine(() => db.prepare('SELECT data FROM gmail_account').get());
   if (!row) return {};
   try {
     return JSON.parse(decrypt(row.data).toString('utf8'));
@@ -33,14 +37,14 @@ function load() {
   }
 }
 function save(data) {
-  db.prepare('INSERT INTO main.gmail_account (data, person_id) VALUES (?, person()) ON CONFLICT(person_id) DO UPDATE SET data = excluded.data')
-    .run(encrypt(Buffer.from(JSON.stringify(data))));
+  mine(() => db.prepare('INSERT INTO main.gmail_account (data, person_id) VALUES (?, person()) ON CONFLICT(person_id) DO UPDATE SET data = excluded.data')
+    .run(encrypt(Buffer.from(JSON.stringify(data)))));
 }
 // Verbindungen aus der Zeit vor dem Versand haben keine scopes und durften nur lesen
 const allowed = (acc, scope) => !!acc.refresh_token && (acc.scopes || [READ]).includes(scope);
-const log = (field) => db.prepare("INSERT INTO main.audit_log (entity, parameter, field, source, person_id) VALUES ('gmail', 'Gmail', ?, 'manuell', person())").run(field);
+const log = (field) => mine(() => db.prepare("INSERT INTO main.audit_log (entity, parameter, field, source, person_id) VALUES ('gmail', 'Gmail', ?, 'manuell', person())").run(field));
 
-// user ist ab hier die Personen-Kennung. Zugriffstoken gelten rund eine Stunde und bleiben nur im Arbeitsspeicher
+// user ist ab hier die Kennung des angemeldeten Kontos. Zugriffstoken gelten rund eine Stunde und bleiben nur im Arbeitsspeicher
 const access = new Map();
 // Laufende Anmeldungen: state -> { user, verifier, redirect, expires }
 const pending = new Map();
@@ -231,7 +235,7 @@ export function gmailRoutes(app, storeAndRead) {
 
   app.delete('/api/gmail/client', (req, res) => {
     if (load().refresh_token) return res.status(409).json({ error: 'Bitte zuerst die Verbindung trennen.' });
-    db.prepare('DELETE FROM main.gmail_account WHERE person_id = person()').run();
+    mine(() => db.prepare('DELETE FROM main.gmail_account WHERE person_id = person()').run());
     res.json({ ok: true });
   });
 
@@ -252,7 +256,7 @@ export function gmailRoutes(app, storeAndRead) {
     const state = (send ? 'send.' : '') + crypto.randomBytes(32).toString('base64url');
     const verifier = crypto.randomBytes(32).toString('base64url');
     const redirect = `${origin.origin}/gmail`;
-    pending.set(state, { user: req.person, send, verifier, redirect, expires: Date.now() + 15 * 60 * 1000 });
+    pending.set(state, { user: req.account, send, verifier, redirect, expires: Date.now() + 15 * 60 * 1000 });
     res.json({
       url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
         client_id: acc.client_id, redirect_uri: redirect, response_type: 'code', scope: [...scopes, ...(send ? ['openid', 'email'] : [])].join(' '), state,
@@ -266,7 +270,7 @@ export function gmailRoutes(app, storeAndRead) {
   app.post('/api/gmail/connect', json, route(async (req, res) => {
     const p = pending.get(String(req.body?.state || ''));
     pending.delete(String(req.body?.state || ''));
-    if (!p || p.user !== req.person || p.expires < Date.now()) throw new GmailError(400, 'Diese Anmeldung ist abgelaufen. Bitte nochmal versuchen.');
+    if (!p || p.user !== req.account || p.expires < Date.now()) throw new GmailError(400, 'Diese Anmeldung ist abgelaufen. Bitte nochmal versuchen.');
     const acc = load();
     const r = await google(TOKEN_URL, form({
       client_id: acc.client_id || '', client_secret: acc.client_secret || '', code: String(req.body?.code || ''),
@@ -278,12 +282,12 @@ export function gmailRoutes(app, storeAndRead) {
       throw new GmailError(400, `Google hat ${p.send ? 'das Senden über' : 'keinen Lesezugriff auf'} Gmail ${p.send ? 'nicht erlaubt' : 'erteilt'}. Bitte nochmal verbinden und den Haken bei Gmail setzen.`);
     }
     // Erst speichern, dann die Adresse abfragen: Ist die Gmail-API noch nicht aktiv, bleibt die Verbindung bestehen
-    remember(req.person, r.body);
+    remember(req.account, r.body);
     const next = { client_id: acc.client_id, client_secret: acc.client_secret, refresh_token: r.body.refresh_token, scopes: [READ, SEND].filter((s) => granted.includes(s)), email: emailOf(r.body.id_token) };
     save(next);
     log('verbunden');
     if (!next.email && allowed(next, READ)) { // nur mit Senderecht gibt Google das Profil nicht heraus
-      const profile = await gmail(req.person, '/profile', { fields: 'emailAddress' });
+      const profile = await gmail(req.account, '/profile', { fields: 'emailAddress' });
       save({ ...next, email: profile.emailAddress });
     }
     res.json({ ok: true });
@@ -291,7 +295,7 @@ export function gmailRoutes(app, storeAndRead) {
 
   app.post('/api/gmail/disconnect', json, route(async (req, res) => {
     const acc = load();
-    access.delete(req.person);
+    access.delete(req.account);
     if (!acc.refresh_token) return res.json({ ok: true, revoked: true });
     save({ client_id: acc.client_id, client_secret: acc.client_secret });
     log('getrennt');
@@ -301,7 +305,7 @@ export function gmailRoutes(app, storeAndRead) {
   }));
 
   app.post('/api/gmail/search', json, route(async (req, res) => {
-    res.json(await search(req.person, req.body?.term, String(req.body?.page || '')));
+    res.json(await search(req.account, req.body?.term, String(req.body?.page || '')));
   }));
 
   // Ein Anhang pro Aufruf. Kostet wie das Hochladen einen Aufruf der Anthropic-API.
@@ -309,7 +313,7 @@ export function gmailRoutes(app, storeAndRead) {
     const messageId = String(req.body?.message_id || '');
     const partId = String(req.body?.part_id || '');
     if (!/^[\w-]+$/.test(messageId) || !/^[\d.]*$/.test(partId)) throw new GmailError(400, 'Keine gültige Auswahl');
-    const file = await download(req.person, messageId, partId);
+    const file = await download(req.account, messageId, partId);
     const ornamentId = await storeAndRead(file, res); // nur bei einem Ornament-Export, dort hat jeder Befund einen eigenen Fingerabdruck
     db.prepare('INSERT OR REPLACE INTO main.gmail_imports (message_id, part_id, document_id, person_id) SELECT ?, ?, id, person() FROM documents WHERE id = ? OR fingerprint = ? LIMIT 1')
       .run(messageId, partId, Number.isInteger(ornamentId) ? ornamentId : null, fingerprint(file.buffer));

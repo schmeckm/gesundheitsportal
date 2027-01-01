@@ -1,7 +1,7 @@
 // KI-Kosten: Verbrauch je Aufruf der Anthropic-API, geschätzte Kosten und Grenze pro Monat.
-// Gespeichert werden nur Zeitpunkt, Zweck, Modell und Tokenzahlen, weder Inhalte noch das Konto.
+// Gespeichert werden nur Zeitpunkt, Zweck, Modell, Tokenzahlen und das Konto, das den Aufruf ausgelöst hat, keine Inhalte.
 import express from 'express';
-import { db, OWNER, isOwner } from './db.js';
+import { db, account } from './db.js';
 
 // US-Dollar je Million Tokens: Eingabe, Ausgabe, Cache schreiben (5 Minuten), Cache lesen.
 // Quelle: https://platform.claude.com/docs/en/about-claude/pricing
@@ -58,9 +58,9 @@ export function checkLimit() {
   if (limit == null || spentIn(month) < limit) return;
   const [y, m] = month.split('-').map(Number);
   const next = new Date(Date.UTC(y, m, 1)).toLocaleDateString('de-CH', { timeZone: 'UTC', day: 'numeric', month: 'long' });
-  throw new AiLimitError(`Die Monatsgrenze für die KI ist erreicht. Weiter geht es ab ${next} oder sobald ${isOwner()
+  throw new AiLimitError(`Die Monatsgrenze für die KI ist erreicht. Weiter geht es ab ${next} oder sobald ${account()?.admin
     ? 'du die Grenze im Benutzermenü unter «KI-Kosten» änderst'
-    : 'die Person, die das Portal eingerichtet hat, die Grenze ändert'}.`);
+    : 'jemand mit Admin-Rechten die Grenze ändert'}.`);
 }
 
 // Nach jeder Antwort, auch wenn sie unbrauchbar ist: abgerechnet wird sie trotzdem.
@@ -70,10 +70,10 @@ export function recordUsage(purpose, model, usage) {
   try {
     const now = new Date();
     const { cost, known } = costOf(model, usage);
-    db.prepare(`INSERT INTO ai_usage (at, month, purpose, model, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd, known_price)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    db.prepare(`INSERT INTO ai_usage (at, month, purpose, model, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd, known_price, account_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(now.toISOString(), monthOf(now), purpose, String(model), usage.input_tokens || 0, usage.output_tokens || 0,
-        usage.cache_creation_input_tokens || 0, usage.cache_read_input_tokens || 0, cost, known ? 1 : 0);
+        usage.cache_creation_input_tokens || 0, usage.cache_read_input_tokens || 0, cost, known ? 1 : 0, account()?.id ?? null);
   } catch (err) {
     console.error('KI-Verbrauch nicht gezählt:', err.code || err.message);
   }
@@ -93,10 +93,19 @@ function overview() {
   };
 }
 
-// Alle Konten verbrauchen das Guthaben der ersten Person, deshalb gehört die Übersicht nur ihr
+// Summe je Konto im laufenden Monat, ohne den Zweck. id null = nicht zugeordnet
+export function costsByAccount() {
+  const month = monthOf(new Date());
+  return {
+    month, spent: spentIn(month), limit: limitOf(),
+    by: db.prepare('SELECT account_id AS id, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY account_id').all(month),
+  };
+}
+
+// Alle Konten verbrauchen dasselbe Guthaben, die Übersicht gehört zur Verwaltung
 export function aiCostRoutes(app) {
   app.use('/api/ai-costs', (req, res, next) => {
-    if (req.person !== OWNER) return res.status(403).json({ error: 'Die KI-Kosten sieht nur, wer das Portal eingerichtet hat.' });
+    if (!account().admin) return res.status(403).json({ error: 'Die KI-Kosten sehen nur Admins.' });
     next();
   });
   app.get('/api/ai-costs', (req, res) => res.json(overview()));
