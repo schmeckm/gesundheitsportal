@@ -1,31 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { Stethoscope, LayoutDashboard, CirclePlus } from 'lucide-react';
+import { Stethoscope, LayoutDashboard, ChartLine, CirclePlus, FolderHeart, MessageCircle } from 'lucide-react';
 import { api, post, setPerson } from './api.js';
+import { AREAS, parseHash } from './areas.js';
 import Login from './Login.jsx';
 import { Ueberblick } from './diagnoses.jsx';
 import UserMenu from './UserMenu.jsx';
 import { EigenesPasswort } from './accounts.jsx';
-import { Verlauf, Chat, AppleHealth, Einnahme, Profil, Auswertung, ManuellWert } from './cards-a.jsx';
-import { Befund, Pruefen } from './review.jsx';
+import { Chat, Einnahme, Auswertung } from './cards-a.jsx';
+import { Pruefen, ZuPruefen } from './review.jsx';
 import { GmailImport, cameFromGoogle } from './gmail.jsx';
 import { OrnamentVorschau } from './ornament.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Zusammenhaenge } from './correlations.jsx';
 import { Ernaehrung } from './nutrition.jsx';
 import { Schilddruese } from './thyroid.jsx';
-import { Hinzufuegen } from './add.jsx';
-import { Vitalwerte } from './vitals.jsx';
+import { FORMS, Hinzufuegen } from './add.jsx';
 import { applyTheme, savedTheme } from './theme.js';
 import { Gesamtstatus } from './status.jsx';
 import { Arzttermin } from './appointment.jsx';
-import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente } from './cards-b.jsx';
+import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente, Aenderungen } from './cards-b.jsx';
 
-// Seite steht in der Adresse, damit die Zurück-Taste und ein Lesezeichen funktionieren
-const PAGES = [['', 'Übersicht', LayoutDashboard], ['hinzufuegen', 'Hinzufügen', CirclePlus]];
-const currentPage = () => (window.location.hash === '#hinzufuegen' ? 'hinzufuegen' : '');
+const ICONS = { '': LayoutDashboard, werte: ChartLine, hinzufuegen: CirclePlus, akte: FolderHeart, assistant: MessageCircle };
+const current = () => parseHash(window.location.hash);
 
 export default function App() {
-  const [page, setPage] = useState(currentPage);
+  const [{ page, sub }, setPlace] = useState(current); // steht in der Adresse, damit Zurück-Taste und Lesezeichen funktionieren
+  const [seen, setSeen] = useState(() => new Set()); // schon geöffnete Karten bleiben im Hintergrund bestehen
   const [user, setUserState] = useState(undefined); // undefined = prüft noch
   const [refresh, setRefresh] = useState(0);
   const [docs, setDocs] = useState(0); // nur Befundlisten neu laden, solange keine Werte dazukommen
@@ -33,12 +33,10 @@ export default function App() {
   const [gmail, setGmail] = useState(cameFromGoogle); // nach der Google-Anmeldung gleich wieder offen
   const [ornament, setOrnament] = useState(false); // Vorschau eines Ornament-Exports
   const [theme, setTheme] = useState(savedTheme);
-  const [view, setView] = useState(() => { try { return localStorage.getItem('ansicht') === 'einzelheiten' ? 'einzelheiten' : 'ueberblick'; } catch { return 'ueberblick'; } });
-  const pickView = (v) => { setView(v); try { localStorage.setItem('ansicht', v); } catch {} };
   const docsKey = `${refresh}-${docs}`;
   const setUser = (me) => { setPerson(me?.person ?? null); setUserState(me); };
   // Beim Abmelden offene Dialoge schliessen, das nächste Konto fängt sauber an
-  const signedOut = () => { setUser(null); setReview(null); setOrnament(false); setGmail(false); };
+  const signedOut = () => { setUser(null); setReview(null); setOrnament(false); setGmail(false); setSeen(new Set()); };
   const bump = () => setRefresh((n) => n + 1);
 
   useEffect(() => {
@@ -49,10 +47,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const go = () => { setPage(currentPage()); window.scrollTo(0, 0); };
+    const go = () => { setPlace(current()); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', go);
     return () => window.removeEventListener('hashchange', go);
   }, []);
+
+  const here = `${page}/${sub}`;
+  useEffect(() => { setSeen((s) => (s.has(here) ? s : new Set(s).add(here))); }, [here]);
+
+  // Auf dem Handy den gewählten Unterpunkt in die sichtbare Reihe holen
+  useEffect(() => {
+    const el = document.querySelector('.subpages [aria-current]');
+    if (el) el.parentElement.scrollLeft = el.offsetLeft - (el.parentElement.clientWidth - el.offsetWidth) / 2;
+  }, [here, user]);
 
   async function logout() {
     try { await post('/api/logout', {}); } catch {}
@@ -62,6 +69,39 @@ export default function App() {
   if (user === undefined) return <div className="center muted pad">Lade …</div>;
   if (!user) return <Login onLogin={setUser} />;
   if (user.must_change) return <EigenesPasswort username={user.username} onDone={() => setUser({ ...user, must_change: false })} onLogout={logout} />;
+
+  const area = AREAS.find((a) => a.id === page);
+  const { tabs } = area;
+  // Adresse -> Karten. Ein neuer Unterpunkt braucht hier und in areas.js je eine Zeile.
+  // key mit theme: Diagramme übernehmen Farben nur beim Aufbau.
+  const cards = {
+    '/': () => (
+      <>
+        <Gesamtstatus refreshKey={refresh} />
+        <ZuPruefen card refreshKey={docsKey} onReview={setReview} onOrnament={() => setOrnament(true)} />
+        <Erinnerungen refreshKey={refresh} onChange={bump} />
+        <Arzttermin />
+        <Koerper key={refresh} />
+      </>
+    ),
+    'werte/': () => <Verlaeufe key={theme} refreshKey={refresh} />,
+    'werte/ernaehrung': () => <Ernaehrung key={refresh} />,
+    'werte/schilddruese': () => <Schilddruese key={theme} refreshKey={refresh} onChange={bump} />,
+    'werte/zusammenhaenge': () => <Zusammenhaenge key={refresh} />,
+    'werte/befinden': () => <Checkin key={theme} history refreshKey={refresh} />,
+    'akte/': () => <Ueberblick part="historie" refreshKey={refresh} onChange={bump} />,
+    'akte/dokumente': () => <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />,
+    'akte/medikamente': () => <Einnahme history refreshKey={refresh} />,
+    'akte/zeitachse': () => <Zeitachse key={refresh} />,
+    'akte/aenderungen': () => <Aenderungen refreshKey={docsKey} />,
+    'assistant/': () => (
+      <>
+        <Chat refreshKey={docsKey} />
+        <Auswertung />
+        <Ueberblick part="empfehlungen" refreshKey={refresh} onChange={bump} />
+      </>
+    ),
+  };
 
   return (
     <>
@@ -73,45 +113,26 @@ export default function App() {
             <div className="muted small">Dein persönliches Gesundheitsportal</div>
           </div>
         </div>
-        <nav className="pages" aria-label="Seiten">
-          {PAGES.map(([id, label, Icon]) => (
-            <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><Icon size={20} /> {label}</a>
-          ))}
+        <nav className="pages" aria-label="Bereiche">
+          {AREAS.map(({ id, label }) => {
+            const Icon = ICONS[id];
+            return <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><Icon size={20} /> {label}</a>;
+          })}
         </nav>
-        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} username={user.username} owner={user.owner} onLogout={logout} />
+        <UserMenu theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} username={user.username} owner={user.owner} onProfile={bump} onLogout={logout} />
       </header>
 
-      {page === 'hinzufuegen' && <Hinzufuegen refresh={refresh} docsKey={docsKey} onSaved={bump} onDocs={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />}
+      {page === 'hinzufuegen' && <Hinzufuegen form={FORMS.includes(sub) ? sub : undefined} refresh={refresh} docsKey={docsKey} onSaved={bump} onDocs={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />}
 
-      {/* Nur ausgeblendet, damit ein laufendes Gespräch oder ein Upload beim Wechsel erhalten bleibt */}
-      <main hidden={page !== ''}>
-        <div className="grid grid-top"><Gesamtstatus refreshKey={refresh} view={view} onView={pickView} /></div>
-        <div className="grid" hidden={view !== 'ueberblick'}>
-          <Koerper key={'b' + refresh} />
-          <Ueberblick refreshKey={refresh} onChange={bump} />
-          <Chat refreshKey={docsKey} />
-          <Erinnerungen refreshKey={refresh} onChange={bump} />
-          <Arzttermin />
-          <Auswertung />
-        </div>
-        {/* key: Diagramme übernehmen Farben nur beim Aufbau */}
-        <div key={theme} className="grid" hidden={view !== 'einzelheiten'}>
-          <Verlauf key={'v' + refresh} />
-          <Befund refreshKey={docsKey} onDone={() => setDocs((n) => n + 1)} onReview={setReview} onGmail={() => setGmail(true)} onOrnament={() => setOrnament(true)} />
-          <Verlaeufe key={'t' + refresh} />
-          <Schilddruese refreshKey={refresh} onChange={bump} />
-          <Ernaehrung key={'n' + refresh} />
-          <Zusammenhaenge key={'k' + refresh} />
-          <Vitalwerte key={'w' + refresh} />
-          <Einnahme onSaved={bump} refreshKey={refresh} />
-          <Checkin onSaved={bump} refreshKey={refresh} />
-          <Zeitachse key={'z' + refresh} />
-          <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
-          <AppleHealth onDone={bump} />
-          <ManuellWert onSaved={bump} />
-          <Profil />
-        </div>
-      </main>
+      {tabs && (
+        <nav className="subpages" aria-label={`Bereich ${area.label}`}>
+          {tabs.map(([id, label]) => <a key={id} href={`#${page}${id && `/${id}`}`} aria-current={sub === id ? 'page' : undefined}>{label}</a>)}
+        </nav>
+      )}
+      {/* Einmal geöffnet, nur noch ausgeblendet: So bleibt ein laufendes Gespräch oder eine Suche beim Wechsel erhalten */}
+      {Object.entries(cards).map(([id, render]) => (id === here || (seen.has(id) && id !== 'akte/zeitachse')) && (
+        <main key={id} className="grid" hidden={id !== here}>{render()}</main>
+      ))}
       {gmail && <GmailImport onDone={() => setDocs((n) => n + 1)} onReview={(id) => { setGmail(false); setReview(id); }} onOrnament={() => { setGmail(false); setOrnament(true); }} onClose={() => setGmail(false)} />}
       {ornament && !review && <OrnamentVorschau onChange={bump} onReview={setReview} onClose={() => setOrnament(false)} />}
       {review && <Pruefen single={ornament} startId={review} onChange={bump} onClose={() => setReview(null)} />}

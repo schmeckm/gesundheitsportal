@@ -198,7 +198,12 @@ export function Koerper() {
               <li><i className="grau" />keine Daten oder nichts zum Vergleichen</li>
             </ul>
             <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Bei Apple Health vergleicht sie die letzten 7 Tage mit den 30 Tagen davor, beim Kopf zählt der letzte Check-in (höchstens 7 Tage alt). Sie ist keine Diagnose.</p>
-            {data.apple.length > 0 && <><h3>Apple Health, ohne Bewertung</h3><AppleListe list={data.apple} /></>}
+            {data.apple.length > 0 && (
+              <details>
+                <summary>{plural(data.apple.length, 'Wert', 'Werte')} aus Apple Health ohne Bewertung</summary>
+                <AppleListe list={data.apple} />
+              </details>
+            )}
             {data.ohne_zuordnung.length > 0 && (
               <details>
                 <summary>{plural(data.ohne_zuordnung.length, 'Wert', 'Werte')} ohne Organsystem</summary>

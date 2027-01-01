@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Files, Mail, PenLine, Pill, ClipboardCheck, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
+import { Camera, Files, Mail, PenLine, Pill, ClipboardCheck, Watch, ChevronDown, ChevronUp, X, Trash2, History, TestTubes } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
-import { Card, Einnahme, ManuellWert } from './cards-a.jsx';
+import { AppleHealth, Card, Einnahme, ManuellWert } from './cards-a.jsx';
 import { Checkin, LoeschDialog } from './cards-b.jsx';
 import { Befund } from './review.jsx';
 import { SchilddruesenForm } from './thyroid-form.jsx';
@@ -12,8 +12,11 @@ const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // ---- Seite «Hinzufügen» ----
-export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onGmail, onOrnament }) {
-  const [open, setOpen] = useState(null); // { form, … }
+// form: Formular aus der Adresse, zum Beispiel #hinzufuegen/checkin
+export const FORMS = ['checkin', 'einnahme', 'befund', 'apple', 'labor', 'schilddruese'];
+export function Hinzufuegen({ form, refresh, docsKey, onSaved, onDocs, onReview, onGmail, onOrnament }) {
+  const [open, setOpen] = useState(form ? { form } : null); // { form, … }
+  useEffect(() => { if (form) setOpen({ form }); }, [form]);
   const [more, setMore] = useState(false);
   const [saved, setSaved] = useState('');
   useEffect(() => {
@@ -28,7 +31,10 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onGma
     e.target.value = ''; // dieselbe Datei lässt sich danach nochmal wählen
     if (files.length) show({ form: 'befund', files });
   };
-  const close = () => setOpen(null);
+  const close = () => {
+    setOpen(null);
+    if (form) window.location.replace('#hinzufuegen'); // sonst öffnete ein Neuladen das Formular wieder
+  };
   const today = new Date().toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -43,6 +49,7 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onGma
 
       <Section title="Vitalzeichen" tone="vital">
         {VITALS.map((v) => <Tile key={v.name} icon={v.icon} onClick={() => entry('vital', v.name)}>{v.name}</Tile>)}
+        <Tile icon={Watch} onClick={() => show({ form: 'apple' })}>Apple Health</Tile>
       </Section>
 
       <Section title="Dein Befinden" tone="feel">
@@ -75,10 +82,11 @@ export function Hinzufuegen({ refresh, docsKey, onSaved, onDocs, onReview, onGma
       )}
       {open?.form === 'checkin' && <Sheet wide onClose={close}><Checkin onSaved={onSaved} refreshKey={refresh} /></Sheet>}
       {open?.form === 'einnahme' && <Sheet wide onClose={close}><Einnahme onSaved={onSaved} refreshKey={refresh} /></Sheet>}
+      {open?.form === 'apple' && <AppleSheet onDone={onSaved} onClose={close} />}
       {open?.form === 'labor' && <Sheet onClose={close}><ManuellWert onSaved={onSaved} /></Sheet>}
       {open?.form === 'schilddruese' && <Sheet onClose={close}><SchilddruesenForm onDone={(text) => { close(); setSaved(text); onSaved(); }} /></Sheet>}
       {open?.form === 'befund' && (
-        <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onReview={(id) => { close(); onReview(id); }} onOrnament={() => { close(); onOrnament(); }} />
+        <BefundSheet files={open.files} refreshKey={docsKey} onDone={onDocs} onClose={close} onGmail={open.files ? undefined : () => { close(); onGmail(); }} onReview={(id) => { close(); onReview(id); }} onOrnament={() => { close(); onOrnament(); }} />
       )}
     </main>
   );
@@ -98,11 +106,11 @@ function Tile({ icon: Icon, expanded, onClick, children }) {
 }
 
 // Auf dem Handy von unten, auf dem Desktop in der Mitte
-export function Sheet({ wide = false, locked = false, onClose, children }) {
+export function Sheet({ label = 'Eintrag erfassen', wide = false, locked = false, onClose, children }) {
   const ref = useRef(null);
   useEffect(() => { ref.current.showModal(); }, []);
   return (
-    <dialog ref={ref} className={`dialog sheet${wide ? ' sheet-wide' : ''}`} aria-label="Eintrag erfassen" onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); if (!locked) onClose(); }}>
+    <dialog ref={ref} className={`dialog sheet${wide ? ' sheet-wide' : ''}`} aria-label={label} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); if (!locked) onClose(); }}>
       <button type="button" className="icon-btn plain sheet-close" onClick={onClose} disabled={locked} aria-label="Schliessen"><X size={22} /></button>
       {children}
     </dialog>
@@ -113,6 +121,11 @@ export function Sheet({ wide = false, locked = false, onClose, children }) {
 function BefundSheet({ files, onClose, ...rest }) {
   const [busy, setBusy] = useState(false);
   return <Sheet locked={busy} onClose={onClose}><Befund initialFiles={files} onBusy={setBusy} {...rest} /></Sheet>;
+}
+
+function AppleSheet({ onDone, onClose }) {
+  const [busy, setBusy] = useState(false);
+  return <Sheet locked={busy} onClose={onClose}><AppleHealth onDone={onDone} onBusy={setBusy} /></Sheet>;
 }
 
 // ---- Formular für Mahlzeit, Vitalwert oder Symptom, neu oder zum Ändern ----

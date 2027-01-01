@@ -47,3 +47,10 @@ test('Gruppen: Favoriten stehen nur oben, Suche ignoriert Gross- und Kleinschrei
     ['Favoriten', ['TSH']], ['Vitalzeichen und Aktivität', ['Schritte', 'Blutdruck systolisch']], ['Laborwerte', ['Ferritin']]]);
   assert.deepEqual(names(groupSeries(list, [], 'ferr')), [['Laborwerte', ['Ferritin']]]);
 });
+
+test('Auswahl: Vitalwerte, Laborwerte, Ernährung und Favoriten', () => {
+  const list = [{ parameter: 'TSH' }, { parameter: 'Schritte', daily: true }, { parameter: 'Fett (Ernährung)', daily: true }];
+  const names = (filter) => groupSeries(list, ['TSH'], '', filter).flatMap((g) => g.items.map((s) => s.parameter));
+  assert.deepEqual(names('alle'), ['TSH', 'Schritte', 'Fett (Ernährung)']);
+  assert.deepEqual(['favoriten', 'vital', 'labor', 'ernaehrung'].map(names), [['TSH'], ['Schritte'], ['TSH'], ['Fett (Ernährung)']]);
+});

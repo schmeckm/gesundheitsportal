@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Line } from 'react-chartjs-2';
-import { MessageCircle, Pill, Ruler, Sparkles, PenLine, Send, Save, FileText, Activity, Watch } from 'lucide-react';
+import { MessageCircle, Pill, Ruler, Sparkles, PenLine, Plus, Send, Save, FileText, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
-import { Explanation } from './explanation.jsx';
 import { themed } from './theme.js';
 
 export function Card({ title, icon, children, wide = false }) {
@@ -12,99 +10,6 @@ export function Card({ title, icon, children, wide = false }) {
       <h2>{icon}<span>{title}</span></h2>
       {children}
     </section>
-  );
-}
-
-// Viele Tageswerte (Apple Health) zu Wochen- oder Monatsmitteln zusammenfassen, sonst ist die Linie unlesbar.
-// Werte mit Referenzbereich bleiben immer einzeln.
-function condense(rows) {
-  if (rows.length <= 60 || rows.some((r) => r.ref_low != null || r.ref_high != null)) return { rows, note: '' };
-  const monthly = rows.length > 400;
-  const groups = new Map();
-  for (const r of rows) {
-    let key = r.measured_on.slice(0, 7);
-    if (!monthly) {
-      const d = new Date(`${r.measured_on}T00:00:00Z`);
-      if (Number.isNaN(d.getTime())) continue;
-      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); // Montag
-      key = d.toISOString().slice(0, 10);
-    }
-    const g = groups.get(key) || [0, 0];
-    groups.set(key, [g[0] + r.value, g[1] + 1]);
-  }
-  return {
-    rows: [...groups].map(([measured_on, [sum, n]]) => ({ measured_on, value: Math.round((sum / n) * 100) / 100 })),
-    note: monthly ? 'Durchschnitt pro Monat' : 'Durchschnitt pro Woche, ab Montag',
-  };
-}
-
-// ---- Verlauf eines Laborwerts ----
-export function Verlauf() {
-  const [params, setParams] = useState([]);
-  const [param, setParam] = useState('');
-  const [raw, setRaw] = useState([]);
-  const [answers, setAnswers] = useState({}); // je Wert, damit ein Wechsel nichts verwirft und kein zweiter Aufruf nötig ist
-  // Werte in einer nicht umrechenbaren Einheit gehören nicht auf dieselbe Achse
-  const unit = raw.at(-1)?.unit || '';
-  const fits = raw.filter((r) => (r.unit || '') === unit);
-  const { rows, note } = condense(fits);
-  const other = raw.length - fits.length;
-
-  useEffect(() => {
-    api('/api/parameters').then((ps) => {
-      setParams(ps);
-      if (ps.length) setParam(ps[0]);
-    }).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (!param) return;
-    let current = true; // späte Antwort zum vorher gewählten Wert verwerfen
-    setRaw([]);
-    api('/api/values?parameter=' + encodeURIComponent(param)).then((r) => { if (current) setRaw(r); }).catch(() => {});
-    return () => { current = false; };
-  }, [param]);
-
-  async function explain() {
-    const p = param;
-    setAnswers((a) => ({ ...a, [p]: { busy: true } }));
-    try {
-      const r = await post('/api/explain', { parameter: p });
-      setAnswers((a) => ({ ...a, [p]: { text: r.reply } }));
-    } catch (e) {
-      setAnswers((a) => ({ ...a, [p]: { error: e.message } }));
-    }
-  }
-
-  const labels = rows.map((r) => fmtDate(r.measured_on));
-  // Referenzbereich aus dem jeweiligen Befund, nicht aus dem ersten
-  const hasLo = rows.some((r) => r.ref_low != null);
-  const hasHi = rows.some((r) => r.ref_high != null);
-  const datasets = [{
-    label: unit ? `${param} (${unit})` : param,
-    data: rows.map((r) => r.value),
-    borderColor: themed('teal'),
-    backgroundColor: themed('band'),
-    fill: true,
-    tension: 0.35,
-    pointRadius: rows.length > 60 ? 0 : 4,
-    pointBackgroundColor: themed('violet'),
-  }];
-  if (hasLo) datasets.push({ label: 'Ref. min', data: rows.map((r) => r.ref_low), borderColor: themed('ref'), borderDash: [6, 6], pointRadius: 0 });
-  if (hasHi) datasets.push({ label: 'Ref. max', data: rows.map((r) => r.ref_high), borderColor: themed('ref'), borderDash: [6, 6], pointRadius: 0 });
-
-  return (
-    <Card title="Verlauf" icon={<Activity size={16} />}>
-      <select className="input" value={param} onChange={(e) => setParam(e.target.value)}>
-        {params.map((p) => <option key={p}>{p}</option>)}
-      </select>
-      <div className="chart-box">
-        {rows.length ? <Line data={{ labels, datasets }} options={chartOpts()} /> : <p className="muted">Noch keine Werte</p>}
-      </div>
-      {note && <p className="muted small">{note}</p>}
-      {other > 0 && <p className="muted small">{other === 1 ? '1 Messung' : `${other} Messungen`} in anderer Einheit {other === 1 ? 'steht' : 'stehen'} nur unter «Alle Werte».</p>}
-      {param && <Explanation key={param} param={param} rows={fits} answer={answers[param]} onAsk={explain} />}
-    </Card>
   );
 }
 
@@ -150,7 +55,7 @@ export function Chat({ refreshKey }) {
   }
 
   return (
-    <Card title="Dr. Assistant" icon={<MessageCircle size={16} />}>
+    <Card title="Dr. Assistant" icon={<MessageCircle size={16} />} wide>
       <div className="chat" ref={box}>
         {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.who === 'me' ? m.text : <Markdown text={m.text} />}</div>)}
       </div>
@@ -173,7 +78,7 @@ export function Chat({ refreshKey }) {
 }
 
 // ---- Apple Health: Export-Datei hochladen ----
-export function AppleHealth({ onDone }) {
+export function AppleHealth({ onDone, onBusy }) {
   const [file, setFile] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -181,6 +86,7 @@ export function AppleHealth({ onDone }) {
   const [auto, setAuto] = useState(null);
   const input = useRef(null);
 
+  useEffect(() => { onBusy?.(busy); }, [busy]);
   useEffect(() => { api('/api/import/apple').then(setAuto).catch(() => {}); }, []);
 
   async function upload() {
@@ -227,8 +133,8 @@ export function AppleHealth({ onDone }) {
   );
 }
 
-// ---- Medikament: Einnahme und Auswertung ----
-export function Einnahme({ onSaved, refreshKey }) {
+// ---- Medikament: Einnahme und Auswertung. history: ohne Formular, erfasst wird unter «Hinzufügen» ----
+export function Einnahme({ onSaved, refreshKey, history = false }) {
   const [catalog, setCatalog] = useState([]);
   const [med, setMed] = useState('');
   const [slot, setSlot] = useState('morgens');
@@ -270,9 +176,10 @@ export function Einnahme({ onSaved, refreshKey }) {
   }
 
   return (
-    <Card title="Medikament: Einnahme" icon={<Pill size={16} />} wide>
-      <div className="grid-2">
-        <div>
+    <Card title={history ? 'Medikamente' : 'Medikament: Einnahme'} icon={<Pill size={16} />} wide>
+      {history && <a className="btn" href="#hinzufuegen/einnahme"><Plus size={15} /> Einnahme erfassen</a>}
+      <div className={history ? undefined : 'grid-2'}>
+        {!history && <div>
           <input className="input" list="catalog" placeholder="Medikament wählen oder eintippen" value={med} onChange={(e) => setMed(e.target.value)} />
           <datalist id="catalog">{catalog.map((c) => <option key={c.name} value={c.name}>{c.category}</option>)}</datalist>
           <div className="row">
@@ -293,7 +200,7 @@ export function Einnahme({ onSaved, refreshKey }) {
             <button className="btn primary" onClick={save}><Save size={15} /> Speichern</button>
           </div>
           <div className="status">{status}</div>
-        </div>
+        </div>}
         <div>
           <h3>Letzte Einnahmen</h3>
           <div className="list small">
@@ -314,7 +221,7 @@ export function Einnahme({ onSaved, refreshKey }) {
 }
 
 // ---- Profil ----
-export function Profil() {
+export function Profil({ onSaved }) {
   const [height, setHeight] = useState('');
   const [status, setStatus] = useState('');
   useEffect(() => {
@@ -325,6 +232,7 @@ export function Profil() {
     try {
       await put('/api/profile', { height_cm: Number(height) });
       setStatus('Größe gespeichert.');
+      onSaved?.(); // der BMI hängt davon ab
     } catch (e) {
       setStatus('Fehler: ' + e.message);
     }
@@ -360,7 +268,8 @@ export function Auswertung() {
   }
 
   return (
-    <Card title="Auswertung" icon={<Sparkles size={16} />}>
+    <Card title="Auswertung" icon={<Sparkles size={16} />} wide>
+      <p className="small muted hint">Kurzer Bericht über deine Werte: was auffällt, wie belastbar es ist und welche Fragen du zum Arzttermin mitnimmst. Er kostet etwas Guthaben.</p>
       <button className="btn primary" onClick={run} disabled={busy}>Auswertung erstellen</button>
       {explain && <div className="explain"><Markdown text={explain} /></div>}
     </Card>

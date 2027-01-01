@@ -7,7 +7,7 @@ import './nutrition.css';
 
 const num = (v) => Math.round(v).toLocaleString('de-CH');
 
-// ---- Ernährung: alle Nährwerte eines Tages. Ohne Ernährungsdaten erscheint keine Karte. ----
+// ---- Ernährung: alle Nährwerte eines Tages. ----
 export function Ernaehrung() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -17,8 +17,14 @@ export function Ernaehrung() {
     api('/api/nutrition').then((d) => { setData(d); setDay(d.days.at(-1)?.day || ''); }).catch((e) => setError(e.message));
   }, []);
 
-  if (!error && !data?.days.length) return null;
-  if (error) return <Card title="Ernährung" icon={<Utensils size={16} />}><div className="alert" role="alert">Fehler: {error}</div></Card>;
+  if (error) return <Card title="Ernährung" icon={<Utensils size={16} />} wide><div className="alert" role="alert">Fehler: {error}</div></Card>;
+  if (!data?.days.length) {
+    return (
+      <Card title="Ernährung" icon={<Utensils size={16} />} wide>
+        <p className="muted">{data ? <>Noch keine Nährwerte. Sie kommen aus einer Ernährungs-App wie Yazio über den Import von <a className="link" href="#hinzufuegen/apple">Apple Health</a>.</> : 'Lade …'}</p>
+      </Card>
+    );
+  }
 
   const { days, names } = data;
   const first = days[0].day;
@@ -26,7 +32,7 @@ export function Ernaehrung() {
   const { prev, next } = neighbours(days, day);
   const values = days.find((d) => d.day === day)?.values;
   return (
-    <Card title="Ernährung" icon={<Utensils size={16} />}>
+    <Card title="Ernährung" icon={<Utensils size={16} />} wide>
       <div className="food-day">
         <button type="button" className="icon-btn plain" aria-label="Vorheriger Tag mit Einträgen" disabled={!prev} onClick={() => setDay(prev)}><ChevronLeft size={20} /></button>
         <input type="date" aria-label="Tag" value={day} min={first} max={last} onChange={(e) => { if (e.target.value) setDay(e.target.value); }} />

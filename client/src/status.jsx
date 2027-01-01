@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ChartLine } from 'lucide-react';
 import { api } from './api.js';
 import { headline } from './status-text.js';
 import './status.css';
@@ -26,8 +27,8 @@ export function Kennwert({ name, value, unit, note, share = 1, tone }) {
   );
 }
 
-// ---- Oben auf der Übersicht: Gesamtstatus, Kennwerte und Schalter Überblick/Einzelheiten ----
-export function Gesamtstatus({ refreshKey, view, onView }) {
+// ---- Oben auf der Übersicht: Gesamtstatus und Kennwerte, die Einzelheiten stehen unter «Werte» ----
+export function Gesamtstatus({ refreshKey }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -52,10 +53,7 @@ export function Gesamtstatus({ refreshKey, view, onView }) {
         </ul>
       )}
       {course.length > 0 && <p className="small muted state-note">Apple Health: Durchschnitt der letzten 7 Tage, verglichen mit den 30 Tagen davor.</p>}
-      <div className="segment state-switch" role="group" aria-label="Ansicht">
-        <button type="button" aria-pressed={view === 'ueberblick'} onClick={() => onView('ueberblick')}>Überblick</button>
-        <button type="button" aria-pressed={view === 'einzelheiten'} onClick={() => onView('einzelheiten')}>Einzelheiten</button>
-      </div>
+      <a className="btn state-more" href="#werte"><ChartLine size={15} /> Alle Werte ansehen</a>
     </section>
   );
 }

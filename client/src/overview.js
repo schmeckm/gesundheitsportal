@@ -75,13 +75,26 @@ export function bands(points, x, y, box) {
   });
 }
 
-export function groupSeries(series, favorites, search = '') {
+const isFood = (s) => s.parameter.endsWith('(Ernährung)');
+
+// Auswahl über der Liste. Favoriten bleiben auch bei «Vitalwerte» und «Laborwerte» enthalten.
+export const FILTERS = [
+  ['alle', 'Alle', () => true],
+  ['favoriten', 'Favoriten', (s, fav) => fav],
+  ['vital', 'Vitalwerte', (s) => isVital(s) && !isFood(s)],
+  ['labor', 'Laborwerte', (s) => !isVital(s)],
+  ['ernaehrung', 'Ernährung', isFood],
+];
+
+export function groupSeries(series, favorites, search = '', filter = 'alle') {
+  const keep = FILTERS.find(([id]) => id === filter)[2];
   const q = search.trim().toLocaleLowerCase('de');
-  const hit = series.filter((s) => s.parameter.toLocaleLowerCase('de').includes(q));
+  const hit = series.filter((s) => s.parameter.toLocaleLowerCase('de').includes(q) && keep(s, favorites.includes(s.parameter)));
   const fav = (s) => favorites.includes(s.parameter);
   return [
     { title: 'Favoriten', items: hit.filter(fav) },
-    { title: 'Vitalzeichen und Aktivität', items: hit.filter((s) => !fav(s) && isVital(s)) },
+    { title: 'Vitalzeichen und Aktivität', items: hit.filter((s) => !fav(s) && isVital(s) && !isFood(s)) },
+    { title: 'Ernährung', items: hit.filter((s) => !fav(s) && isFood(s)) },
     { title: 'Laborwerte', items: hit.filter((s) => !fav(s) && !isVital(s)) },
   ].filter((g) => g.items.length);
 }
