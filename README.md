@@ -55,21 +55,33 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Export der Apple-Health-App hochladen: Schlaf, Ruhepuls, HRV, Schritte, Gewicht und aktive Energie als Tageswerte, dazu Energie und Nährstoffe aus einer Ernährungs-App wie Yazio. Mit eigenem Schlüssel auch automatisch vom iPhone.
 - Zusammenhänge zwischen den Apple-Tageswerten (zum Beispiel Schlaf und HRV), mit der Ernährung und mit Laborwerten, jeweils mit Anzahl der Tage, Belastbarkeit und Unsicherheitsbereich.
 - Seite «Hinzufügen» für schnelle Einträge am Handy: Mahlzeiten als kurze Notiz, Gewicht, Blutzucker, Blutdruck, Herzfrequenz und Symptome, dazu Check-in, Einnahme und Befund (Foto, Datei oder von Hand).
-- Karte «Ernährung» mit allen Nährwerten eines Tages und dem eigenen Durchschnitt der 30 Tage davor. Sie erscheint nur, wenn Ernährungsdaten da sind.
-- Verlauf der Vitalwerte. Von Hand erfasste Werte und Apple Health bleiben als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
+- Karte «Ernährung» mit allen Nährwerten eines Tages und dem eigenen Durchschnitt der 30 Tage davor. Sie steht unter «Werte».
+- Vitalwerte stehen in derselben Übersicht wie die Laborwerte. Von Hand erfasste Werte und Apple Health bleiben im Diagramm und in der Tabelle als Quelle unterscheidbar. Mahlzeiten, Vitalwerte und Symptome von dieser Seite gehen nicht an den Dr. Assistant.
 - Schilddrüse: TSH, fT3 und fT4 aus eingelesenen Befunden oder gesammelt von Hand, mit der Lage von fT3 und fT4 im jeweiligen Referenzbereich, ihrem Abstand im Verlauf und dem Jostel-TSH-Index. Der Index ist eine Forschungskennzahl, wird nur aus TSH und fT4 vom selben Tag berechnet (fT4 in ng/dl oder ng/l wird dafür in pmol/l umgerechnet) und steht auch in der Zusammenfassung für den Arzttermin.
 - Medikamente und Einnahmezeiten erfassen.
 - Termine wie eine Blutabnahme eintragen, auch für empfohlene Kontrollen aus Berichten, und als Kalenderdatei herunterladen. Fällige Kontrollen und anstehende Termine stehen bei den Erinnerungen.
 - Auf Wunsch Hinweise über Telegram, ohne Werte und ohne Namen.
 - Täglicher Check-in mit Körperkarte und Notiz.
 - Helle Oberfläche als Standard, dunkle Ansicht im Benutzermenü. Alle Farben stehen in `client/src/styles.css`.
-- Gesamtstatus oben auf der Übersicht: Laborwerte im Referenzbereich, Kennwerte als Ringe, letzte Aktualisierung und ein Schalter zwischen Überblick und Einzelheiten.
+- Gesamtstatus oben auf der Übersicht: Laborwerte im Referenzbereich, Kennwerte als Ringe und letzte Aktualisierung.
 - Körper-Übersicht mit einem Ring pro Organsystem: wie viele Werte im Referenzbereich liegen und wie alt die letzte Messung ist. Ein Tipp öffnet die Einzelwerte. Schlaf, Ruhepuls, HRV und Gewicht färben nach der Abweichung vom eigenen Verlauf (letzte 7 Tage gegen die 30 Tage davor, `src/own-course.js`), der Kopf nach dem Check-in. Die Zuordnung steht in `src/organs.js`.
 - Krankheitshistorie: Erkrankungen, Eingriffe und Ereignisse mit Beginn, Ende, Notiz und Quelldokument. Ein Jahr oder ein Monat genügt als Datum. Eingriffe, Ereignisse und Notizen gehen nicht an den Dr. Assistant und nicht in die Empfehlungen ein.
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
-- Überblick mit Diagnosen, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
+- Diagnosen in der Akte, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
+
+### Wo steht was?
+
+| Bereich | Inhalt |
+| --- | --- |
+| Übersicht | Gesamtstatus, Befunde zum Prüfen, Erinnerungen und Termine, Arzttermin, Körper-Übersicht |
+| Werte | Alle Werte (mit Vitalwerten und Erklärung), Ernährung, Schilddrüse, Zusammenhänge, Befinden |
+| Hinzufügen | Alle Eingaben und Importe: Mahlzeiten, Vitalzeichen, Apple Health, Befinden, Einnahmen, Befunde |
+| Akte | Krankheitshistorie, Dokumente, Medikamente, Zeitachse, Änderungen |
+| Assistant | Dr. Assistant, Auswertung, Empfehlungen |
+
+Die Grösse für den BMI steht im Benutzermenü unter «Profil». Jeder Bereich hat eine eigene Adresse und lässt sich als Lesezeichen speichern. Bereiche und Unterpunkte stehen in `client/src/areas.js`.
 
 ## Technik
 
@@ -210,7 +222,7 @@ Oben rechts im Benutzermenü unter „Passkeys“ lässt sich die Anmeldung per 
 
 ## Zusammenfassung freigeben
 
-In der Karte „Arzttermin“ erstellt „Freigeben“ einen Link auf die Arzt-Zusammenfassung, zum Beispiel für die Praxis. Die Person braucht dafür kein Konto.
+In der Karte „Arzttermin“ auf der Übersicht erstellt „Freigeben“ einen Link auf die Arzt-Zusammenfassung, zum Beispiel für die Praxis. Die Person braucht dafür kein Konto.
 
 - **Nur lesend und begrenzt:** Der Link zeigt ausschliesslich die gewählten Abschnitte. Alles andere verlässt den Server nicht.
 - **Befristet:** 1 bis 30 Tage, danach ist der Link ungültig.
@@ -266,7 +278,7 @@ docker compose exec portal sh -c "rm -r /data/vor-wiederherstellung-*"
 
 ## Termine und Kalender
 
-In der Karte «Erinnerungen und Termine» trägst du Termine ein. Eine Kontrolle aus einem Arztbericht legst du mit dem Stift auf einen festen Tag.
+In der Karte «Erinnerungen und Termine» auf der Übersicht trägst du Termine ein. Eine Kontrolle aus einem Arztbericht legst du mit dem Stift auf einen festen Tag.
 
 «Kalender» lädt den Termin als Datei `Termin.ics` herunter. Das Portal braucht dafür keinen Zugang zu deinem Kalender:
 
@@ -310,7 +322,7 @@ Der Token ist wie ein Passwort: Wer ihn hat, kann im Namen des Bots schreiben.
 
 1. Auf dem iPhone die Health-App öffnen, oben rechts auf das Profilbild tippen und «Alle Gesundheitsdaten exportieren» wählen. Das kann einige Minuten dauern.
 2. Die Zip-Datei auf den Rechner übertragen, zum Beispiel über iCloud Drive.
-3. Im Portal unter «Apple Health importieren» auswählen und importieren.
+3. Im Portal unter «Hinzufügen» auf «Apple Health» tippen, die Datei auswählen und importieren.
 
 Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert, nichts wird doppelt gezählt. So entstehen die Tageswerte:
 
@@ -343,13 +355,13 @@ Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale e
 | Date Range | Default (gestern und heute). «Since Last Sync» lehnt das Portal ab, weil damit halbe Tage ganze überschreiben würden. |
 | Health Metrics | Sleep Analysis, Resting Heart Rate, Heart Rate Variability (SDNN), Step Count, Weight & Body Mass, Active Energy, Dietary Energy, Protein, Carbohydrates, Dietary Sugar, Fiber, Total Fat |
 
-3. Einmal von Hand auslösen. In der Karte «Apple Health importieren» steht danach, wann zuletzt Daten ankamen.
+3. Einmal von Hand auslösen. Unter «Hinzufügen», «Apple Health» steht danach, wann zuletzt Daten ankamen.
 
 iOS lässt die App nur bei entsperrtem iPhone auf die Gesundheitsdaten zugreifen, der Zeitpunkt schwankt deshalb. Frühere Tage holst du einmal mit dem Datei-Upload nach. Der Schlüssel kann nur Tageswerte schreiben, nichts lesen. Zum Sperren `IMPORT_TOKEN` leeren und neu starten.
 
 ### Wie die Zusammenhänge berechnet werden
 
-Die Karte «Zusammenhänge» rechnet nur auf dem eigenen Server, dafür geht nichts an die Anthropic-API.
+Die Karte «Zusammenhänge» (Bereich «Werte») rechnet nur auf dem eigenen Server, dafür geht nichts an die Anthropic-API.
 
 - Zeitraum sind die letzten 12 Monate mit Daten. Der letzte Tag zählt nicht, weil er beim Export meist noch nicht zu Ende ist.
 - Verglichen wird, wie stark ein Tag vom Mittel der 29 Tage rundherum abweicht. So gelten zwei langsame Veränderungen, etwa über die Jahreszeit, nicht als Zusammenhang.
@@ -369,7 +381,7 @@ Das Portal liest dein Postfach nur und kann nichts senden, ändern oder löschen
 
 **1. Zugang bei Google anlegen**
 
-1. Im Portal unter «Befunde hochladen» auf «Aus Gmail importieren» klicken, oder auf der Seite «Hinzufügen» auf «Aus Gmail». Das Fenster offen lassen, dort steht die Adresse für Schritt 4.
+1. Im Portal auf der Seite «Hinzufügen» auf «Aus Gmail» klicken. Das Fenster offen lassen, dort steht die Adresse für Schritt 4.
 2. Den [persönlichen Modus](https://console.cloud.google.com/auth/overview/personal?clientType=web) öffnen und mit dem Google-Konto anmelden, in dem die Befunde liegen. Nur dieses Konto kann sich später verbinden.
 3. Ein neues Projekt anlegen. Ein Projekt, das schon auf «Extern» oder «Intern» steht, lässt sich nicht umstellen.
 4. Anwendungstyp «Webanwendung» wählen, den Haken für KI-Agenten entfernen und als autorisierte Weiterleitungs-URI die Adresse aus dem Portal eintragen, zum Beispiel `http://localhost:3001/gmail`. Sie muss genau übereinstimmen.

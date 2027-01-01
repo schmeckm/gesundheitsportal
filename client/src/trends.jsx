@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { ChartLine, ChevronDown, Search, Star } from 'lucide-react';
-import { api, put, fmtDate } from './api.js';
+import { api, post, put, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
-import { DAY_MS, RANGES, bands, groupSeries, headline, seriesKey, status, toMs, visiblePoints, yRange } from './overview.js';
+import { Explanation } from './explanation.jsx';
+import { DAY_MS, FILTERS, RANGES, bands, groupSeries, headline, seriesKey, status, toMs, visiblePoints, yRange } from './overview.js';
 import { themed } from './theme.js';
 
 const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 });
@@ -127,15 +128,17 @@ const eventPlugin = {
 };
 
 // Grosser Verlauf unter der angetippten Zeile
-function TrendChart({ s, points, step, events, min, max }) {
+// more: zweite Quelle im selben Diagramm, zum Beispiel Eingaben von Hand neben dem Tagesmittel. Immer als Quadrate.
+function TrendChart({ s, points, step, events, min, max, more }) {
   const fmt = s.daily ? meanNum : num;
   const { data, options } = useMemo(() => {
     const short = (max - min) / DAY_MS < 105;
     const dense = points.length > 45;
     const lines = points.some((p) => p.value2 != null) ? ['value', 'value2'] : ['value'];
+    const second = { borderColor: themed('violet'), pointBackgroundColor: themed('violet'), pointStyle: 'rect' };
     return {
       data: {
-        datasets: lines.map((field) => ({
+        datasets: [...lines.map((field) => ({
           label: s.parameter,
           data: points.map((p) => ({ x: toMs(p.day), y: p[field] })),
           borderColor: lineColor(points),
@@ -147,7 +150,14 @@ function TrendChart({ s, points, step, events, min, max }) {
           pointBackgroundColor: points.map(pointColor),
           pointBorderColor: themed('surface'),
           pointBorderWidth: 1.5,
-        })),
+          ...(field === 'value2' && second),
+        })), ...(more ? [{
+          label: more.label,
+          data: more.points.map((p) => ({ x: toMs(p.day), y: p.value })),
+          borderWidth: 2, pointRadius: more.dots ? 4 : more.points.length > 60 ? 0 : 4, pointHoverRadius: 7, pointHitRadius: 14, pointBorderColor: themed('surface'), pointBorderWidth: 1.5,
+          ...second,
+          showLine: !more.dots,
+        }] : [])],
       },
       options: {
         responsive: true,
@@ -162,7 +172,7 @@ function TrendChart({ s, points, step, events, min, max }) {
             grid: { color: C.grid },
           },
           y: {
-            ...yRange(points),
+            ...yRange(more ? [...points, ...more.points] : points),
             afterFit: (axis) => { axis.width = 48; },
             ticks: { color: C.text, maxTicksLimit: 5, includeBounds: false, font: { size: 11 }, callback: (v) => num(v) },
             grid: { color: C.grid },
@@ -176,8 +186,9 @@ function TrendChart({ s, points, step, events, min, max }) {
             displayColors: false,
             filter: (_item, i) => i === 0,
             callbacks: {
-              title: (items) => stepLabel[step](points[items[0].dataIndex].day),
+              title: ([i]) => (i.datasetIndex < lines.length ? stepLabel[step](points[i.dataIndex].day) : whenText(more.points[i.dataIndex].day)),
               label: (i) => {
+                if (i.datasetIndex >= lines.length) return `${more.label}: ${num(more.points[i.dataIndex].value)} ${s.unit}`;
                 const p = points[i.dataIndex];
                 const value = `${step === 'day' ? '' : 'Ø '}${valueText(p, fmt)} ${s.unit}`;
                 if (s.daily || s.derived) return value;
@@ -188,14 +199,23 @@ function TrendChart({ s, points, step, events, min, max }) {
         },
       },
     };
-  }, [s, points, step, events, min, max]);
+  }, [s, points, step, events, min, max, more]);
 
   const withRef = !s.daily && !s.derived;
+  const legend = points.some((p) => p.value2 != null) ? ['Oberer Wert (systolisch)', 'Unterer Wert (diastolisch)'] : more && [more.main, more.label];
+  // Eine zweite Linie (Ruhepuls) hat ihre eigene Zeile samt Tabelle, einzelne Eingaben von Hand nur hier
+  const table = [...points.map((p) => ({ p })), ...(more?.dots ? more.points.map((p) => ({ p, extra: true })) : [])].sort((a, b) => toMs(b.p.day) - toMs(a.p.day));
   return (
     <>
       <div className="trend-chart">
         <Line data={data} options={options} plugins={[bandPlugin, eventPlugin]} role="img" aria-label={`Verlauf ${s.parameter}, ${points.length} Punkte im Zeitraum`} />
       </div>
+      {legend && (
+        <div className="trend-legend small muted">
+          <span><i className="key-dot key-plain" /> {legend[0]}</span>
+          <span><i className="key-square" style={{ background: 'var(--violet)' }} /> {legend[1]}</span>
+        </div>
+      )}
       {step !== 'day' && <p className="small muted trend-note">Durchschnitt pro {step === 'week' ? 'Woche' : 'Monat'}</p>}
       {events.length > 0 && (
         <ol className="trend-events small">
@@ -203,11 +223,11 @@ function TrendChart({ s, points, step, events, min, max }) {
         </ol>
       )}
       <details className="small">
-        <summary>Werte als Tabelle ({points.length})</summary>
+        <summary>Werte als Tabelle ({table.length})</summary>
         <div className="table-wrap"><table>
-          <thead><tr><th>Datum</th><th>Wert</th>{withRef && <><th>Referenz</th><th>Quelle</th></>}</tr></thead>
-          <tbody>{[...points].reverse().map((p, i) => (
-            <tr key={i}><td>{stepLabel[step](p.day)}</td><td>{valueText(p, fmt)}{p.out ? ' ◆' : ''}{p.original && <span className="muted"> (Befund: {p.original})</span>}</td>{withRef && <><td>{refText(p)}</td><td>{p.lab || '–'}</td></>}</tr>
+          <thead><tr><th>Datum</th><th>Wert</th>{withRef && <th>Referenz</th>}{(withRef || more) && <th>Quelle</th>}</tr></thead>
+          <tbody>{table.map(({ p, extra }, i) => (
+            <tr key={i}><td>{extra ? whenText(p.day) : stepLabel[step](p.day)}</td><td>{valueText(p, extra ? num : fmt)}{p.out ? ' ◆' : ''}{p.original && <span className="muted"> (Befund: {p.original})</span>}</td>{withRef && <td>{extra ? '–' : refText(p)}</td>}{(withRef || more) && <td>{extra ? more.label : p.lab || more?.main || '–'}</td>}</tr>
           ))}</tbody>
         </table></div>
       </details>
@@ -241,8 +261,34 @@ function Mini({ points, min, max }) {
 
 const STATUS = { in: 'im Referenzbereich', out: 'ausserhalb des Referenzbereichs' };
 
-function Row({ s, range, events, open, onToggle, favorite, onFavorite }) {
+// Erklärung mit festem Text und, auf Klick, durch den Dr. Assistant. Gibt es nur für Werte aus Befunden, Import oder «Manuell eingeben».
+function Erklaerung({ parameter, unit, answer, onAsk }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    let current = true;
+    api('/api/values?parameter=' + encodeURIComponent(parameter)).then((r) => { if (current) setRows(r); }).catch(() => { if (current) setRows([]); });
+    return () => { current = false; };
+  }, [parameter]);
+  return rows && <Explanation param={parameter} rows={rows.filter((r) => unit == null || (r.unit || '') === unit)} answer={answer} onAsk={onAsk} />;
+}
+
+// Zeile ohne Verlauf (kein Datum oder keine Zahl), die Erklärung lässt sich trotzdem öffnen
+function OhneVerlauf({ parameter, text, answer, onAsk }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{parameter}: {text}</summary>
+      {open && <Erklaerung parameter={parameter} answer={answer} onAsk={onAsk} />}
+    </details>
+  );
+}
+
+function Row({ s, range, events, open, onToggle, favorite, onFavorite, second, children }) {
   const { points, step } = useMemo(() => visiblePoints(s, range.from), [s, range]);
+  const more = useMemo(() => {
+    const inside = second?.points.filter((p) => toMs(p.day) >= range.from);
+    return inside?.length ? { ...second, points: inside } : undefined;
+  }, [second, range]);
   const last = useMemo(() => headline(s), [s]);
   const state = status(last);
   const shown = useMemo(() => events.filter((e) => toMs(e.day) >= range.min && toMs(e.day) <= range.max), [events, range]);
@@ -267,8 +313,9 @@ function Row({ s, range, events, open, onToggle, favorite, onFavorite }) {
           {s.derived && <p className="small muted trend-note">Berechnet aus Gewicht und Grösse im Profil</p>}
           {!s.daily && !s.derived && <p className="small muted trend-note">{status(last) ? `Referenz der letzten Messung: ${refText(last)}` : 'Kein Referenzbereich bekannt'}</p>}
           {points.length
-            ? <TrendChart s={s} points={points} step={step} events={shown} min={range.min} max={range.max} />
+            ? <TrendChart s={s} points={points} step={step} events={shown} min={range.min} max={range.max} more={more} />
             : <p className="muted">Keine Messung in diesem Zeitraum. Wähle oben einen längeren.</p>}
+          {children}
         </div>
       )}
     </li>
@@ -285,17 +332,42 @@ function savedRange() {
 }
 
 // ---- Übersicht aller Werte: Zeile mit Mini-Verlauf, Antippen öffnet den grossen ----
-export function Verlaeufe() {
+export function Verlaeufe({ refreshKey }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
   const [rangeId, setRangeId] = useState(savedRange);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('alle');
+  const [weights, setWeights] = useState([]); // von Hand, mit Uhrzeit
+  const [known, setKnown] = useState([]); // Werte, zu denen es eine Erklärung geben kann
+  const [answers, setAnswers] = useState({}); // je Wert, damit ein Wechsel nichts verwirft und kein zweiter Aufruf nötig ist
   const [open, setOpen] = useState(null);
   const [favorites, setFavorites] = useState([]);
   const [favError, setFavError] = useState('');
   useEffect(() => {
-    api('/api/trends').then((r) => { setD(r); setFavorites(r.favorites); }).catch((e) => setError(e.message));
-  }, []);
+    api('/api/trends').then((r) => { setD(r); setFavorites(r.favorites); setError(''); }).catch((e) => setError(e.message));
+    api('/api/vitals').then((v) => setWeights(v.manual.filter((m) => m.name === 'Gewicht').map((m) => ({ day: m.at, value: m.value })))).catch(() => {});
+    api('/api/parameters').then(setKnown).catch(() => {});
+  }, [refreshKey]);
+
+  async function explain(p) {
+    setAnswers((a) => ({ ...a, [p]: { busy: true } }));
+    try {
+      const r = await post('/api/explain', { parameter: p });
+      setAnswers((a) => ({ ...a, [p]: { text: r.reply } }));
+    } catch (e) {
+      setAnswers((a) => ({ ...a, [p]: { error: e.message } }));
+    }
+  }
+
+  // Von Hand und Apple Health bleiben im selben Diagramm unterscheidbar
+  const second = useMemo(() => {
+    const rest = d?.series.find((s) => s.parameter === 'Ruhepuls' && s.daily);
+    return {
+      Gewicht: weights.length ? { main: 'Tagesmittel', label: 'Von Hand', dots: true, points: weights } : undefined,
+      Herzfrequenz: rest && { main: 'Von Hand', label: 'Ruhepuls, Apple Health', points: rest.points },
+    };
+  }, [d, weights]);
 
   const events = useMemo(() => (d?.events || []).map((e, i) => ({ ...e, nr: String(i + 1) })), [d]);
   const range = useMemo(() => {
@@ -330,7 +402,8 @@ export function Verlaeufe() {
     }
   }
 
-  const groups = groupSeries(d?.series || [], favorites, search);
+  const groups = groupSeries(d?.series || [], favorites, search, filter);
+  const filters = FILTERS.filter(([id]) => id === 'alle' || id === filter || groupSeries(d?.series || [], favorites, '', id).length);
   return (
     <Card title="Alle Werte" icon={<ChartLine size={16} />} wide>
       {error && <div className="alert">Werte konnten nicht geladen werden: {error}</div>}
@@ -349,13 +422,16 @@ export function Verlaeufe() {
               <input className="input" type="search" placeholder="Wert suchen" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
           </div>
+          <div className="tabs value-filter" role="group" aria-label="Werte filtern">
+            {filters.map(([id, label]) => <button key={id} type="button" className={`tab${filter === id ? ' on' : ''}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>)}
+          </div>
           <div className="trend-legend small muted">
             <span><i className="key-band" /> Referenzbereich des Befunds</span>
             <span><i className="key-dot" /> im Bereich</span>
             <span><i className="key-out" /> ausserhalb</span>
             <span><i className="key-dot key-plain" /> ohne Referenzbereich</span>
           </div>
-          {!groups.length && <p className="muted">Kein Wert passt zu «{search.trim()}»</p>}
+          {!groups.length && <p className="muted">{search.trim() ? `Kein Wert passt zu «${search.trim()}»` : 'Keine Werte in dieser Auswahl'}</p>}
           {groups.map((g) => (
             <section key={g.title}>
               <h3 className="value-group">{g.title}</h3>
@@ -364,7 +440,10 @@ export function Verlaeufe() {
                   const key = seriesKey(s);
                   return (
                     <Row key={key} s={s} range={range} events={events} open={open === key} onToggle={() => setOpen(open === key ? null : key)}
-                      favorite={favorites.includes(s.parameter)} onFavorite={() => toggleFavorite(s.parameter)} />
+                      favorite={favorites.includes(s.parameter)} onFavorite={() => toggleFavorite(s.parameter)}
+                      second={(s.parameter !== 'Gewicht' || s.daily) ? second[s.parameter] : undefined}>
+                      {!s.derived && known.includes(s.parameter) && <Erklaerung parameter={s.parameter} unit={s.unit} answer={answers[s.parameter]} onAsk={() => explain(s.parameter)} />}
+                    </Row>
                   );
                 })}
               </ul>
@@ -374,11 +453,11 @@ export function Verlaeufe() {
       )}
       {d?.undated.length > 0 && (
         <div className="small"><h3>Ohne gültiges Datum, nicht eingezeichnet</h3>
-          {d.undated.map((u, i) => <div key={i}>{u.parameter}: {num(u.value)} {u.unit}</div>)}</div>
+          {d.undated.map((u, i) => <OhneVerlauf key={i} parameter={u.parameter} text={`${num(u.value)} ${u.unit}`} answer={answers[u.parameter]} onAsk={() => explain(u.parameter)} />)}</div>
       )}
       {d?.textual.length > 0 && (
         <div className="small"><h3>Ohne Zahlenwert</h3>
-          {d.textual.map((u, i) => <div key={i}>{u.parameter}: {u.text} ({fmtDate(u.day)})</div>)}</div>
+          {d.textual.map((u, i) => <OhneVerlauf key={i} parameter={u.parameter} text={`${u.text} (${fmtDate(u.day)})`} answer={answers[u.parameter]} onAsk={() => explain(u.parameter)} />)}</div>
       )}
     </Card>
   );
