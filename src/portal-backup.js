@@ -200,7 +200,7 @@ export async function stageBackup(file, passphrase) {
       if (err.code === 'ENOSPC') throw new PortalBackupError(NO_SPACE);
       throw new PortalBackupError(good ? 'Das Backup ist beschädigt oder unvollständig. Bitte eine andere Datei nehmen.' : 'Das Passwort für dieses Backup stimmt nicht, oder die Datei ist beschädigt.');
     }
-    const info = checkStage(Buffer.from(manifest.key, 'base64'));
+    const info = checkStage(Buffer.from(manifest.key, 'base64'), Date.parse(manifest.created));
     markReady(keyFileFor(Buffer.from(manifest.key, 'base64')));
     ok = true;
     return { created: manifest.created, portal: manifest.portal, ...info };
@@ -209,7 +209,7 @@ export async function stageBackup(file, passphrase) {
   }
 }
 
-function checkStage(key) {
+function checkStage(key, created) {
   const db = new Database(path.join(STAGE, 'health.db'), { fileMustExist: true });
   try {
     if (db.pragma('integrity_check', { simple: true }) !== 'ok' || !db.prepare('SELECT 1 FROM users LIMIT 1').get()) throw new Error('Datenbank');
@@ -224,6 +224,8 @@ function checkStage(key) {
         move.run(path.join(scanDir(), name), d.id);
       }
       db.prepare('DELETE FROM sessions').run(); // alte Anmeldungen gelten nicht weiter
+      // Diese Datei ist das letzte Backup, das weiss der Stand darin noch nicht. Ältere Stände haben die Spalte noch nicht.
+      if (db.prepare("SELECT 1 FROM pragma_table_info('portal_settings') WHERE name = 'backup_at'").get()) db.prepare('UPDATE portal_settings SET backup_at = ? WHERE id = 1').run(created || null);
     })();
     return { scans: docs.length, lost };
   } catch {

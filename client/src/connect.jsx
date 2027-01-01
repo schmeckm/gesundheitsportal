@@ -103,7 +103,7 @@ export function AppleVerbinden({ guided = false, onConnected }) {
               <li>Data Type <b>Health Metrics</b>, Export Format <b>JSON</b>, Version <b>v2</b>, Date Range <b>Previous 7 Days</b>.</li>
               <li><b>Summarize Data</b> einschalten, Time Grouping <b>Day</b>. Ohne das lehnt das Portal die Daten ab.</li>
               <li>Sync Cadence: <b>6 Hours</b>.</li>
-              <li>Messwerte auswählen: {METRICS.join(', ')}. Für Essen dazu die Nährwerte.</li>
+              <li>Messwerte auswählen: {METRICS.join(', ')}.</li>
             </ol>
           </details>
           <div className="row">

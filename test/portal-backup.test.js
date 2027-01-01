@@ -88,6 +88,7 @@ test('Backup geht in eine andere Installation mit anderem Schlüssel und Ordner'
   assert.equal((await neu.call('POST', '/api/login', { username: 'neu', password: 'passwort-neu' })).status, 401);
   assert.equal((await neu.call('POST', '/api/login', { username: 'alt', password: 'passwort-alt' })).status, 200);
   assert.deepEqual((await neu.call('GET', '/api/questions')).body.map((q) => q.text), ['Frage aus dem alten Portal']);
+  assert.equal((await neu.call('GET', '/api/admin/system')).body.parts.find((p) => p.id === 'backup').level, 'gruen');
   const [doc] = (await neu.call('GET', '/api/documents')).body;
   assert.deepEqual((await neu.call('GET', `/api/documents/${doc.id}/file`, undefined, { raw: true })).body, scan);
   // Der bisherige Stand liegt noch daneben, der fremde Schlüssel ist mit dem eigenen verschlossen
