@@ -7,6 +7,9 @@ services:
         PORTAL_STAND: ${PORTAL_STAND:-}
     restart: unless-stopped
     env_file: .env
+    # Nur für die lokale KI mit Ollama: so erreicht der Container den Rechner, auf dem er läuft
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       TZ: Europe/Zurich
       # Im Container immer 3000. PORT aus der .env gilt nur für den Port nach aussen.

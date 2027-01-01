@@ -20,6 +20,7 @@ import { practiceRoutes } from './practices.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, IMPORT_TOKEN, TRUST_PROXY } from './config.js';
 import { securityHeaders, blockForeign, attemptLimiter } from './protection.js';
+import { askAssistant, assistantRoutes } from './assistant.js';
 import { extractDocument, callClaude } from './extract.js';
 import { readOrnament, OrnamentError } from './ornament.js';
 import { compare, markDuplicates, adoptNames } from './duplicates.js';
@@ -274,6 +275,7 @@ accountRoutes(app, confirmPassword);
 familyRoutes(app, confirmPassword);
 passkeyRoutes(app, confirmPassword);
 aiCostRoutes(app);
+assistantRoutes(app);
 versionRoutes(app);
 
 // ---- Dokumente hochladen und auslesen ----
@@ -829,15 +831,10 @@ app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   const berichte = reports.length ? `\n\nArztberichte (JSON, neueste zuerst):\n${JSON.stringify(reports)}` : '';
 
   try {
-    const reply = await callClaude({
-      purpose: 'chat',
+    const reply = await askAssistant({
       system: COACH_PROMPT + REPORTS_PROMPT,
-      content: [
-        {
-          type: 'text',
-          text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}${berichte}\n\nFrage: ${message}`,
-        },
-      ],
+      text: `Vorberechnete Auswertung (JSON, vom Code berechnet):\n${JSON.stringify(summary)}${berichte}\n\nFrage: ${message}`,
+      seen: req.body.provider,
     });
     res.json({ reply });
   } catch (err) {
