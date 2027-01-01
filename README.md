@@ -16,6 +16,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 
 - [Was das Portal kann](#was-das-portal-kann)
 - [Technik](#technik)
+- [Selbst hosten: welcher Weg passt?](#selbst-hosten-welcher-weg-passt)
 - [Vorbereitung](#vorbereitung)
 - [Installation auf dem Server](#installation-auf-dem-server)
 - [Konten für weitere Personen](#konten-für-weitere-personen)
@@ -71,6 +72,7 @@ Ein persönliches, selbst gehostetes Gesundheitsportal, auf Wunsch mit eigenen K
 - Zeitachse aller Ereignisse mit wählbarem Zeitraum.
 - Zusammenfassung für den Arzttermin zum Drucken oder als PDF: offene Fragen, Krankheitshistorie, Medikamente, Auffälligkeiten, Laborwerte im Verlauf und Zeitachse. Jeder Abschnitt lässt sich abwählen, auch Stimmung, Energie und Schlaf. Der Hinweis auf Herkunft und Erstellungsdatum steht immer dabei. Die Fragen bleiben im Portal und gehen nicht an den Dr. Assistant.
 - Dr. Assistant, der Fragen zu den eigenen Daten beantwortet.
+- Hilfe «Formel» neben berechneten Werten: Rechenweg mit den eigenen Zahlen, Grenzen und Quelle. Eine Liste der Formeln steht im Benutzermenü.
 - Diagnosen in der Akte, selbst eingetragen oder aus einem Arztbericht bestätigt (ärztlich bestätigt, Verdacht, früher) und, auf Klick, Empfehlungen zu Lebensstil, Ernährung und Aktivität. Zu jeder Empfehlung stehen die Werte oder Diagnosen, auf die sie sich stützt.
 
 ### Wo steht was?
@@ -97,24 +99,41 @@ Die Grösse für den BMI steht im Benutzermenü unter «Profil». Jeder Bereich 
 | Betrieb | Docker Compose, Zugriff über Tailscale |
 | Backup | restic |
 
+## Selbst hosten: welcher Weg passt?
+
+Jede Installation ist eigenständig, mit eigener Datenbank, eigenen Schlüsseln und eigenem Anthropic-Konto. Es gibt keinen zentralen Dienst, an den Daten gehen.
+
+| Ziel | Weg | Erreichbar von |
+| --- | --- | --- |
+| Ausprobieren oder allein am PC nutzen | [Docker Desktop unter Windows](#mit-docker-desktop-unter-windows) oder [ohne Docker](#ohne-docker) | nur diesem Rechner |
+| Auch am Handy und unterwegs nutzen | [Installation auf dem Server](#installation-auf-dem-server), gemietet oder ein Linux-Rechner zu Hause | deinen Geräten im Tailscale-Netz |
+| Kein eigener Server, aber jemand hat schon ein Portal | [Konto für weitere Personen](#konten-für-weitere-personen) auf dessen Portal | Geräten, die diesen Server erreichen |
+
+Wer das Portal für andere betreibt, verwahrt deren Gesundheitsdaten und ist für Zugang, Backup und Updates verantwortlich. Kläre vor einem Betrieb ausserhalb von Familie und engem Umfeld, welche Datenschutzpflichten für dich gelten. Dafür ist das Portal nicht geprüft.
+
 ## Vorbereitung
 
-Du brauchst:
+Für den Betrieb auf einem Server brauchst du:
 
-- einen Hetzner-Server mit Ubuntu (oder einem anderen Linux mit Docker)
+- einen Server mit Ubuntu (oder einem anderen Linux mit Docker), zum Beispiel bei Hetzner oder zu Hause
 - ein Tailscale-Konto, Tailscale auf dem Server und auf deinen Geräten
-- einen Anthropic-API-Schlüssel für die Befund-Erkennung und den Dr. Assistant
+- einen API-Schlüssel aus der [Claude Console](https://platform.claude.com/) für die Befund-Erkennung und den Dr. Assistant. Die Nutzung wird [im Voraus mit Guthaben bezahlt](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage). Ohne Schlüssel startet das Portal auch, liest dann aber keine Befunde aus und beantwortet keine Fragen.
 - optional: einen Telegram-Bot für Hinweise aufs Handy, ein zweites Laufwerk oder einen Cloud-Speicher für Backups
 
 ## Installation auf dem Server
 
 Die Schritte gehen auf einem frischen Ubuntu-Server in dieser Reihenfolge.
 
-**1. Docker installieren**
+**1. Docker und Git installieren**
 
 ```bash
-curl -fsSL https://get.docker.com | sh
+sudo apt update && sudo apt install -y git
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER   # danach einmal ab- und wieder anmelden
 ```
+
+Das Skript ist der kürzeste Weg. Docker selbst empfiehlt für den Dauerbetrieb die [Installation über das Paketverzeichnis](https://docs.docker.com/engine/install/ubuntu/). Wer in der Gruppe `docker` ist, hat auf dem Server praktisch Administratorrechte.
 
 **2. Tailscale installieren und anmelden**
 
@@ -132,7 +151,7 @@ git clone https://github.com/schmeckm/gesundheitsportal.git
 cd gesundheitsportal
 ```
 
-Ist das Repository privat, verlangt Git dabei eine Anmeldung mit einem GitHub-Konto, das Zugriff hat.
+Ist das Repository privat, braucht es ein GitHub-Konto mit Zugriff. Git fragt dann nach dem Benutzernamen und statt des Passworts nach einem [persönlichen Zugriffstoken](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token).
 
 **4. Einstellungen ausfüllen**
 
@@ -154,6 +173,12 @@ Wichtige Werte:
 - `IMPORT_TOKEN`: Schlüssel für den automatischen Apple-Import. Ohne Eintrag bleibt dieser Weg gesperrt, siehe [Automatisch vom iPhone](#automatisch-vom-iphone).
 - `COOKIE_SECURE` und `TRUST_PROXY`: auf dem Server mit Tailscale Serve `true` und `1`. Auf dem eigenen Rechner ohne Proxy `false` und leer.
 
+Für das Backup den Zielordner anlegen, bevor du startest. Sonst legt Docker ihn so an, dass der Backup-Dienst nicht hineinschreiben darf:
+
+```bash
+mkdir -p backup && sudo chown 1000:1000 backup   # oder der Ordner aus BACKUP_DIR
+```
+
 **5. Starten**
 
 ```bash
@@ -168,7 +193,7 @@ Fehlt ein Pflichtwert, steht im Log, welcher.
 [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) gibt dem Portal eine https-Adresse, die nur deine eigenen Geräte im Tailscale-Netz erreichen. Passkeys und die Anmeldung bei Google brauchen https.
 
 ```bash
-sudo tailscale serve --bg 3000
+sudo tailscale serve --bg 3000   # bei anderem PORT dessen Nummer
 tailscale serve status        # zeigt die Adresse
 ```
 
@@ -187,17 +212,19 @@ Ohne https geht es auch: `BIND_ADDRESS` auf die Tailscale-Adresse setzen, `COOKI
 **Aktualisieren**
 
 ```bash
+docker compose exec backup node src/backup.js jetzt   # vorher sichern, wenn das Backup eingerichtet ist
 git pull
 docker compose up -d --build
 ```
 
-Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten.
+Die Daten liegen im Docker-Volume `portal-data` und bleiben dabei erhalten. Eine neue Version kann die Datenbank umbauen, zurück zur alten Version geht es dann nur mit einem Backup. `docker compose down -v` löscht das Volume samt allen Daten.
 
 ## Konten für weitere Personen
 
 Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt „Konten“.
 
 - **Anlegen:** Benutzername eintragen. Das Portal zeigt einmalig ein Startpasswort. Beim ersten Anmelden muss die Person ein eigenes setzen, vorher zeigt das Portal keine Daten.
+- **Zugang:** Die Person muss den Server erreichen. Mit Tailscale lädst du sie in dein Netz ein oder [teilst nur diesen einen Server](https://tailscale.com/docs/features/sharing) mit ihrem eigenen Tailscale-Konto. Das Teilen ist mit dem Portal noch nicht ausprobiert.
 - **Getrennte Daten:** Jedes Konto hat eine eigene Akte. Auch das Konto der einrichtenden Person sieht die anderen Akten nicht.
 - **Zurücksetzen:** Vergisst jemand das Passwort, gibt es ein neues Startpasswort. Alle Geräte dieser Person werden abgemeldet, die Daten bleiben.
 - **Löschen:** Entfernt das Konto mit allen Werten und Scans. In älteren Backups bleiben die Daten, bis diese ablaufen.
@@ -351,7 +378,7 @@ Dafür muss das Portal auf einem Server laufen, den das iPhone über Tailscale e
 
 | Einstellung | Wert |
 | --- | --- |
-| URL | `http://<BIND_ADDRESS>:<PORT>/api/import/apple` |
+| URL | `https://<Adresse aus tailscale serve status>/api/import/apple`, ohne https `http://<BIND_ADDRESS>:<PORT>/api/import/apple` |
 | HTTP Headers | Name `Authorization`, Wert `Bearer <IMPORT_TOKEN>` |
 | Data Type, Format | Health Metrics, JSON |
 | Summarize Data, Time Grouping | ein, Day |
@@ -413,7 +440,7 @@ Das Portal liest dein Postfach nur und kann nichts senden, ändern oder löschen
 - «Trennen» löscht die Anmeldung im Portal und widerruft sie bei Google. Nach einer Änderung des Google-Passworts oder sechs Monaten ohne Nutzung musst du neu verbinden.
 - Der persönliche Modus hat keine Ablauffrist. Bei einem Projekt vom Typ «Extern» im Testmodus endet die Anmeldung nach sieben Tagen.
 
-**Portal auf einem Server:** Google erlaubt die Anmeldung nur über `https` oder `localhost`, nicht über die Tailscale-IP. Zum Verbinden reicht einmal ein SSH-Tunnel vom eigenen Rechner, danach geht der Import von jedem Gerät:
+**Portal auf einem Server:** Google erlaubt die Anmeldung nur über `https` oder `localhost`, nicht über die Tailscale-IP. Mit Tailscale Serve öffnest du das Portal über die https-Adresse und trägst bei Google genau diese mit `/gmail` am Ende ein. Ohne https, oder falls Google die Adresse ablehnt, reicht zum Verbinden einmal ein SSH-Tunnel vom eigenen Rechner, danach geht der Import von jedem Gerät:
 
 ```bash
 ssh -L 3001:<BIND_ADDRESS>:<PORT> <benutzer>@<server>
@@ -425,7 +452,7 @@ Dann `http://localhost:3001` öffnen und verbinden. Port 3001 muss dafür auf de
 
 ### Mit Docker Desktop unter Windows
 
-Docker Desktop muss laufen. Die Befehle gehören in die PowerShell:
+Voraussetzung sind [Docker Desktop](https://www.docker.com/products/docker-desktop/) und [Git](https://git-scm.com/downloads/win). Docker Desktop muss laufen, die Befehle gehören in die PowerShell:
 
 ```powershell
 git clone https://github.com/schmeckm/gesundheitsportal.git
@@ -435,7 +462,7 @@ docker run --rm node:22-alpine node -e "console.log(require('crypto').randomByte
 notepad .env
 ```
 
-Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER` und `APP_PASSWORD`. Für das automatische Backup kommen `RESTIC_PASSWORD` und `BACKUP_DIR` dazu, siehe [Backup](#backup). `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
+Der vorletzte Befehl gibt den Schlüssel für `APP_ENCRYPTION_KEY` aus. Trage ihn in die `.env` ein, dazu `APP_USER`, `APP_PASSWORD` (mindestens 10 Zeichen) und `ANTHROPIC_API_KEY`. Für das automatische Backup kommen `RESTIC_PASSWORD` und `BACKUP_DIR` dazu, siehe [Backup](#backup). `BIND_ADDRESS` bleibt auf `127.0.0.1`. Danach starten:
 
 ```powershell
 docker compose up -d --build
@@ -484,7 +511,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 
 ## Hinweise zu Sicherheit und Datenschutz
 
-- Mit der Tailscale-Adresse als `BIND_ADDRESS` ist das Portal nur im VPN erreichbar, es ist kein Port ins offene Internet geöffnet.
+- Mit `BIND_ADDRESS=127.0.0.1` und Tailscale Serve (oder der Tailscale-Adresse als `BIND_ADDRESS`) ist das Portal nur im VPN erreichbar, es ist kein Port ins offene Internet geöffnet. Auf eine Firewall wie ufw allein nicht verlassen: [Docker umgeht deren Regeln](https://docs.docker.com/engine/install/ubuntu/) für veröffentlichte Ports.
 - Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
 - Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
 - Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
@@ -500,15 +527,15 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 
 ## Status
 
+- Im Einsatz: lokal unter Windows mit Docker Desktop, samt Dr. Assistant über die Anthropic-API.
 - Lokal getestet: Anmeldung, Befund-Erfassung, Einnahmen, Check-in, Zeitachse, Chronologie, Abmelden.
 - Mit Testdaten geprüft: automatisches Backup, Prüfung und Wiederherstellung.
 - Noch nicht getestet: der Backup-Dienst als Docker-Container und ein S3-Speicher als Ziel.
-- Noch nicht getestet: Installation auf einem echten Hetzner-Server, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export oder automatisch vom iPhone (alles bisher nur mit erfundenen Daten).
+- Noch nicht getestet: Installation auf einem echten Server mit Tailscale Serve, Erkennung mit einem echten Befund über die Anthropic-API, Telegram, Gmail-Import mit einem echten Google-Konto, Apple-Health-Import mit einem echten Export oder automatisch vom iPhone (alles bisher nur mit erfundenen Daten).
 
 ## Nächste Schritte
 
 - Erklärtexte ärztlich gegenlesen lassen, danach Texte für Ferritin, Vitamin D und B12
-- Körperkarte mit Organstatus (Schilddrüse zuerst)
 - SPINA-GT und SPINA-GD, nach Prüfung der Quelle
 - Automatischen Apple-Import mit einem echten iPhone ausprobieren, sobald das Portal auf einem Server läuft
 
@@ -520,9 +547,10 @@ Die verwendeten Pakete behalten ihre eigenen Lizenzen. Die wichtigsten:
 
 | Paket | Lizenz |
 | --- | --- |
-| Express, multer, better-sqlite3, yauzl | MIT |
+| Express, multer, better-sqlite3, yauzl, compression, unpdf, pdf-lib, SimpleWebAuthn | MIT |
 | bcryptjs | BSD-3-Clause |
-| React, Chart.js, react-chartjs-2 | MIT |
+| React, Chart.js, react-chartjs-2, marked | MIT |
+| pdfjs-dist | Apache-2.0 |
 | lucide-react (Symbole) | ISC |
 
 Die vollständige Liste steht in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Docker, Tailscale, restic, Telegram und die Anthropic-API sind eigenständige Produkte und Dienste mit eigenen Bedingungen und nicht Teil dieses Projekts.
