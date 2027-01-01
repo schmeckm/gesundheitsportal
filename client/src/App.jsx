@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Stethoscope, LayoutDashboard, ChartLine, CirclePlus, FolderHeart, MessageCircle } from 'lucide-react';
+import { Stethoscope, LayoutDashboard, ChartLine, CirclePlus, FolderHeart, Hourglass, MessageCircle } from 'lucide-react';
 import { api, post, setPerson } from './api.js';
 import { AREAS, parseHash } from './areas.js';
 import Login from './Login.jsx';
@@ -13,6 +13,7 @@ import { OrnamentVorschau } from './ornament.jsx';
 import { Verlaeufe } from './trends.jsx';
 import { Zusammenhaenge } from './correlations.jsx';
 import { Ernaehrung } from './nutrition.jsx';
+import { BiologischesAlter } from './longevity.jsx';
 import { Schilddruese } from './thyroid.jsx';
 import { FORMS, Hinzufuegen } from './add.jsx';
 import { applyTheme, savedTheme } from './theme.js';
@@ -21,7 +22,7 @@ import { LetzteDokumente, ToDo } from './home.jsx';
 import { Arzttermin } from './appointment.jsx';
 import { Koerper, Checkin, Zeitachse, Erinnerungen, Dokumente, Aenderungen } from './cards-b.jsx';
 
-const ICONS = { '': LayoutDashboard, werte: ChartLine, hinzufuegen: CirclePlus, akte: FolderHeart, assistant: MessageCircle };
+const ICONS = { '': LayoutDashboard, werte: ChartLine, longevity: Hourglass, hinzufuegen: CirclePlus, akte: FolderHeart, assistant: MessageCircle };
 const current = () => parseHash(window.location.hash);
 
 export default function App() {
@@ -92,6 +93,7 @@ export default function App() {
     'werte/schilddruese': () => <Schilddruese key={theme} refreshKey={refresh} onChange={bump} />,
     'werte/zusammenhaenge': () => <Zusammenhaenge key={refresh} />,
     'werte/befinden': () => <Checkin key={theme} history refreshKey={refresh} />,
+    'longevity/': () => <BiologischesAlter key={theme} refreshKey={refresh} />,
     'akte/': () => <Ueberblick part="historie" refreshKey={refresh} onChange={bump} />,
     'akte/dokumente': () => <Dokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />,
     'akte/medikamente': () => <Einnahme history refreshKey={refresh} />,

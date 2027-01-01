@@ -2,6 +2,7 @@
 export const AREAS = [
   { id: '', label: 'Übersicht' },
   { id: 'werte', label: 'Werte', tabs: [['', 'Alle Werte'], ['ernaehrung', 'Ernährung'], ['schilddruese', 'Schilddrüse'], ['zusammenhaenge', 'Zusammenhänge'], ['befinden', 'Befinden']] },
+  { id: 'longevity', label: 'Longevity', tabs: [['', 'Biologisches Alter']] },
   { id: 'hinzufuegen', label: 'Hinzufügen' },
   { id: 'akte', label: 'Akte', tabs: [['', 'Krankheitshistorie'], ['dokumente', 'Dokumente'], ['medikamente', 'Medikamente'], ['zeitachse', 'Zeitachse'], ['aenderungen', 'Änderungen']] },
   { id: 'assistant', label: 'Assistant' },
