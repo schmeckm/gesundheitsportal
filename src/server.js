@@ -9,6 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, asAccount, isOwner, showsOperations } from './db.js';
+import { readiness } from './operations.js';
 import { accountRoutes } from './accounts.js';
 import { versionRoutes } from './version.js';
 import { familyRoutes, canOpen, recordsOf, requestsFor } from './family.js';
@@ -127,14 +128,8 @@ app.get('/healthz', (req, res) => res.send('ok'));
 // Bereit heisst: Datenbank lesbar, Datenverzeichnis beschreibbar und nicht gerade am Anhalten
 let stopping = false;
 app.get('/readyz', (req, res) => {
-  try {
-    if (stopping) throw new Error('hält an');
-    db.prepare('SELECT COUNT(*) FROM users').get();
-    fs.accessSync(SCAN_DIR, fs.constants.W_OK);
-    res.send('ok');
-  } catch {
-    res.status(503).send('nicht bereit');
-  }
+  if (stopping || !readiness(db, SCAN_DIR).ready) return res.status(503).send('nicht bereit');
+  res.send('ok');
 });
 
 const inRecord = (user, person, fn) => asAccount({ id: user.person_id, username: user.username, admin: isAdmin(user) }, () => asPerson(person, fn));

@@ -3,6 +3,7 @@
     "version": "0.7",
     "date": "2027-01-01",
     "items": [
+      "Die Verwaltung zeigt Serverlaufzeit, freien Speicher, Datenbankstatus und wartende Wiederherstellungen.",
       "Einnahmen zeigen Medikament und Dosis und lassen sich ändern oder löschen.",
       "Ein falscher Apple-Tageswert lässt sich in der Wertetabelle löschen.",
       "Beim Befinden und bei Symptomen kann eine Dauer stehen.",

@@ -30,6 +30,17 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   const login = (username, password) => call('', 'POST', '/api/login', { username, password });
   const anna = (await login('anna', 'passwort-anna')).cookie;
 
+  const admin = await call(anna, 'GET', '/api/admin');
+  assert.equal(admin.status, 200);
+  const ops = admin.body.operations;
+  assert.ok(ops.ready && ops.encrypted && ops.databaseBytes > 0);
+  assert.equal(ops.restorePending, false);
+  assert.ok(ops.disk.total >= ops.disk.available && ops.disk.available >= 0);
+  for (const secret of [dir, env.APP_ENCRYPTION_KEY, env.APP_PASSWORD, 'anna']) {
+    assert.equal(JSON.stringify(ops).includes(secret), false);
+  }
+  assert.equal((await call('', 'GET', '/api/admin')).status, 401);
+
   // Anlegen
   for (const username of ['', 'x', 'mit leer', '<b>', 'x'.repeat(41)]) assert.equal((await call(anna, 'POST', '/api/accounts', { username })).status, 400, username);
   assert.equal((await call(anna, 'POST', '/api/accounts', { username: 'ANNA' })).status, 409);
@@ -47,6 +58,7 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   assert.deepEqual((await call(berta, 'GET', '/api/documents')).body, []);
 
   // Konten verwaltet nur Anna, und nur mit ihrem Passwort. Ihr eigenes Konto ist geschützt.
+  assert.equal((await call(berta, 'GET', '/api/admin')).status, 403);
   assert.equal((await call(berta, 'GET', '/api/accounts')).status, 403);
   assert.equal((await call(berta, 'POST', '/api/accounts', { username: 'carla' })).status, 403);
   assert.equal((await call(berta, 'POST', '/api/accounts/1/delete', { password: 'passwort-berta' })).status, 403);
