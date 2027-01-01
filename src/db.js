@@ -299,6 +299,9 @@ if (!columnsOf('users').includes('person_id')) db.transaction(addPersons).immedi
 // must_change: Startpasswort, beim nächsten Anmelden muss ein eigenes gesetzt werden
 if (!columnsOf('users').includes('must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
 
+// Befundliste, Arzt-Zusammenfassung und Löschen suchen die Werte eines Befunds
+db.exec('CREATE INDEX IF NOT EXISTS idx_meas_document ON measurements(document_id)');
+
 // Freigaben für Ärztinnen und Ärzte (shares.js), Zeiten in Millisekunden
 db.exec(`
 CREATE TABLE IF NOT EXISTS shares (

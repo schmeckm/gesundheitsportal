@@ -59,7 +59,7 @@ export const findHistory = ({ kind, name, begin_on: begin }, ownId = 0) => listH
 
 // Genau diese Einträge gehen an die API, Eingriffe, Ereignisse und Notizen nicht. Die Oberfläche zeigt dieselbe Liste vor dem Klick.
 function buildInput() {
-  const s = buildSummary();
+  const s = buildSummary({ correlations: false });
   const unit = db.prepare("SELECT unit FROM measurements WHERE parameter = ? AND source = 'apple' ORDER BY measured_on DESC LIMIT 1");
   return [
     ...listDiagnoses().map((d) => ({ id: `D${d.id}`, typ: 'diagnose', name: d.name, status: DIAGNOSIS_STATUS[d.status], seit: d.begin_on ? Number(d.begin_on.slice(0, 4)) : null })),

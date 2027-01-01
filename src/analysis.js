@@ -12,14 +12,21 @@ function mean(list) {
   return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
 }
 
+// Apple-Werte eines Parameters nach Tag. Einmal geladen, sonst bräuchte jedes Paar aus Labor- und Apple-Wert eigene Abfragen.
+const appleByDay = (parameter) => new Map(db
+  .prepare("SELECT measured_on, value FROM measurements WHERE parameter = ? AND source = 'apple' AND value IS NOT NULL")
+  .all(parameter).map((r) => [r.measured_on, r.value]));
+
 // Mittel der Apple-Werte in den 7 Tagen bis zu einem Labordatum
-function weekBefore(parameter, day) {
-  const rows = db
-    .prepare(`SELECT value FROM measurements
-              WHERE parameter = ? AND source = 'apple' AND value IS NOT NULL
-                AND measured_on BETWEEN date(?, '-7 day') AND ?`)
-    .all(parameter, day, day);
-  return rows.length ? mean(rows.map((r) => r.value)) : null;
+function weekBefore(byDay, day) {
+  const end = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(end)) return null;
+  const list = [];
+  for (let n = 7; n >= 0; n--) {
+    const v = byDay.get(new Date(end - n * 86400000).toISOString().slice(0, 10));
+    if (v !== undefined) list.push(v);
+  }
+  return mean(list);
 }
 
 function refStatus(v, lo, hi) {
@@ -46,7 +53,8 @@ function appleParameters() {
 }
 
 // Diese Auswertung geht an die Anthropic-API. Ernährungswerte bleiben deshalb draussen, ausser für Anzeigen im Portal.
-export function buildSummary({ nutrition = false } = {}) {
+// correlations = false lässt den Vergleich von Labor- und Apple-Werten weg, wo ihn niemand braucht.
+export function buildSummary({ nutrition = false, correlations = true } = {}) {
   const labs = labParameters().map((p) => {
     const pts = db
       .prepare(`SELECT measured_on AS d, value AS v, unit, ref_low, ref_high FROM measurements
@@ -93,7 +101,8 @@ export function buildSummary({ nutrition = false } = {}) {
 
   // Korrelation: Laborwert gegen Apple-Mittel der 7 Tage davor
   const korrelationen = [];
-  for (const lab of labs) {
+  const days = correlations ? new Map(apple.map((a) => [a.parameter, appleByDay(a.parameter)])) : null;
+  for (const lab of correlations ? labs : []) {
     const labPts = sameUnit(lab.parameter, db
       .prepare(`SELECT measured_on AS d, value AS v, unit FROM measurements
                 WHERE parameter = ? AND source != 'apple' AND value IS NOT NULL AND measured_on GLOB '[0-9][0-9][0-9][0-9]-*'`)
@@ -102,7 +111,7 @@ export function buildSummary({ nutrition = false } = {}) {
       const xs = [], ys = [];
       for (const pt of labPts) {
         if (!DAY_RE.test(pt.d)) continue;
-        const avg = weekBefore(a.parameter, pt.d);
+        const avg = weekBefore(days.get(a.parameter), pt.d);
         if (avg != null) { xs.push(avg); ys.push(pt.v); }
       }
       if (xs.length === 0) continue;

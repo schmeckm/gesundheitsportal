@@ -9,7 +9,7 @@ export function bodyView() {
     .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high FROM measurements WHERE source != 'apple' ORDER BY id")
     .all();
   const last = db.prepare("SELECT measured_on AS tag, unit FROM measurements WHERE source = 'apple' AND parameter = ? ORDER BY measured_on DESC LIMIT 1");
-  const apple = buildSummary({ nutrition: true }).apple_verlauf_60_tage.map((a) => {
+  const apple = buildSummary({ nutrition: true, correlations: false }).apple_verlauf_60_tage.map((a) => {
     const { tag, unit } = last.get(a.parameter);
     return { ...a, einheit: unit || '', letzter_tag: tag };
   });
