@@ -107,7 +107,7 @@ Profilbild, Grösse (für den BMI), Geburtsdatum (für das biologische Alter und
 | Server | Node.js, Express |
 | Datenbank | SQLite (better-sqlite3) |
 | Oberfläche | React, Chart.js, gebaut mit Vite |
-| Befund-Erkennung und Dr. Assistant | Anthropic-API |
+| Befund-Erkennung und Dr. Assistant | Anthropic-API, für den Dr. Assistant wahlweise OpenAI, Gemini, Mistral oder Ollama |
 | Betrieb | Docker Compose, Zugriff über Tailscale |
 | Backup | restic |
 
@@ -242,7 +242,7 @@ Wer das Portal eingerichtet hat, findet oben rechts im Benutzermenü den Punkt �
 - **Zurücksetzen:** Vergisst jemand das Passwort, gibt es ein neues Startpasswort. Alle Geräte dieser Person werden abgemeldet, die Daten bleiben.
 - **Löschen:** Entfernt das Konto mit allen Werten und Scans. In älteren Backups bleiben die Daten, bis diese ablaufen.
 
-Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise und der automatische Apple-Import. Den Hinweis auf fehlende Backups sehen alle Admins. Das Backup sichert immer alle Konten. Der Anthropic-Schlüssel wird gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
+Einige Dinge stehen in der `.env` und gelten deshalb nur für das erste Konto: Telegram-Hinweise und der automatische Apple-Import. Den Hinweis auf fehlende Backups sehen alle Admins. Das Backup sichert immer alle Konten. Die KI-Schlüssel werden gemeinsam benutzt, alle Konten verbrauchen dasselbe Guthaben.
 
 Wer den Rechner oder das Backup-Passwort verwaltet, kann die Datenbank technisch lesen. Ein zurückgesetztes Passwort erlaubt ebenfalls den Zugang, das bemerkt die betroffene Person aber, weil ihres nicht mehr gilt. Es steht danach auch in ihrer Akte unter „Änderungen“.
 
@@ -259,19 +259,38 @@ Ein Konto, das allein eine Akte ohne eigenes Konto führt, lässt sich erst lös
 
 ## KI-Kosten
 
-Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic. Admins sehen im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
+Befunde auslesen, Dr. Assistant, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic, der Dr. Assistant je nach Einstellung bei einem anderen Anbieter. Admins sehen im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
 
-- **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
+- **Schätzung:** Das Portal rechnet mit den Tokens, die die API meldet, und den [Preisen von Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), ohne Steuern. Die Preise stehen in `src/ai-costs.js`, die der anderen Anbieter in `src/providers.js`. Verbindlich ist die Abrechnung in der [Claude Console](https://platform.claude.com/).
 - **Alle Konten zusammen:** Gespeichert werden Zeitpunkt, Zweck, Modell, Tokenzahl und das Konto, keine Inhalte. Die Summe je Konto steht unter „Verwaltung“. Ältere Aufrufe haben keine Zuordnung. Aufrufe vor dem Einbau dieser Funktion fehlen.
 - **Grenze pro Monat:** Anfangs ausgeschaltet. Ist sie erreicht, startet das Portal bis zum Monatsende keine neuen KI-Aufrufe. Hochgeladene Befunde bleiben gespeichert und lassen sich später mit „Nochmal einlesen“ auslesen, alles andere läuft weiter. Schon laufende Aufrufe werden fertig, deshalb kann der Betrag leicht über der Grenze liegen.
 
 ## KI-Modell wählen
 
-Im Benutzermenü unter „Einstellungen“ wählen Admins das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart.
+Im Benutzermenü unter „Einstellungen“ wählen Admins das KI-Modell. Es gilt ab dem nächsten Aufruf für alle Konten und alle KI-Funktionen, ohne Neustart. Nur der Dr. Assistant kann einen [anderen Anbieter](#anderer-ki-anbieter-für-den-dr-assistant) haben.
 
 - Zur Auswahl stehen Haiku 5.5, Sonnet 5.6, Opus 5.6 und Fable 5.2, jeweils mit den Kosten eines Beispiel-Aufrufs. Die Liste steht in `src/ai-costs.js`.
 - Ohne Auswahl gilt `ANTHROPIC_MODEL` aus der `.env`, ohne Eintrag Sonnet 5.6. Eine Auswahl im Portal geht der `.env` vor.
 - Für Opus 5.6 und Fable 5.2 verlangt Anthropic, [Anfragen und Antworten 30 Tage aufzubewahren](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
+
+## Anderer KI-Anbieter für den Dr. Assistant
+
+Im Chat kann statt Claude ein anderer Anbieter antworten. Befunde, Arztberichte, Erklärungen und Empfehlungen laufen weiter über Claude, weil das Portal darauf abgestimmt ist. Voreingestellt ist Claude.
+
+1. Eintrag in der `.env` ergänzen und mit `docker compose up -d` neu starten.
+2. Im Benutzermenü unter „Einstellungen“ bei „Dr. Assistant“ den Anbieter und das Modell wählen. Vor dem Wechsel bestätigst du, an wen die Gesundheitsdaten gehen. Das gilt für alle Konten, und unter dem Chat steht für alle, wer die Daten bekommt.
+
+| Anbieter | Eintrag in der `.env` | Was mit den Daten geschieht |
+|---|---|---|
+| ChatGPT | `OPENAI_API_KEY` aus der [OpenAI-Plattform](https://platform.openai.com/api-keys) | Kein Training, [bis zu 30 Tage gespeichert](https://developers.openai.com/api/docs/guides/your-data) |
+| Gemini | `GEMINI_API_KEY` aus [Google AI Studio](https://aistudio.google.com/apikey), mit Bezahlkonto | [55 Tage gespeichert](https://ai.google.dev/gemini-api/docs/usage-policies). Die [Bedingungen](https://ai.google.dev/gemini-api/terms) verbieten medizinische Beratung und verlangen in der Schweiz und der EU den bezahlten Zugang, wenn andere das Portal mitbenutzen |
+| Mistral | `MISTRAL_API_KEY` aus der [Mistral-Konsole](https://console.mistral.ai/) | Rechenzentren in EU und EFTA, 30 Tage gespeichert. [Training im Konto abschalten](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training) |
+| Ollama | `OLLAMA_URL=http://host.docker.internal:11434` | Bleibt auf deinem Rechner |
+
+- **Ollama einrichten:** [Ollama](https://ollama.com/download) auf dem Rechner installieren, auf dem Docker läuft, und ein Modell laden, zum Beispiel `ollama pull gemma4`. Unter Linux muss Ollama zusätzlich auf der Docker-Adresse hören (`OLLAMA_HOST`), nie offen im Internet. Cloud-Modelle von Ollama bietet das Portal nicht an, und `OLLAMA_URL` nimmt nur Adressen im eigenen Netz an.
+- **Dauer:** Ohne starke Grafikkarte dauert eine lokale Antwort Minuten. Nach knapp fünf Minuten bricht das Portal ab, dann hilft ein kleineres Modell.
+- **Kosten:** Sie zählen zu den KI-Kosten und zur Monatsgrenze. Die lokale KI kostet nichts und läuft auch nach erreichter Grenze weiter.
+- **Kein stiller Wechsel:** Antwortet der gewählte Anbieter nicht, erscheint eine Meldung. Die Frage geht nie ersatzweise an einen anderen.
 
 ## Mit Passkey anmelden
 
@@ -587,7 +606,7 @@ Echte Befunde, Datenbanken und Zugangsdaten gehören weder in Commits noch in Ti
 - Mit `BIND_ADDRESS=127.0.0.1` und Tailscale Serve (oder der Tailscale-Adresse als `BIND_ADDRESS`) ist das Portal nur im VPN erreichbar, es ist kein Port ins offene Internet geöffnet. Auf eine Firewall wie ufw allein nicht verlassen: [Docker umgeht deren Regeln](https://docs.docker.com/engine/install/ubuntu/) für veröffentlichte Ports.
 - Die Anmeldung ist nach fünf Fehlversuchen für 15 Minuten gesperrt. Passwörter werden nur als bcrypt-Hash gespeichert.
 - Die Datenbank (SQLite) liegt unverschlüsselt im Volume. Die Scans sind mit AES-256-GCM verschlüsselt. Für eine verschlüsselte Datenbank wäre SQLCipher der nächste Schritt.
-- Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API. Das ist eine bewusste Entscheidung, die du kennen solltest.
+- Befunde und Fragen an den Dr. Assistant gehen zur Auswertung an die Anthropic-API, Fragen auf Wunsch an einen [anderen Anbieter oder an eine lokale KI](#anderer-ki-anbieter-für-den-dr-assistant). Das ist eine bewusste Entscheidung, die du kennen solltest.
 - Bei jeder Frage an den Dr. Assistant gehen auch Datum, Art, Zusammenfassung und Auffälligkeiten der neuesten 20 geprüften Arztberichte mit, ohne Name der Praxis. Freitext kann trotzdem Persönliches enthalten. Unter dem Chat steht, welche Berichte das sind.
 - Der Knopf „Meine Messungen erklären“ schickt nur die Messungen des ausgewählten Werts an die Anthropic-API, mit Datum und Referenzbereich, aber ohne Labor und Praxis. Ohne Klick geht nichts hinaus.
 - Das Profilbild wird im Browser verkleinert, dabei fallen Aufnahmeort und Kameradaten weg. Es liegt verschlüsselt in der Datenbank, nur das eigene Konto sieht es. Bild, Geburtsdatum, Geschlecht und Blutgruppe gehen nicht an die Anthropic-API.
@@ -631,4 +650,4 @@ Die verwendeten Pakete behalten ihre eigenen Lizenzen. Die wichtigsten:
 | lucide-react (Symbole) | ISC |
 | DejaVu-Schrift in den PDFs | [eigene freie Lizenz](src/fonts/LICENSE-DejaVu.txt) |
 
-Die vollständige Liste steht in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Docker, Tailscale, restic, Telegram und die Anthropic-API sind eigenständige Produkte und Dienste mit eigenen Bedingungen und nicht Teil dieses Projekts.
+Die vollständige Liste steht in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Docker, Tailscale, restic, Telegram, Ollama und die KI-Anbieter sind eigenständige Produkte und Dienste mit eigenen Bedingungen und nicht Teil dieses Projekts.

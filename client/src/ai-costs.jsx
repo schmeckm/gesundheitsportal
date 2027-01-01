@@ -81,7 +81,7 @@ export function KiKosten({ onClose }) {
             </details>
           )}
           {data.unknown.length > 0 && <p className="small">Für {data.unknown.join(', ')} kennt das Portal keinen Preis und rechnet vorsichtshalber mit einem hohen.</p>}
-          <p className="small muted">Schätzung aus dem gemeldeten Verbrauch und den Preisen vom {fmtDate(data.prices_as_of)}, ohne Steuern. Gezählt seit {fmtDate(data.since)}, alle Konten zusammen und ohne Inhalte. Die Summe je Konto steht unter «Verwaltung». Verbindlich ist die Abrechnung in der <a className="link" href="https://platform.claude.com/" target="_blank" rel="noreferrer">Claude Console</a>.</p>
+          <p className="small muted">Schätzung aus dem gemeldeten Verbrauch und den Preisen vom {fmtDate(data.prices_as_of)}, ohne Steuern. Gezählt seit {fmtDate(data.since)}, alle Konten zusammen und ohne Inhalte. Die Summe je Konto steht unter «Verwaltung». Die lokale KI kostet nichts. Verbindlich ist die Abrechnung des Anbieters, für Claude in der <a className="link" href="https://platform.claude.com/" target="_blank" rel="noreferrer">Claude Console</a>.</p>
         </>
       )}
     </dialog>

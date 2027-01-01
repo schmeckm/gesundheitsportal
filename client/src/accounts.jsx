@@ -119,7 +119,7 @@ export function Verwaltung({ me, onCosts, onClose }) {
         <input className="input grow" aria-label="Benutzername für das neue Konto" placeholder="Benutzername" autoComplete="off" autoCapitalize="none" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn primary" disabled={busy || !name.trim()}><UserPlus size={15} /> Konto anlegen</button>
       </form>
-      <p className="small muted">Befunde lesen und Fragen an den Dr. Assistant laufen für alle Konten über denselben Anthropic-Schlüssel und dasselbe Guthaben. Telegram-Hinweise und der automatische Apple-Import gelten nur für das erste Konto.</p>
+      <p className="small muted">Befunde lesen und Fragen an den Dr. Assistant laufen für alle Konten über dieselben KI-Schlüssel und dasselbe Guthaben. Telegram-Hinweise und der automatische Apple-Import gelten nur für das erste Konto.</p>
     </dialog>
   );
 }

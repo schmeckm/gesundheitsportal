@@ -25,6 +25,9 @@ export const chartOpts = () => ({
 
 // ---- Dr. Assistant ----
 export function Chat({ refreshKey }) {
+  const [provider, setProvider] = useState(null); // an wen die Fragen gehen
+  const loadProvider = () => api('/api/chat/provider').then(setProvider).catch(() => setProvider(null));
+  useEffect(() => { loadProvider(); }, [refreshKey]);
   const [sent, setSent] = useState(null); // Arztberichte, die bei jeder Frage mitgehen
   useEffect(() => { api('/api/chat/reports').then(setSent).catch(() => setSent(null)); }, [refreshKey]);
   const [msgs, setMsgs] = useState([{ who: 'bot', text: 'Hallo. Ich schaue mir deine Werte an und gebe dir Hinweise. Ich ersetze keine ärztliche Beratung. Womit fangen wir an?' }]);
@@ -46,10 +49,11 @@ export function Chat({ refreshKey }) {
     setBusy(true);
     setMsgs((x) => [...x, { who: 'me', text: m }, { who: 'bot', text: '…' }]);
     try {
-      const r = await post('/api/chat', { message: m });
+      const r = await post('/api/chat', { message: m, provider: provider?.id });
       setMsgs((x) => [...x.slice(0, -1), { who: 'bot', text: r.reply }]);
     } catch (e) {
       setMsgs((x) => [...x.slice(0, -1), { who: 'bot', text: 'Fehler: ' + e.message }]);
+      loadProvider(); // der Anbieter kann inzwischen gewechselt haben
     } finally {
       setBusy(false);
     }
@@ -65,7 +69,9 @@ export function Chat({ refreshKey }) {
         <button className="btn primary" type="submit" disabled={busy}><Send size={15} /> Senden</button>
       </form>
       <div className="chat-send">
-        Bei jeder Frage gehen Laborwerte und Apple-Durchschnitte an die Anthropic-API{sent?.reports.length ? `, dazu ${sent.reports.length === 1 ? 'Zusammenfassung und Auffälligkeiten eines Arztberichts' : `Zusammenfassungen und Auffälligkeiten von ${sent.reports.length} Arztberichten`}` : ''}.
+        {provider && !provider.recipient
+          ? 'Es antwortet die lokale KI auf deinem eigenen Rechner, nichts geht hinaus. Sie bekommt bei jeder Frage Laborwerte und Apple-Durchschnitte'
+          : `Bei jeder Frage gehen Laborwerte und Apple-Durchschnitte an ${provider ? provider.recipient : 'den eingestellten KI-Anbieter'}`}{sent?.reports.length ? `, dazu ${sent.reports.length === 1 ? 'Zusammenfassung und Auffälligkeiten eines Arztberichts' : `Zusammenfassungen und Auffälligkeiten von ${sent.reports.length} Arztberichten`}` : ''}.
         {sent?.reports.length > 0 && (
           <details>
             <summary>Berichte ansehen, die mitgehen</summary>

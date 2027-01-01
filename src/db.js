@@ -429,6 +429,9 @@ INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
 // Gewähltes KI-Modell, leer = Eintrag aus der .env
 if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_settings ADD COLUMN model TEXT');
 
+// KI-Anbieter und Modell für den Dr. Assistant, leer = Claude
+for (const c of ['chat_provider', 'chat_model']) if (!columnsOf('ai_settings').includes(c)) db.exec(`ALTER TABLE ai_settings ADD COLUMN ${c} TEXT`);
+
 // Leer bei Aufrufen aus der Zeit davor und bei gelöschten Konten
 if (!columnsOf('ai_usage').includes('account_id')) db.exec('ALTER TABLE ai_usage ADD COLUMN account_id INTEGER REFERENCES persons(id) ON DELETE SET NULL');
 

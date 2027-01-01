@@ -1,7 +1,8 @@
-// KI-Kosten: Verbrauch je Aufruf der Anthropic-API, geschätzte Kosten und Grenze pro Monat. Dazu das gewählte KI-Modell.
+// KI-Kosten: Verbrauch je KI-Aufruf, geschätzte Kosten und Grenze pro Monat. Dazu das gewählte KI-Modell.
 // Gespeichert werden nur Zeitpunkt, Zweck, Modell, Tokenzahlen und das Konto, das den Aufruf ausgelöst hat, keine Inhalte.
 import express from 'express';
 import { db, account } from './db.js';
+import { PROVIDERS } from './providers.js';
 
 // US-Dollar je Million Tokens: Eingabe, Ausgabe, Cache schreiben (5 Minuten), Cache lesen.
 // Quelle: https://platform.claude.com/docs/en/about-claude/pricing
@@ -24,9 +25,12 @@ const PRICES = {
   'claude-sonnet-4-5': [3, 15, 3.75, 0.3],
   'claude-haiku-5-5': [0.1, 0.5, 0.125, 0.01],
   'claude-haiku-4-5': [1, 5, 1.25, 0.1],
+  // Andere Anbieter für den Dr. Assistant, Quellen in providers.js
+  ...Object.fromEntries(PROVIDERS.flatMap((p) => p.models || []).map((m) => [m.id, m.prices])),
 };
 const HAIKU_LONG = [0.5, 2.5, 0.625, 0.05]; // Haiku 5.5 bei mehr als 100'000 Eingabe-Tokens
-// Unbekanntes Modell: mit dem höchsten Preis der Liste rechnen, damit die Grenze eher zu früh als zu spät greift
+const OPENAI_LONG = [2, 1.5, 2, 2]; // OpenAI bei mehr als 272'000 Eingabe-Tokens, Faktor für die ganze Anfrage
+// Unbekanntes Modell: mit dem höchsten Claude-Preis rechnen, damit die Grenze eher zu früh als zu spät greift
 const FALLBACK = PRICES['claude-fable-5'];
 
 // Zur Auswahl in den Einstellungen. Jedes Modell braucht einen Preis oben.
@@ -49,6 +53,16 @@ export const currentModel = () => db.prepare('SELECT model FROM ai_settings WHER
 export const modelMissing = (status, text) =>
   (status === 404 && text.includes('not_found_error')) || (status === 400 && text.includes('must have data retention enabled'));
 
+// Anbieter und Modell für den Dr. Assistant, leer = Claude mit dem Modell von oben
+export const chatChoice = () => db.prepare('SELECT chat_provider AS provider, chat_model AS model FROM ai_settings WHERE id = 1').get();
+export const saveChatChoice = (provider, model) => db.prepare('UPDATE ai_settings SET chat_provider = ?, chat_model = ? WHERE id = 1').run(provider, model);
+
+// Kosten eines Beispiel-Aufrufs, null bei unbekanntem Preis
+export function exampleCost(id) {
+  const { cost, known } = costOf(id, { input_tokens: 10_000, output_tokens: 2_000 });
+  return known ? cost : null;
+}
+
 // Ein Modell aus der .env, das nicht zur Auswahl gehört, steht zusätzlich in der Liste
 function modelChoice() {
   const current = currentModel();
@@ -57,15 +71,13 @@ function modelChoice() {
   return {
     current,
     prices_as_of: PRICES_AS_OF,
-    models: list.map((m) => {
-      const { cost, known } = costOf(m.id, { input_tokens: 10_000, output_tokens: 2_000 });
-      return { ...m, example: known ? cost : null };
-    }),
+    models: list.map((m) => ({ ...m, example: exampleCost(m.id) })),
   };
 }
 
 // Kosten eines Aufrufs in US-Dollar aus dem Feld usage der Antwort
 export function costOf(model, usage) {
+  if (String(model).startsWith('ollama/')) return { cost: 0, known: true }; // läuft auf dem eigenen Rechner
   const id = String(model).replace(/-\d{8}$/, '');
   const input = usage.input_tokens || 0;
   const output = usage.output_tokens || 0; // das Nachdenken des Modells ist darin enthalten
@@ -74,6 +86,7 @@ export function costOf(model, usage) {
   const known = Object.hasOwn(PRICES, id);
   let price = known ? PRICES[id] : FALLBACK;
   if (id === 'claude-haiku-5-5' && input + write + read > 100_000) price = HAIKU_LONG;
+  if (id.startsWith('gpt-') && input + write + read > 272_000) price = price.map((p, i) => p * OPENAI_LONG[i]);
   const sum = (input * price[0] + output * price[1] + write * price[2] + read * price[3]) / 1e6;
   return { cost: usage.inference_geo === 'us' ? sum * 1.1 : sum, known };
 }
