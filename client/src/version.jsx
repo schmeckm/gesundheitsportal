@@ -10,6 +10,7 @@ export function Version({ info, onClose }) {
       <div className="version">
         <h3>{info ? `Version ${info.version}` : 'Version'}</h3>
         {!info && <p className="muted">Die Version lässt sich gerade nicht abrufen. Bitte die Seite neu laden.</p>}
+        {info?.build && <p className="small muted">Build {info.build}</p>}
         {info?.stand && <p className="small muted">Stand {info.stand}</p>}
         {info?.changes.map((c, i) => (
           <details key={c.version} open={i === 0}>

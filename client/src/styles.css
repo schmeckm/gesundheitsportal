@@ -140,6 +140,11 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
   font: inherit; color: var(--text); text-align: left; background: none; border: 0; border-radius: var(--r-s); cursor: pointer;
 }
 .usermenu-list button:hover { background: var(--bg); }
+.usermenu-group { padding: 8px 12px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.usermenu-group:first-child { padding-top: 4px; }
+.usermenu-sep { height: 1px; margin: 6px 4px; background: var(--line); }
+.usermenu-list .usermenu-sub { margin: 0 0 4px 22px; padding-left: 8px; border-left: 2px solid var(--line); }
+.usermenu-list .usermenu-sub button { min-height: 40px; }
 @media (max-width: 520px) {
   .usermenu-name { display: none; }
   .usermenu-list { max-height: calc(100dvh - 140px); } /* unten liegt die Navigation */

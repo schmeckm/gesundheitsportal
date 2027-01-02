@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, ScrollText, Settings, Shield, ShieldCheck, TriangleAlert, User, UserRound } from 'lucide-react';
+import { Calculator, ChevronDown, Coins, Sparkles, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, ScrollText, Settings, Shield, ShieldCheck, TriangleAlert, User, UserRound } from 'lucide-react';
 import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
@@ -26,6 +26,9 @@ export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) 
   const [family, setFamily] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [costs, setCosts] = useState(false);
+  const [ki, setKi] = useState(false); // KI-Untermenü im Benutzermenü
+  const [sicherheit, setSicherheit] = useState(false); // Untermenü Sicherheit
+  const [infoOpen, setInfoOpen] = useState(false); // Untermenü Info
   const [budget, setBudget] = useState(''); // 'near' ab 80 Prozent der Monatsgrenze, 'full' wenn erreicht
   const [settings, setSettings] = useState(false);
   const [formulas, setFormulas] = useState(false);
@@ -70,17 +73,37 @@ export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) 
         <div className="usermenu-list">
           {!me.care && <button onClick={() => { setOpen(false); setProfile(true); }}><UserRound size={16} /> {own ? 'Profil' : `Profil von ${me.records.find((r) => r.id === me.person).name}`}</button>}
           <button onClick={() => { setOpen(false); setFamily(true); }}><HeartHandshake size={16} /> Familie{requests > 0 && <span className="badge-dot">{requests}</span>}</button>
-          <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
+          <button aria-expanded={sicherheit} onClick={() => setSicherheit(!sicherheit)}><KeyRound size={16} /> Sicherheit<ChevronDown size={15} /></button>
+          {sicherheit && (
+            <div className="usermenu-sub">
+              <button onClick={() => { setOpen(false); setPwOpen(true); }}><KeyRound size={16} /> Passwort ändern</button>
+              <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
+              {!me.care && <button onClick={() => { setOpen(false); setMailOpen(true); }}><Mail size={16} /> Wiederherstellungs-E-Mail</button>}
+            </div>
+          )}
           <button onClick={() => { setOpen(false); setKontoOpen(true); }}><Shield size={16} /> Konto und Daten</button>
-          {!me.care && <button onClick={() => { setOpen(false); setMailOpen(true); }}><Mail size={16} /> Wiederherstellungs-E-Mail</button>}
-          {!me.care && <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> Version {info?.version}</button>}
-          <button onClick={() => { setOpen(false); setPasskeys(true); }}><Fingerprint size={16} /> Passkeys</button>
           {admin && !me.care && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
-          {!me.care && <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> {admin ? 'KI-Kosten' : 'KI-Verbrauch'}{budget && <TriangleAlert className="costs-dot" size={16} role="img" aria-label={budget === 'full' ? 'Monatsgrenze erreicht' : 'Monatsgrenze bald erreicht'} />}</button>}
-          {admin && !me.care && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
-          {!me.care && <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>}
-          <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
-          <button onClick={() => { setOpen(false); setNotice(true); }}><ScrollText size={16} /> Nutzungshinweis</button>
+          {!me.care && (
+            <>
+              <button aria-expanded={ki} onClick={() => setKi(!ki)}><Sparkles size={16} /> KI{budget && <TriangleAlert className="costs-dot" size={16} role="img" aria-label={budget === 'full' ? 'Monatsgrenze erreicht' : 'Monatsgrenze bald erreicht'} />}<ChevronDown size={15} /></button>
+              {ki && (
+                <div className="usermenu-sub">
+                  <button onClick={() => { setOpen(false); setCosts(true); }}><Coins size={16} /> {admin ? 'Kosten' : 'Verbrauch'}</button>
+                  {admin && <button onClick={() => { setOpen(false); setSettings(true); }}><Settings size={16} /> Einstellungen</button>}
+                </div>
+              )}
+            </>
+          )}
+          <button aria-expanded={infoOpen} onClick={() => setInfoOpen(!infoOpen)}><Info size={16} /> Info<ChevronDown size={15} /></button>
+          {infoOpen && (
+            <div className="usermenu-sub">
+              {!me.care && <button onClick={() => { setOpen(false); setVersion(true); }}><Info size={16} /> {info?.build ? `Build ${info.build}` : `Version ${info?.version}`}</button>}
+              {!me.care && <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>}
+              <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
+              <button onClick={() => { setOpen(false); setNotice(true); }}><ScrollText size={16} /> Nutzungshinweis</button>
+            </div>
+          )}
+          <div className="usermenu-sep" role="separator" />
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}

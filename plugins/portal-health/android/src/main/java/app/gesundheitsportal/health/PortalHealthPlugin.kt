@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -45,6 +46,7 @@ class PortalHealthPlugin : Plugin() {
         HealthPermission.getReadPermission(Vo2MaxRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(NutritionRecord::class),
+        HealthPermission.getReadPermission(BloodPressureRecord::class),
     )
 
     @PluginMethod
@@ -98,6 +100,9 @@ class PortalHealthPlugin : Plugin() {
                 addSum(metrics, "active_energy", "kcal", readEnergy(client, range, zone))
                 addMean(metrics, "weight_body_mass", "kg", readWeight(client, range, zone))
                 addMean(metrics, "resting_heart_rate", "count/min", readResting(client, range, zone))
+                val bp = readBloodPressure(client, range, zone)
+                addMean(metrics, "blood_pressure_systolic", "mmHg", bp.first)
+                addMean(metrics, "blood_pressure_diastolic", "mmHg", bp.second)
                 addMean(metrics, "heart_rate_variability", "ms", readHrv(client, range, zone))
                 addMean(metrics, "vo2_max", "ml/(kg·min)", readVo2(client, range, zone))
                 addSum(metrics, "apple_exercise_time", "min", readExercise(client, range, zone))
@@ -146,6 +151,18 @@ class PortalHealthPlugin : Plugin() {
             values.getOrPut(day(r.time, zone)) { mutableListOf() }.add(r.beatsPerMinute.toDouble())
         }
         return values
+    }
+
+    // Blutdruck: systolisch und diastolisch je Messung, pro Tag gemittelt
+    private suspend fun readBloodPressure(client: HealthConnectClient, range: TimeRangeFilter, zone: ZoneId): Pair<Map<String, MutableList<Double>>, Map<String, MutableList<Double>>> {
+        val sys = mutableMapOf<String, MutableList<Double>>()
+        val dia = mutableMapOf<String, MutableList<Double>>()
+        for (r in client.readRecords(ReadRecordsRequest(BloodPressureRecord::class, range)).records) {
+            val d = day(r.time, zone)
+            sys.getOrPut(d) { mutableListOf() }.add(r.systolic.inMillimetersOfMercury)
+            dia.getOrPut(d) { mutableListOf() }.add(r.diastolic.inMillimetersOfMercury)
+        }
+        return Pair(sys, dia)
     }
 
     private suspend fun readHrv(client: HealthConnectClient, range: TimeRangeFilter, zone: ZoneId): Map<String, MutableList<Double>> {

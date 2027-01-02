@@ -10,6 +10,8 @@ import { isDay } from './trends.js';
 
 const HK = 'HKQuantityTypeIdentifier';
 const LIVE = new Map([
+  ['blood_pressure_systolic', QUANTITIES[`${HK}BloodPressureSystolic`]],
+  ['blood_pressure_diastolic', QUANTITIES[`${HK}BloodPressureDiastolic`]],
   ['resting_heart_rate', QUANTITIES[`${HK}RestingHeartRate`]],
   ['heart_rate_variability', QUANTITIES[`${HK}HeartRateVariabilitySDNN`]],
   ['heart_rate_variability_sdnn', QUANTITIES[`${HK}HeartRateVariabilitySDNN`]],

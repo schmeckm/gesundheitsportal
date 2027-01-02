@@ -16,7 +16,7 @@ public class PortalHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     private var readTypes: Set<HKObjectType> {
         var types = Set<HKObjectType>()
         let ids: [HKQuantityTypeIdentifier] = [
-            .restingHeartRate, .heartRateVariabilitySDNN, .bodyMass, .stepCount, .activeEnergyBurned,
+            .restingHeartRate, .heartRateVariabilitySDNN, .bloodPressureSystolic, .bloodPressureDiastolic, .bodyMass, .stepCount, .activeEnergyBurned,
             .vo2Max, .appleExerciseTime, .dietaryEnergyConsumed, .dietaryProtein, .dietaryCarbohydrates,
             .dietarySugar, .dietaryFiber, .dietaryFatTotal
         ]
@@ -73,6 +73,8 @@ public class PortalHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         let quantities: [(HKQuantityTypeIdentifier, String, String, HKUnit, HKStatisticsOptions, Double)] = [
+            (.bloodPressureSystolic, "blood_pressure_systolic", "mmHg", HKUnit.millimeterOfMercury(), .discreteAverage, 1),
+            (.bloodPressureDiastolic, "blood_pressure_diastolic", "mmHg", HKUnit.millimeterOfMercury(), .discreteAverage, 1),
             (.restingHeartRate, "resting_heart_rate", "count/min", HKUnit.count().unitDivided(by: .minute()), .discreteAverage, 1),
             (.heartRateVariabilitySDNN, "heart_rate_variability", "ms", HKUnit.secondUnit(with: .milli), .discreteAverage, 1),
             (.bodyMass, "weight_body_mass", "kg", .gramUnit(with: .kilo), .discreteAverage, 1),
