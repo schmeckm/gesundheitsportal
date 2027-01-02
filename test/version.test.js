@@ -13,6 +13,12 @@ test('Neuerungen: neueste Version zuerst, jede mit Datum und Text', () => {
   });
 });
 
+test('Der frühere Name des Chats steht nicht mehr in Neuerungen und .env.example', () => {
+  for (const f of ['src/changes.json', '.env.example']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /\bDr\.?\s*Assist/i, f);
+  }
+});
+
 test('update.ps1 und update.cmd bleiben für Windows PowerShell 5.1 lesbar', () => {
   const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url));
   const ps = read('update.ps1');
