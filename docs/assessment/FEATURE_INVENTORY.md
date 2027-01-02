@@ -6,7 +6,7 @@ Geprüft heisst: ein automatischer Test oder ein Durchlauf im Browser mit erfund
 | --- | --- | --- |
 | Befunde hochladen, auslesen, prüfen | `src/extract.js`, `src/review.js`, `src/scans.js` | Tests, KI nachgestellt |
 | Werte, Verläufe, Zusammenhänge | `src/trends.js`, `src/analysis.js`, `src/correlation.js` | Tests |
-| Dr. Assistant, mehrere Anbieter, Kosten, Zustimmung | `src/assistant.js`, `src/providers.js`, `src/ai-costs.js`, `src/consent.js` | Tests, KI nachgestellt |
+| Assistent, mehrere Anbieter, Kosten, Zustimmung | `src/assistant.js`, `src/providers.js`, `src/ai-costs.js`, `src/consent.js` | Tests, KI nachgestellt |
 | Konten, Familie, zweiter Admin, Freigaben | `src/accounts.js`, `src/family.js`, `src/shares.js` | Tests |
 | Passkeys | `src/passkeys.js` | Tests |
 | Apple Health aus Datei | `src/apple-health.js` | Tests |
