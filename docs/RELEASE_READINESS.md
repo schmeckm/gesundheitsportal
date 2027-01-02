@@ -33,4 +33,3 @@ Stand: 2. Januar 2027. **Ergebnis: bereit für einen Probebetrieb mit wenigen Le
 5. Health Auto Export mit einem echten iPhone, vor allem die Namen mit * in `src/body-values.js`.
 6. Synology und Raspberry Pi (ARM64).
 7. Startbildschirm und Passkey auf einem echten iPhone und einem Android-Gerät.
-8. Node 24 vor dem 30. April 2027 (GSP-103).

@@ -7,7 +7,7 @@ Das Gesundheitsportal sammelt Befunde, Laborwerte, Medikamente und Tageswerte ei
 | Teil | Technik | Ort |
 | --- | --- | --- |
 | Oberfläche | React 19, Vite 8 | `client/` |
-| Server | Node.js 22, Express 5 | `src/server.js` |
+| Server | Node.js 24, Express 5 | `src/server.js` |
 | Daten | SQLite, verschlüsselt mit SQLCipher | `src/sqlite.js`, `src/db.js`, `src/migrations.js` |
 | Scans | AES-256-GCM, je Datei | `src/crypto.js` |
 | Backup | restic als eigener Dienst, dazu eine Datei zum Herunterladen | `src/backup.js`, `src/backup-http.js` |

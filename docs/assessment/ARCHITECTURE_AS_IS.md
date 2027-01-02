@@ -17,4 +17,4 @@ Stand vor diesem Auftrag: `6569991`, dazu die Zusammenführung vom 1. Januar 202
 | Aufbau der Datenbank in `db.js` ohne Nummern | Umbauten waren nicht nachvollziehbar | ab Version 1 nummeriert in `src/migrations.js` |
 | Zwei Importwege für Apple | doppelte Logik | beide speichern jetzt über `storeImport` in `src/health-import.js` |
 | Oberfläche ist ein grosses Paket | erster Aufruf lädt alles | unkritisch, Vite warnt beim Bauen. Aufteilen, falls es auf langsamen Handys stört |
-| Node 22 | Unterstützung endet am 30. April 2027 | GSP-103 |
+| Node 22 | auf Node 24 gehoben | erledigt, GSP-103 |
