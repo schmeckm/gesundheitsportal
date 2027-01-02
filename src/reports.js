@@ -122,7 +122,7 @@ export function checkupReminders() {
     });
 }
 
-// Genau das geht bei jeder Frage an den Dr. Assistant mit. Laborbefunde fehlen, deren Werte gehen schon als Zahlen mit. Impfausweise gehen nicht mit.
+// Genau das geht bei jeder Frage an Akte fragen mit. Laborbefunde fehlen, deren Werte gehen schon als Zahlen mit. Impfausweise gehen nicht mit.
 export function chatReports() {
   const all = db.prepare(`
     SELECT doc_date AS datum, COALESCE(doc_type, 'Bericht') AS art, notes, findings FROM documents

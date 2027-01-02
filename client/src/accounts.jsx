@@ -76,7 +76,8 @@ export function Verwaltung({ me, onCosts, onClose }) {
         <div className="admin-state">
           <div>
             <p><b>Backup</b></p>
-            {data.backup.last && <p className="small">Zuletzt am {when(data.backup.last)}</p>}
+            <p className="small">{data.backup.last ? `Zuletzt am ${when(data.backup.last)}` : 'Noch kein Backup.'}</p>
+            {data.backup.verified && <p className="small">Zuletzt geprüft am {when(data.backup.verified)}</p>}
             <p className={`small${data.backup.problem ? ' problem' : ''}`}>{data.backup.problem || 'In Ordnung'}</p>
           </div>
           <div>
@@ -125,7 +126,7 @@ export function Verwaltung({ me, onCosts, onClose }) {
         <input className="input grow" aria-label="Benutzername für das neue Konto" placeholder="Benutzername" autoComplete="off" autoCapitalize="none" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn primary" disabled={busy || !name.trim()}><UserPlus size={15} /> Konto anlegen</button>
       </form>
-      <p className="small muted">Befunde lesen und Fragen an den Dr. Assistant laufen für alle Konten über dieselben KI-Schlüssel und dasselbe Guthaben. Telegram-Hinweise und der automatische Apple-Import gelten nur für das erste Konto.</p>
+      <p className="small muted">Befunde lesen und Fragen an Akte fragen laufen für alle Konten über dieselben KI-Schlüssel und dasselbe Guthaben. Telegram-Hinweise und der automatische Apple-Import gelten nur für das erste Konto.</p>
     </dialog>
   );
 }

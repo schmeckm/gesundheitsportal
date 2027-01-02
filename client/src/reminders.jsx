@@ -6,7 +6,7 @@ import './reminders.css';
 
 const localDay = () => new Date().toLocaleDateString('sv-SE');
 const when = (c) => (c.due_on ? `${fmtDate(c.due_on)}${c.due_time ? `, ${c.due_time} Uhr` : ''}` : 'ohne Termin');
-const SUGGESTIONS = ['Blutabnahme', 'Besprechung der Laborwerte', 'Hausarzt', 'Facharzt', 'Vorsorge'];
+const SUGGESTIONS = ['Arzttermin', 'Zahnarzt', 'Blutabnahme', 'Besprechung der Laborwerte', 'Hausarzt', 'Facharzt', 'Vorsorge'];
 
 // ---- Erinnerungen, eigene Termine und Kontrollen aus Berichten ----
 // plan: zählt hoch, sobald die To-do-Liste das Formular für einen neuen Termin öffnet

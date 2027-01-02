@@ -9,8 +9,8 @@ import './family.css';
 export const SWITCHED = 'offene-akte';
 
 // Nach dem Wechsel die ganze Seite neu laden: So bleibt nichts aus der vorherigen Akte stehen
-export async function openRecord(person) {
-  await post('/api/family/open', { person });
+export async function openRecord(person, care = false) {
+  await post(care ? '/api/care-access/open' : '/api/family/open', { person });
   try { localStorage.setItem(SWITCHED, `${person}-${Date.now()}`); } catch {}
   window.location.reload();
 }
@@ -24,7 +24,9 @@ export function AkteWechseln({ me }) {
   const change = async (e) => {
     setBusy(true);
     setError('');
-    try { await openRecord(Number(e.target.value)); } catch (err) { setError(err.message); setBusy(false); }
+    const id = Number(e.target.value);
+    const rec = me.records.find((r) => r.id === id);
+    try { await openRecord(id, !!rec?.care); } catch (err) { setError(err.message); setBusy(false); }
   };
   return (
     <div className="record-switch">
@@ -121,7 +123,7 @@ export function Familie({ me, onChange, onClose }) {
           {data.carried.map((r) => (
             <li key={r.id}>
               <div className="accounts-row">
-                <span><b>{r.name}</b>{' '}<span className="muted small">{r.pending ? '· angefragt, noch nicht erlaubt' : r.login ? '· eigenes Konto' : '· ohne eigenes Konto'}</span></span>
+                <span><b>{r.name}</b>{' '}<span className="muted small">{r.care ? '· Pflegezugang' : r.pending ? '· angefragt, noch nicht erlaubt' : r.login ? '· eigenes Konto' : '· ohne eigenes Konto'}</span></span>
                 <span className="accounts-actions">
                   {!r.pending && r.id !== me.person && <button className="btn" onClick={() => openRecord(r.id).catch((e) => setError(e.message))} aria-label={`Akte von ${r.name} öffnen`}>Öffnen</button>}
                   {!r.login && <button className="icon-btn" title="Umbenennen" aria-label={`${r.name} umbenennen`} onClick={() => begin({ id: r.id, what: 'rename', text: r.name })}><Pencil size={16} /></button>}
@@ -176,7 +178,44 @@ export function Familie({ me, onChange, onClose }) {
         <div className="row"><input {...field('allow')} autoCapitalize="none" aria-label="Benutzername, der deine Akte mitführen darf" placeholder="Benutzername" /><button className="btn" disabled={busy || !f.allow.trim()}>Mitführen erlauben …</button></div>
       </form>
       {question('neu')}
+      <Pflegezugang />
       <p className="small muted">Änderungen durch andere stehen mit ihrem Namen in der Akte unter «Änderungen».</p>
     </dialog>
+  );
+}
+
+function Pflegezugang() {
+  const [data, setData] = useState(null);
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const load = () => api('/api/care-access').then(setData).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+  async function allow(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      setData(await post('/api/care-access/allow', { username: name, password }));
+      setName('');
+      setPassword('');
+    } catch (err) { setError(err.message); }
+  }
+  return (
+    <>
+      <h4>Pflegezugang</h4>
+      <p className="small muted">Die Pflege sieht nur den Tagesplan, Allergien, Notfallkontakte, Gabe und Besuch. Labor, Chat und Einstellungen bleiben zu. Angehörige nutzen weiter «Mitführen».</p>
+      {error && <div className="alert" role="alert">{error}</div>}
+      {data?.given.map((c) => (
+        <p key={c.id} className="accounts-row"><b>{c.name}</b><button className="btn" onClick={() => post('/api/care-access/end', { id: c.id }).then(setData).catch((e) => setError(e.message))}>Beenden</button></p>
+      ))}
+      {data?.received.map((r) => (
+        <p key={r.id}><button className="btn" onClick={() => openRecord(r.id, true)}>Pflegeakte von {r.name} öffnen</button></p>
+      ))}
+      <form className="family-form" onSubmit={allow}>
+        <div className="row"><input className="input grow" autoCapitalize="none" aria-label="Benutzername für den Pflegezugang" placeholder="Benutzername" value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="row"><input className="input grow" type="password" autoComplete="current-password" aria-label="Dein Passwort für den Pflegezugang" placeholder="Dein Passwort" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+        <button className="btn" disabled={!name.trim() || !password}>Pflegezugang erlauben</button>
+      </form>
+    </>
   );
 }

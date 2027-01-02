@@ -1,3 +1,4 @@
+import './test-key.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -95,6 +96,41 @@ test('Server: gesperrt ohne Schlüssel, 401 bei falschem, Schlüssel öffnet son
   await send(auth, JSON.stringify(body(metric('vo2_max', 'mL/min·kg', at('2026-03-01', 41)), metric('apple_exercise_time', 'min', at('2026-03-02', 25)), metric('hrv', 'ms'))));
   assert.deepEqual(await get('/api/fitness'), { last: '2026-03-02', series: { 'VO₂max': [{ day: '2026-03-01', value: 41 }], Ruhepuls: [], HRV: [], Trainingsminuten: [{ day: '2026-03-02', value: 25 }] } });
   for (const secret of [TOKEN, 'b2b2', '4711', '4321']) assert.ok(!log.includes(secret), 'nicht im Log');
+});
+
+test('Einstellungen: ohne .env einschalten, Schlüssel gilt, Ausschalten sperrt wieder', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-auto-set-'));
+  const PORT = 3981;
+  const url = `http://127.0.0.1:${PORT}`;
+  const env = { PATH: process.env.PATH, DB_PATH: path.join(dir, 't.db'), SCAN_DIR: path.join(dir, 'scans'), PORT: String(PORT), APP_USER: 'test', APP_PASSWORD: 'erstes-passwort', APP_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') };
+  let srv;
+  let log = '';
+  const stop = () => new Promise((r) => { if (!srv || srv.exitCode !== null) return r(); srv.once('exit', r); srv.kill(); });
+  t.after(async () => { await stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+  srv = spawn(process.execPath, ['--import', './test/agreed.mjs', 'src/server.js'], { env });
+  for (const s of [srv.stdout, srv.stderr]) s.on('data', (d) => { log += d; });
+  for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const call = (method, path, body) => fetch(url + path, { method, headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const send = (token) => fetch(`${url}/api/import/apple`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body(metric('step_count', 'count', at('2026-03-01', 1111)))) });
+
+  assert.equal((await send(TOKEN)).status, 403);
+  assert.deepEqual(await (await call('GET', '/api/admin/import-apple')).json(), { active: false, source: null, token: null, path: '/api/import/apple' });
+  const on = await (await call('POST', '/api/admin/import-apple', { action: 'enable' })).json();
+  assert.equal(on.active, true);
+  assert.equal(on.source, 'settings');
+  assert.match(on.token, /^[0-9a-f]{64}$/);
+  assert.equal((await send(on.token)).status, 200);
+  assert.equal((await (await call('GET', '/api/import/apple')).json()).active, true);
+  const rotated = await (await call('POST', '/api/admin/import-apple', { action: 'rotate' })).json();
+  assert.notEqual(rotated.token, on.token);
+  assert.equal((await send(on.token)).status, 401);
+  assert.equal((await send(rotated.token)).status, 200);
+  await call('POST', '/api/admin/import-apple', { action: 'disable' });
+  assert.equal((await send(rotated.token)).status, 403);
+  assert.equal((await (await call('GET', '/api/admin/import-apple')).json()).active, false);
+  assert.ok(!log.includes(on.token) && !log.includes(rotated.token), 'nicht im Log');
 });
 
 test('Ernährung, VO₂max und Trainingsminuten gehen nicht an die Anthropic-API, erscheinen aber im Portal', async (t) => {

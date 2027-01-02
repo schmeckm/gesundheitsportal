@@ -124,7 +124,7 @@ export function PraxisVersand({ onClose }) {
                 <div className="practice-mail-docs">
                   {docs.map((d) => (
                     <label key={d.id}><input type="checkbox" checked={f.documents.includes(d.id)} onChange={() => toggle('documents', d.id)} />
-                      <span>{[fmtDate(d.doc_date), d.doc_type || 'Befund', d.provider || d.filename].join(' · ')}{d.origin === 'ornament' && <><br /><span className="small muted">Hängt den ganzen Ornament-Export mit allen Befunden darin an</span></>}</span></label>
+                      <span>{[fmtDate(d.doc_date), d.doc_type || 'Befund', d.provider || d.filename].join(' · ')}{d.origin === 'sammel' && <><br /><span className="small muted">Hängt die ganze Sammeldatei mit allen Befunden darin an</span></>}</span></label>
                   ))}
                 </div>
               </details>

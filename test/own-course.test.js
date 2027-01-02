@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rateCourse, rateCheckin, addCourse, summarize } from '../src/own-course.js';
+import { rateCourse, rateCheckin, rateBoneCheckin, addCourse, summarize } from '../src/own-course.js';
 import { buildBody } from '../src/organs.js';
 
 // Alle Werte sind erfunden
@@ -30,6 +30,15 @@ test('Check-in: niedrige Angabe oder Kopf angetippt, nur aus den letzten 7 Tagen
   assert.equal(c({ regionen: 'nacken,kopf' }).auffaellig, true);
   assert.equal(c({ day: day(7) }), null);
   assert.equal(c({ energie: null, stimmung: null, konzentration: null }), null);
+});
+
+test('Check-in am Knie färbt Knochen und Gelenke', () => {
+  const c = (o) => rateBoneCheckin({ day: day(1), regionen: '', ...o }, TODAY);
+  assert.deepEqual(c({ regionen: 'knie,kopf' }).regionen, ['Knie']);
+  assert.equal(c({ regionen: 'kopf' }), null);
+  assert.equal(c({ day: day(7), regionen: 'knie' }), null);
+  const b = view([], {}, { day: day(0), regionen: 'knie' });
+  assert.deepEqual([light(b, 'knochen'), b.systeme.find((s) => s.id === 'knochen').letzte_messung], ['gelb', TODAY]);
 });
 
 const lab = (parameter, value) => ({ measured_on: '2025-05-01', parameter, value, unit: 'x', ref_low: 1, ref_high: 10 });

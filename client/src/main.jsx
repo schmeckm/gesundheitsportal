@@ -6,11 +6,11 @@ import { applyTheme, savedTheme } from './theme.js';
 import App from './App.jsx';
 import './mobile.css'; // zuletzt, damit die Regeln fürs Handy gelten
 
-applyTheme(savedTheme());
+applyTheme(savedTheme(), false);
 Chart.register(...registerables);
 
 createRoot(document.getElementById('root')).render(<App />);
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }

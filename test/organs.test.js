@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBody, findOrgan, light, SYSTEMS } from '../src/organs.js';
+import { attachReports, buildBody, findOrgan, findReportSystem, groupedLabs, labGroup, light, SYSTEMS, withLabGroups } from '../src/organs.js';
 
 // Alle Werte sind erfunden.
 const row = (parameter, value, o = {}) => ({ measured_on: '2025-05-01', parameter, value, value_text: null, unit: 'x', ref_low: 1, ref_high: 10, ...o });
@@ -56,6 +56,25 @@ test('Zuordnung: Schreibweisen ja, anderes Material und Widersprüche nein', () 
   assert.equal(id('Leukozyten (Liquor)'), null);
   assert.equal(id('ALT (AST)'), null);
   assert.equal(id('Fantasiewert'), null);
+  assert.equal(id('T-Score'), 'knochen');
+  assert.equal(id('Knochendichte'), 'knochen');
+  assert.equal(id('Calcium'), 'vitamine');
+});
+
+test('Laborgruppen folgen den Organsystemen, unbekannte Namen bleiben Weitere Biomarker', () => {
+  assert.equal(labGroup('TSH'), 'Hormone');
+  assert.equal(labGroup('Freies Thyroxin (T4)'), 'Hormone');
+  assert.equal(labGroup('Vitamin D'), 'Vitamine und Mineralstoffe');
+  assert.equal(labGroup('Ferritin'), 'Blut');
+  assert.equal(labGroup('ALT'), 'Leber');
+  assert.equal(labGroup('Fantasiewert'), 'Weitere Biomarker');
+  const grouped = withLabGroups([{ parameter: 'Fantasiewert' }, { parameter: 'Vitamin D' }, { parameter: 'TSH' }, { parameter: 'Ferritin' }]);
+  assert.deepEqual(grouped.map((s) => [s.gruppe, s.parameter]), [
+    ['Hormone', 'TSH'], ['Blut', 'Ferritin'], ['Vitamine und Mineralstoffe', 'Vitamin D'], ['Weitere Biomarker', 'Fantasiewert'],
+  ]);
+  assert.deepEqual(groupedLabs(grouped).map((g) => [g.title, g.items.map((s) => s.parameter)]), [
+    ['Hormone', ['TSH']], ['Blut', ['Ferritin']], ['Vitamine und Mineralstoffe', ['Vitamin D']], ['Weitere Biomarker', ['Fantasiewert']],
+  ]);
 });
 
 test('Kein Name ist zwei Werten zugeordnet', () => {
@@ -75,4 +94,19 @@ test('Unbekannte Werte und Werte ohne Datum werden gemeldet, Apple-Werte färben
   assert.deepEqual([herz.ampel, herz.bewertet, herz.apple.length, herz.letzte_messung], ['grau', 0, 1, '2025-06-02']);
   // Ein alter Befund wirkt durch tägliche Apple-Werte nicht frischer
   assert.equal(sys([row('LDL', 5)], 'herz', apple).letzte_messung, '2025-05-01');
+});
+
+test('Arztbrief und Historie erscheinen beim Organsystem, ohne neue Diagnose', () => {
+  assert.equal(findReportSystem('Arthrose im Knie'), 'knochen');
+  assert.equal(findReportSystem('Hashimoto-Thyreoiditis'), 'hormone');
+  assert.equal(findReportSystem('Unklare Angabe'), null);
+  const body = attachReports(buildBody([]), {
+    history: [{ kind: 'diagnose', name: 'Arthrose im Knie', status: 'bestaetigt', begin_on: '2020', source_label: 'Arztbrief', source_day: '2020-03-01' }],
+    findings: [{ text: 'Arthrose im Knie', doc_date: '2020-03-01', doc_type: 'Arztbrief', provider: 'Praxis Muster' }, { text: 'Hinweis ohne Zuordnung', doc_date: '2021-01-01', doc_type: 'Arztbrief' }],
+  });
+  const knochen = body.systeme.find((s) => s.id === 'knochen');
+  assert.deepEqual([knochen.ampel, knochen.berichte.map((b) => b.name), knochen.letzte_messung], ['gelb', ['Arthrose im Knie'], '2020-03-01']);
+  assert.deepEqual(body.ohne_zuordnung_berichte.map((b) => b.name), ['Hinweis ohne Zuordnung']);
+  const alt = attachReports(buildBody([]), { history: [{ kind: 'diagnose', name: 'Frühere Fraktur', status: 'frueher', source_day: '2018-01-01' }] });
+  assert.equal(alt.systeme.find((s) => s.id === 'knochen').ampel, 'grau');
 });

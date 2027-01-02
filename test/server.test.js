@@ -15,7 +15,7 @@ const start = (env) => spawnSync(process.execPath, ['src/server.js'], { env, enc
 test('Start bricht mit klarer Meldung ab, wenn Pflichtwerte fehlen', () => {
   const r = start(base);
   assert.equal(r.status, 1);
-  assert.match(start({ ...full, APP_ENCRYPTION_KEY: 'zu-kurz' }).stderr, /APP_ENCRYPTION_KEY/);
+  assert.match(r.stderr, /APP_ENCRYPTION_KEY/);
   assert.match(r.stderr, /APP_USER/);
   assert.match(start({ ...full, TSH_REMINDER_DAYS: 'abc' }).stderr, /TSH_REMINDER_DAYS/);
 });

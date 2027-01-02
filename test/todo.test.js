@@ -1,3 +1,4 @@
+import './test-key.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ const open = () => get().profile.filter((s) => !s.done).map((s) => s.key);
 
 test('Leeres Portal: alles offen, nichts zu prüfen', () => {
   assert.deepEqual(open(), ['groesse', 'gewicht', 'blutdruck', 'befund', 'historie', 'medikamente']);
-  assert.deepEqual(get().review, { count: 0, first: null, ornament: 0 });
+  assert.deepEqual(get().review, { count: 0, first: null });
   assert.equal(get().planned, false);
 });
 
@@ -52,13 +53,13 @@ test('«Habe ich keine» abhaken und zurücknehmen, echte Einträge gehen vor', 
   for (const [key, none] of [['groesse', true], ['quatsch', true], ['historie', 'ja']]) assert.equal((await put(key, none)).status, 400);
 });
 
-test('Befunde zum Prüfen: neuester zuerst, Ornament getrennt', () => {
+test('Befunde zum Prüfen: neuester zuerst', () => {
   const add = db.prepare("INSERT INTO main.documents (filename, mime, status, doc_date, origin, person_id) VALUES ('x.pdf', 'application/pdf', ?, ?, ?, 1)");
   add.run('review', '2026-01-01', null);
-  const { lastInsertRowid: newest } = add.run('review', '2026-05-01', null);
-  add.run('review', '2026-09-01', 'ornament');
+  add.run('review', '2026-05-01', null);
+  const { lastInsertRowid: newest } = add.run('review', '2026-09-01', 'sammel');
   add.run('done', '2026-10-01', null);
-  assert.deepEqual(get().review, { count: 2, first: newest, ornament: 1 });
+  assert.deepEqual(get().review, { count: 3, first: newest });
 });
 
 test('Geplant ist nur ein offener Termin ab heute', () => {

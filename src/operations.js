@@ -1,23 +1,15 @@
-// Betrieb für Laien: Backup herunterladen und zurückholen, Zustand des Portals, neue Version. Nur für Admins, das Backup nur für das erste Konto.
+// Zustand des Portals mit Ampel und Suche nach einer neuen Version. Nur für Admins.
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import multer from 'multer';
-import { db, OWNER } from './db.js';
+import { db } from './db.js';
 import { DATA_DIR, readStatus, backupReminder } from './backup-status.js';
-import { alone, MIN_PASSPHRASE, PortalBackupError, stageBackup, UPLOAD, writeBackup } from './portal-backup.js';
-import { restart } from './restart.js';
 import { version } from './version.js';
 
 const DB_PATH = process.env.DB_PATH || './data/health.db';
 const SCAN_DIR = process.env.SCAN_DIR || './data/scans';
 const DAY = 24 * 60 * 60 * 1000;
 const MB = 1024 * 1024;
-fs.rmSync(UPLOAD, { recursive: true, force: true }); // Rest eines abgebrochenen Hochladens
-fs.rmSync(path.join(DATA_DIR, 'backup-download'), { recursive: true, force: true });
-
-const downloadedAt = () => db.prepare('SELECT backup_at FROM portal_settings WHERE id = 1').get().backup_at;
-export const backupProblem = () => backupReminder(readStatus(), Date.now(), downloadedAt());
 
 function sizeOf(p) {
   try {
@@ -41,8 +33,8 @@ export function systemView() {
   const lastSync = count('SELECT MAX(at) AS n FROM main.import_runs WHERE ok = 1');
   const lastRun = db.prepare('SELECT at, ok, error FROM main.import_runs ORDER BY id DESC LIMIT 1').get();
   const status = readStatus();
-  const lastBackup = Math.max(status.lastSuccess || 0, downloadedAt() || 0) || null;
-  const problem = backupProblem();
+  const lastBackup = status.lastSuccess || null;
+  const problem = backupReminder(status);
 
   const parts = [];
   const add = (id, name, level, text, todo = null) => parts.push({ id, name, level, text, todo });
@@ -52,7 +44,7 @@ export function systemView() {
   add('speicher', 'Speicherplatz', free < need ? 'rot' : free < Math.max(3 * need, total * 0.1) ? 'gelb' : 'gruen', `${mb(free)} von ${mb(total)} frei. Datenbank ${mb(data)}, Befunde ${mb(scans)}${kept ? `, ältere Kopien ${mb(kept)}` : ''}.`,
     free < need ? 'Der Platz reicht bald nicht mehr. Vergrössere den Speicher beim Anbieter oder räume auf dem Gerät auf.' : free < Math.max(3 * need, total * 0.1) ? 'Plane in nächster Zeit mehr Speicher ein.' : null);
   add('backup', 'Backup', !lastBackup || status.error ? 'rot' : problem ? 'gelb' : 'gruen', lastBackup ? `Letztes Backup ${ago(lastBackup)}.` : 'Es gibt noch kein Backup.',
-    problem && (status.error ? problem : 'Lade unten ein Backup herunter und bewahre es ausserhalb dieses Geräts auf.'));
+    problem && (status.error ? problem : 'Richte den Backup-Dienst ein oder prüfe, ob er läuft. Bis dahin lädst du unter «Einstellungen» ein Backup als Datei herunter.'));
   if (!devices && !lastSync) add('apple', 'Apple Health', 'gruen', 'Noch kein Gerät verbunden. Das ist freiwillig.');
   else {
     const stale = !lastSync || Date.now() - lastSync > 3 * DAY;
@@ -91,50 +83,9 @@ async function checkUpdate() {
   }
 }
 
-export function operationsRoutes(app, confirmPassword) {
-  const json = express.json({ limit: '2kb' });
+export function operationsRoutes(app) {
+  const json = express.json({ limit: '1kb' });
   // Prüfung auf Admin-Rechte für alles unter /api/admin: accountRoutes
   app.get('/api/admin/system', (req, res) => res.json(systemView()));
   app.post('/api/admin/update-check', json, async (req, res) => res.json(await checkUpdate()));
-
-  // Im Backup stecken die Akten aller Konten und der Schlüssel. Deshalb nur, wer das Portal eingerichtet hat.
-  app.use('/api/admin/backup', (req, res, next) => {
-    if (req.account !== OWNER) return res.status(403).json({ error: 'Das Backup macht nur, wer das Portal eingerichtet hat.' });
-    next();
-  });
-  const fail = (res, err) => {
-    if (!(err instanceof PortalBackupError)) console.error('Backup:', err.code || err.message);
-    if (res.headersSent) return res.destroy(); // mitten in der Datei, der Browser meldet dann einen Abbruch
-    res.status(400).json({ error: err instanceof PortalBackupError ? err.message : 'Das hat nicht geklappt. Einzelheiten stehen im Log des Portals.' });
-  };
-
-  app.post('/api/admin/backup/create', json, async (req, res) => {
-    const passphrase = String(req.body?.passphrase || '');
-    if (passphrase.length < MIN_PASSPHRASE || passphrase.length > 200) return res.status(400).json({ error: `Das Backup-Passwort braucht mindestens ${MIN_PASSPHRASE} Zeichen.` });
-    if (!confirmPassword(req, res)) return;
-    try {
-      await alone(() => writeBackup(res, passphrase, version, () => {
-        res.set({ 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="gesundheitsportal-${new Date().toISOString().slice(0, 10)}.backup"` });
-      }));
-      db.prepare('UPDATE portal_settings SET backup_at = ? WHERE id = 1').run(Date.now());
-    } catch (err) { fail(res, err); }
-  });
-
-  const receive = multer({ dest: UPLOAD, limits: { files: 1, fileSize: 20 * 1024 * MB, fields: 2, fieldSize: 2000 } }).single('file');
-  app.post('/api/admin/backup/restore', (req, res) => {
-    const { account, user } = req;
-    receive(req, res, async (err) => {
-      try {
-        if (err) throw new PortalBackupError(err.code === 'ENOSPC' ? 'Zu wenig Speicherplatz für diese Datei.' : 'Die Datei konnte nicht übertragen werden.');
-        if (!req.file) throw new PortalBackupError('Keine Datei');
-        Object.assign(req, { account, user });
-        if (!confirmPassword(req, res)) return;
-        const info = await alone(() => stageBackup(req.file.path, String(req.body.passphrase || '')));
-        fs.rmSync(UPLOAD, { recursive: true, force: true });
-        res.json({ ...info, restarts: restart() });
-      } catch (e) { fail(res, e); } finally {
-        if (req.file) fs.rmSync(req.file.path, { force: true });
-      }
-    });
-  });
 }

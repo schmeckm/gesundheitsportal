@@ -21,15 +21,18 @@ export function writeStatus(status) {
 }
 
 // Text für die Erinnerungen im Portal, null wenn alles in Ordnung ist
-// downloaded: Zeitpunkt des letzten Backups, das jemand im Portal heruntergeladen hat
-const DOWNLOAD_DAYS = 30;
-export function backupReminder(status = readStatus(), now = Date.now(), downloaded = null) {
+export function backupReminder(status = readStatus(), now = Date.now()) {
   if (status.error) return `Backup fehlgeschlagen: ${status.error}`;
-  if (!status.lastSuccess && downloaded) {
-    const age = Math.floor((now - downloaded) / DAY);
-    return age >= DOWNLOAD_DAYS ? `Dein letztes Backup ist ${age} Tage alt. Lade unter «System und Backup» ein neues herunter.` : null;
-  }
   if (!status.lastSuccess) return 'Das automatische Backup ist noch nicht eingerichtet oder noch nie gelaufen.';
   const days = Math.floor((now - status.lastSuccess) / DAY);
   return days >= WARN_DAYS ? `Letztes Backup vor ${days} Tagen. Läuft der Backup-Dienst?` : null;
+}
+
+// Stand für Verwaltung und Einstellungen. Keine Pfade und keine Schlüssel.
+export function backupView(status = readStatus()) {
+  return {
+    last: status.lastSuccess || null,
+    verified: status.lastVerified || null,
+    problem: backupReminder(status),
+  };
 }

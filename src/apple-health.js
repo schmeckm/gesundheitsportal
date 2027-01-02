@@ -23,6 +23,8 @@ const KCAL = { kcal: 1, Cal: 1, kJ: 1 / 4.184, cal: 0.001, J: 1 / 4184 };
 // mode "sum": Tagessumme. Pro Stunde zählt nur die Quelle mit dem höchsten Wert, weil iPhone und Watch dasselbe mehrfach melden.
 // mode "food": Tagessumme aller Einträge. Schreiben mehrere Apps, zählt pro Tag nur die mit der höchsten Summe.
 export const QUANTITIES = {
+  HKQuantityTypeIdentifierBloodPressureSystolic: { parameter: 'Blutdruck systolisch', unit: 'mmHg', mode: 'mean', digits: 0, factors: { mmHg: 1 } },
+  HKQuantityTypeIdentifierBloodPressureDiastolic: { parameter: 'Blutdruck diastolisch', unit: 'mmHg', mode: 'mean', digits: 0, factors: { mmHg: 1 } },
   HKQuantityTypeIdentifierRestingHeartRate: { parameter: 'Ruhepuls', unit: 'Schläge/min', mode: 'mean', digits: 0, factors: { 'count/min': 1, bpm: 1 } },
   HKQuantityTypeIdentifierHeartRateVariabilitySDNN: { parameter: 'HRV', unit: 'ms', mode: 'mean', digits: 1, factors: { ms: 1, s: 1000 } },
   HKQuantityTypeIdentifierBodyMass: { parameter: 'Gewicht', unit: 'kg', mode: 'mean', digits: 1, factors: KG },

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 
 const PORT = 4067;
 const URL_ = `http://127.0.0.1:${PORT}`;
@@ -40,7 +40,7 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   // Mit dem Startpasswort geht nur der Passwortwechsel
   let r = await login('berta', made.password);
   let berta = r.cookie;
-  assert.deepEqual(r.body, { username: 'berta', account: 2, person: 2, owner: false, admin: false, must_change: true, records: [{ id: 2, name: 'berta', own: true }], requests: 0, notice: true, ask_ai: false });
+  assert.deepEqual(r.body, { username: 'berta', account: 2, person: 2, owner: false, admin: false, must_change: true, records: [{ id: 2, name: 'berta', own: true }], requests: 0, care: false, country: null, notice: true, ask_ai: false });
   assert.equal((await call(berta, 'GET', '/api/documents')).status, 403);
   assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: made.password })).status, 400);
   assert.equal((await call(berta, 'POST', '/api/password', { current: made.password, next: 'passwort-berta' })).status, 200);

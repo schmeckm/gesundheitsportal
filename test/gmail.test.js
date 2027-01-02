@@ -35,6 +35,7 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
   };
   assert.equal((await call('GET', '/api/gmail')).status, 401);
   assert.equal((await call('POST', '/api/gmail/search', {})).status, 401);
+  assert.equal((await call('POST', '/api/gmail/preview', { message_id: 'm1', part_id: '0.2' })).status, 401);
   cookie = (await call('POST', '/api/login', { username: 'test', password: 'erstes-passwort' })).headers.get('set-cookie').split(';')[0];
 
   // Zugangsdaten
@@ -70,8 +71,18 @@ test('Gmail verbinden, suchen, auswählen, importieren und trennen', async (t) =
   ]);
   const gets = google().filter((c) => /messages\/m/.test(c.path));
   assert.ok(gets.length && gets.every((c) => c.query.fields && !/data|snippet|raw/.test(c.query.fields)));
+  assert.match(google().find((c) => c.path.endsWith('/messages')).query.q, /arztbrief/);
   assert.equal(aiCalls(), 0);
   assert.deepEqual((await call('POST', '/api/gmail/search', { page: list.next })).body.files.map((x) => x.message_id), ['m3']);
+
+  // Ansehen holt den Anhang, speichert ihn nicht und ruft die KI nicht auf
+  const preview = await fetch(`${URL_}/api/gmail/preview`, { method: 'POST', headers: { cookie, origin: URL_, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }, body: JSON.stringify({ message_id: 'm1', part_id: '0.2' }) });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get('content-type'), 'application/pdf');
+  assert.equal(await preview.text(), '%PDF-1.4 Testbefund A');
+  assert.deepEqual([(await call('POST', '/api/gmail/preview', { message_id: '../x', part_id: '1' })).status, (await call('POST', '/api/gmail/preview', { message_id: 'm1', part_id: '0.1' })).status, (await call('POST', '/api/gmail/preview', { message_id: 'm3', part_id: '1' })).status], [400, 404, 400]);
+  assert.deepEqual((await call('GET', '/api/documents')).body, []);
+  assert.equal(aiCalls(), 0);
   await call('POST', '/api/gmail/search', { term: 'from:muster) OR (x' });
   assert.match(google().filter((c) => c.path.endsWith('/messages')).at(-1).query.q, /\(from:muster {2}OR {2}x\)$/);
 

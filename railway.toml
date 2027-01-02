@@ -1,11 +1,3 @@
-# Vorlage für Railway. Nicht automatisch veröffentlichen.
-# Railway hat diese Datei abgekündigt (letzter Tag 1. Januar 2027). Massgeblich ist docs/RAILWAY_SETUP.md.
-# Volume im Railway-Projekt auf /data legen. Pflichtwerte als Variablen setzen, nie in dieses File.
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
-
-[deploy]
-healthcheckPath = "/readyz"
-healthcheckTimeout = 30
-restartPolicyType = "ON_FAILURE"
+dockerfilePath = "Dockerfile.railway"

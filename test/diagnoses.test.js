@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 
 const PORT = 4021;
 const URL_ = `http://127.0.0.1:${PORT}`;

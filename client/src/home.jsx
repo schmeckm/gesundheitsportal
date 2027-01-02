@@ -77,7 +77,7 @@ function Punkt({ icon: Icon, title, note, expanded, onClick, children }) {
 }
 
 // ---- Was noch zu tun ist. Ein Punkt verschwindet von selbst, sobald er erledigt ist. ----
-export function ToDo({ refreshKey, onChange, onReview, onOrnament, onPlan }) {
+export function ToDo({ refreshKey, onChange, onReview, onPlan }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false); // Schritte des Profils
   const [height, setHeight] = useState(false);
@@ -97,7 +97,6 @@ export function ToDo({ refreshKey, onChange, onReview, onOrnament, onPlan }) {
       {data && (
         <ul className="todo">
           {review.count > 0 && <Punkt icon={ClipboardCheck} title={`${befunde(review.count)} prüfen`} note={<span className="muted small">Erst danach zählen die Werte</span>} onClick={() => onReview(review.first)} />}
-          {review.ornament > 0 && <Punkt icon={ClipboardCheck} title={`${befunde(review.ornament)} aus Ornament prüfen`} note={<span className="muted small">Erst danach zählen die Werte</span>} onClick={onOrnament} />}
           {!complete && (
             <Punkt
               icon={UserRound} title="Gesundheitsprofil vervollständigen" expanded={open} onClick={() => setOpen(!open)}
@@ -129,7 +128,7 @@ export function ToDo({ refreshKey, onChange, onReview, onOrnament, onPlan }) {
           {!data.planned && <Punkt icon={CalendarPlus} title="Nächste Kontrolle planen" note={<span className="muted small">Zum Beispiel eine Blutabnahme</span>} onClick={onPlan} />}
         </ul>
       )}
-      {data && complete && data.planned && data.prevention.birth && !data.prevention.open && !data.week_review && !review.count && !review.ornament && <p className="muted">Alles erledigt</p>}
+      {data && complete && data.planned && data.prevention.birth && !data.prevention.open && !data.week_review && !review.count && <p className="muted">Alles erledigt</p>}
       {height && <Sheet label="Profil" onClose={() => setHeight(false)}><Profil onSaved={onChange} /></Sheet>}
     </Card>
   );

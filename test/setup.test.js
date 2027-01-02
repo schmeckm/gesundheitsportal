@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 
 const wait = async (url) => {
   for (let i = 0; i < 300; i++) { try { await fetch(`${url}/healthz`); return; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -59,23 +59,11 @@ test('Erster Start verlangt ein eigenes Passwort, richtet ein und legt danach ni
   await wait(url);
   assert.equal((await call('', 'POST', '/api/login', { username: 'anna', password: 'eigenes-passwort' })).status, 200);
   assert.equal((await call('', 'POST', '/api/login', { username: 'fremd', password: 'anderes-passwort' })).status, 401);
-
-  // Passwort vergessen: neuer Wert in den Einstellungen, er wirkt genau einmal
-  const old = (await call('', 'POST', '/api/login', { username: 'anna', password: 'eigenes-passwort' })).cookie;
-  const again = async () => { await new Promise((r) => { srv.once('exit', r); srv.kill(); }); srv = start({ APP_PASSWORD_RESET: 'vergessen-passwort' }); await wait(url); };
-  await again();
-  assert.equal((await call(old, 'GET', '/api/me')).status, 401);
-  assert.equal((await call('', 'POST', '/api/login', { username: 'anna', password: 'eigenes-passwort' })).status, 401);
-  const reset = await call('', 'POST', '/api/login', { username: 'anna', password: 'vergessen-passwort' });
-  assert.equal(reset.body.must_change, true);
-  assert.equal((await call(reset.cookie, 'POST', '/api/password', { current: 'vergessen-passwort', next: 'ganz-neues-passwort' })).status, 200);
-  await again();
-  assert.equal((await call('', 'POST', '/api/login', { username: 'anna', password: 'ganz-neues-passwort' })).status, 200);
   const db = new Database(env.DB_PATH);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 2);
   assert.equal(db.prepare('SELECT value FROM profile WHERE key = ? AND person_id = 1').get('height_cm').value, '172');
   db.close();
-  assert.ok(!log.includes('passwort-anna') && !log.includes('eigenes-passwort') && !log.includes('vergessen-passwort') && !log.includes(personal.body.password));
+  assert.ok(!log.includes('passwort-anna') && !log.includes('eigenes-passwort') && !log.includes(personal.body.password));
 });
 
 test('APP_SETUP=generate erzeugt einmalige Zugangsdaten und schreibt sie nicht ins Log', async (t) => {

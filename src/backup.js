@@ -5,14 +5,14 @@
 //   node src/backup.js liste              vorhandene Backups anzeigen
 //   node src/backup.js wiederherstellen   Daten aus dem Backup zurückholen (optional mit Kennung aus der Liste)
 import Database from 'better-sqlite3';
+import { openDatabase } from './sqlite.js';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { envKey, keyFromFile, KEY_FILE, open } from './keys.js';
-import { markReady, STAGE, swapIn } from './restore-swap.js';
+import { decrypt } from './crypto.js';
 import { notify } from './notify.js';
 import { DATA_DIR, readStatus, writeStatus } from './backup-status.js';
 
@@ -95,7 +95,8 @@ function linkScans(target) {
     try {
       fs.linkSync(path.join(SCAN_DIR, name), path.join(target, name));
     } catch (err) {
-      if (err.code !== 'ENOENT') throw err; // gerade gelöscht
+      if (err.code === 'EXDEV') fs.copyFileSync(path.join(SCAN_DIR, name), path.join(target, name));
+      else if (err.code !== 'ENOENT') throw err; // gerade gelöscht
     }
   }
 }
@@ -107,28 +108,25 @@ export async function snapshot(dir) {
   const scans = path.join(dir, 'scans');
   fs.mkdirSync(scans, { recursive: true, mode: 0o700 });
   linkScans(scans);
-  const db = new Database(DB_PATH, { readonly: true });
+  const db = openDatabase(DB_PATH, { readonly: true });
   try {
-    await db.backup(path.join(dir, 'health.db'), { progress: () => 0x7fffffff }); // alles in einem Schritt
+    db.prepare('VACUUM INTO ?').run(path.join(dir, 'health.db')); // alles in einem Schritt, bleibt verschlüsselt
   } finally {
     db.close();
   }
   linkScans(scans);
-  // Gibt es nur, wenn APP_ENCRYPTION_KEY allein nicht genügt (keys.js)
-  const keyFile = path.join(DATA_DIR, KEY_FILE);
-  if (fs.existsSync(keyFile)) fs.copyFileSync(keyFile, path.join(dir, KEY_FILE));
-  checkDatabase(path.join(dir, 'health.db'));
+  verifyBackup(dir);
 }
 
-export function checkDatabase(file) {
+function checkDatabase(file) {
   let db;
   try {
-    db = new Database(file, { fileMustExist: true });
+    db = openDatabase(file, { fileMustExist: true, readonly: true });
     if (db.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('integrity_check');
-    return db.prepare("SELECT stored_path FROM documents WHERE stored_path != ''").all().map((d) => path.basename(d.stored_path));
+    return db.prepare("SELECT stored_path FROM documents WHERE stored_path != ''").all().map((d) => path.win32.basename(d.stored_path));
   } catch (err) {
     console.error(err.message);
-    throw new BackupError('Die Datenbank im Backup ist beschädigt oder fehlt.');
+    throw new BackupError('Die Datenbank im Backup fehlt, ist beschädigt oder der Schlüssel passt nicht.');
   } finally {
     db?.close();
   }
@@ -140,16 +138,17 @@ async function restoreAndCheck(dir, id = 'latest', ignoreScans = false) {
   const filter = id === 'latest' ? ['--host', HOST] : [];
   await run(['restore', id, ...filter, '--target', dir, '--verify'], 'Das Backup lässt sich nicht lesen.', { quiet: true });
 
+  verifyBackup(dir, ignoreScans);
+}
+
+export function verifyBackup(dir, ignoreScans = false) {
   const names = checkDatabase(path.join(dir, 'health.db'));
-  const keyFile = path.join(dir, KEY_FILE);
-  let key = null;
-  try { key = fs.existsSync(keyFile) ? keyFromFile(fs.readFileSync(keyFile, 'utf8')) : envKey(); } catch { /* dann sind alle Scans unlesbar */ }
   let missing = 0;
   let unreadable = 0;
   for (const name of names) {
     const file = path.join(dir, 'scans', name);
     if (!fs.existsSync(file)) { missing++; continue; }
-    try { open(key, fs.readFileSync(file)); } catch { unreadable++; }
+    try { decrypt(fs.readFileSync(file)); } catch { unreadable++; }
   }
   const problem = [
     missing && `${missing} von ${names.length} Scans fehlen im Backup.`,
@@ -179,7 +178,7 @@ async function backup({ manual = false } = {}) {
 
       const dir = path.join(TMP, 'stand');
       await snapshot(dir);
-      await run(['backup', '--host', HOST, '--quiet', 'health.db', 'scans', ...(fs.existsSync(path.join(dir, KEY_FILE)) ? [KEY_FILE] : [])], 'Das Backup konnte nicht geschrieben werden.', { cwd: dir });
+      await run(['backup', '--host', HOST, '--quiet', 'health.db', 'scans'], 'Das Backup konnte nicht geschrieben werden.', { cwd: dir });
       save({ lastSuccess: Date.now() });
       await run(['forget', '--host', HOST, '--group-by', 'host', '--keep-daily', '14', '--keep-weekly', '8', '--prune', '--quiet'], 'Alte Backups konnten nicht aufgeräumt werden.');
       log('Backup erstellt.');
@@ -206,10 +205,10 @@ export function isDue(status, { target, interval, lastAttempt = 0, now }) {
   return now - status.lastSuccess >= interval || status.lastSuccess > now;
 }
 
-async function schedule() {
+export async function schedule() {
   const raw = (process.env.BACKUP_INTERVAL_HOURS || '').trim();
   const hours = raw ? Number(raw) : 24;
-  if (!(hours >= 1)) throw new BackupError('BACKUP_INTERVAL_HOURS muss eine Zahl ab 1 sein.');
+  if (!Number.isFinite(hours) || hours < 1) throw new BackupError('BACKUP_INTERVAL_HOURS muss eine Zahl ab 1 sein.');
   log(`Backup-Dienst läuft, Abstand ${hours} Stunden.`);
   let lastAttempt = 0;
   for (;;) {
@@ -239,8 +238,42 @@ async function portalRuns() {
   }
 }
 
+// Nur bei angehaltenem Portal und unter der gemeinsamen Backup-Sperre.
+export function installBackup(dir) {
+  // Bisherige Daten nicht löschen, sondern beiseitelegen. Geht etwas schief, kommt alles zurück.
+  const old = fs.mkdtempSync(path.join(DATA_DIR, 'vor-wiederherstellung-'));
+  const moves = [
+    [SCAN_DIR, path.join(old, 'scans')],
+    ...['', '-wal', '-shm', '-journal'].map((s) => [DB_PATH + s, path.join(old, `health.db${s}`)]),
+  ].filter(([from]) => fs.existsSync(from));
+  moves.push([path.join(dir, 'scans'), SCAN_DIR], [path.join(dir, 'health.db'), DB_PATH]);
+  const done = [];
+  try {
+    for (const [from, to] of moves) {
+      fs.renameSync(from, to);
+      done.unshift([to, from]);
+    }
+  } catch (err) {
+    for (const [from, to] of done) fs.renameSync(from, to);
+    console.error(err.message);
+    throw new BackupError('Die Daten konnten nicht ersetzt werden. Der bisherige Stand ist unverändert.');
+  }
+  return old;
+}
+
+export function duringRestore(fn) {
+  const lock = new Database(path.join(DATA_DIR, 'backup-lock.db'), { timeout: 5000 });
+  try {
+    lock.exec('BEGIN EXCLUSIVE');
+    return fn();
+  } finally {
+    lock.close();
+  }
+}
+
 async function restore(args) {
   needPassword();
+  if (fs.existsSync(path.join(DATA_DIR, 'restore-pending'))) throw new BackupError('Browser-Wiederherstellung wartet auf den Neustart.');
   const force = args.includes('--trotzdem');
   const id = args.find((a) => !a.startsWith('-')) || 'latest';
   if (await portalRuns()) throw new BackupError('Das Portal läuft noch. Bitte zuerst anhalten: docker compose stop');
@@ -249,19 +282,8 @@ async function restore(args) {
     await restoreAndCheck(dir, id, force);
     fs.mkdirSync(path.join(dir, 'scans'), { recursive: true });
 
-    const keyFile = path.join(dir, KEY_FILE);
-    const key = fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8') : null;
-    let old;
-    try {
-      fs.rmSync(STAGE, { recursive: true, force: true });
-      fs.renameSync(dir, STAGE);
-      markReady(key);
-      old = swapIn();
-    } catch (err) {
-      console.error(err.message);
-      throw new BackupError('Die Daten konnten nicht vollständig ersetzt werden. Den Befehl bitte nicht wiederholen: Das Portal macht beim nächsten Start dort weiter.');
-    }
-    log(`Wiederhergestellt. Der bisherige Stand liegt im Datenverzeichnis unter ${old}.`);
+    const old = installBackup(dir);
+    log(`Wiederhergestellt. Der bisherige Stand liegt im Datenverzeichnis unter ${path.basename(old)}.`);
   });
 }
 

@@ -1,4 +1,6 @@
-// Weitere KI-Anbieter für den Dr. Assistant. Befunde, Erklärungen und Empfehlungen laufen immer über Claude (extract.js).
+import { currentAnthropicKey } from './ai-setup.js';
+
+// Weitere KI-Anbieter für Akte fragen. Befunde, Erklärungen und Empfehlungen laufen immer über Claude (extract.js).
 // Jeder Anbieter liefert { text, usage, cut }: usage in den Feldern der Anthropic-API, damit costOf für alle gilt.
 // Eingabe ohne Cache steht in input_tokens, das Nachdenken des Modells zählt zu output_tokens.
 
@@ -140,7 +142,7 @@ export const PROVIDERS = [
 const join = (parts, type) => parts.filter((p) => p.type === type).map((p) => p.text).join('');
 
 export const providerOf = (id) => PROVIDERS.find((p) => p.id === id);
-export const configured = (p) => (p.id === 'ollama' ? !!ollamaUrl() : !!key(p.env));
+export const configured = (p) => (p.id === 'claude' ? !!currentAnthropicKey() : p.id === 'ollama' ? !!ollamaUrl() : !!key(p.env));
 
 // Nur der eigene Rechner oder das eigene Netz. Sonst stimmt die Aussage nicht, dass nichts hinausgeht.
 const PRIVATE = /^(localhost|host\.docker\.internal|[a-z0-9-]+|[a-z0-9.-]+\.(local|lan|home|internal|ts\.net)|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|\[::1\])$/;

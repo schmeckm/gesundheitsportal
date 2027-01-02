@@ -1,0 +1,14 @@
+.apple-weg { margin: 8px 0 4px; }
+.apple-weg p { margin: 0 0 8px; }
+.apple-weg-bild { margin: 8px 0; }
+.apple-weg-bild svg { display: block; width: 100%; height: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-s); }
+.apple-weg-bild text { fill: var(--text); font: 13px/1.2 inherit; }
+.apple-weg-bild .apple-weg-note { fill: var(--muted); font-size: 12px; }
+.apple-weg-box { fill: var(--surface); stroke: var(--line-strong); }
+.apple-weg-ok { fill: var(--teal-soft); stroke: var(--teal); }
+.apple-weg-warn { fill: var(--warn-soft); stroke: var(--warn-line); }
+.apple-weg-line { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+.apple-weg-bild figcaption { margin-top: 6px; }
+.apple-weg.compact .apple-weg-bild svg { max-height: 220px; }
+.apple-weg-hilfe { margin: 8px 0; }
+.apple-weg-hilfe summary { cursor: pointer; font-size: 14px; }

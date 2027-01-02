@@ -2,7 +2,7 @@
 .system h3 { margin: 0 44px 8px 0; }
 .system h4, .connect h4 { margin: 20px 0 4px; font-size: 15px; }
 .system p { margin: 6px 0; }
-.system .field .input, .connect .field .input, .setup-card .field .input { width: 100%; }
+
 .system details, .connect details { border-top: 1px solid var(--line); margin-top: 12px; }
 .system summary, .connect summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .light { display: inline-block; width: 12px; height: 12px; flex: none; margin-right: 6px; border-radius: 50%; background: var(--state-none); }
@@ -29,13 +29,3 @@
 .link-row .btn { text-decoration: none; }
 .runs li { padding: 10px 0; }
 
-.login-card.setup-card { width: min(600px, 100%); }
-.setup-card h1 { margin-top: 12px; }
-.setup-card .field { display: flex; }
-.setup-progress { display: flex; gap: 4px; margin: 8px 0 0; }
-.setup-progress span { flex: 1; height: 6px; border-radius: 3px; background: var(--line-strong); }
-.setup-progress .done { background: var(--teal-text); }
-.setup-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.setup-nav .btn { min-height: 44px; }
-.setup-nav .btn.primary { flex: 1 1 160px; }
-.setup-card .accounts-ask p { margin: 6px 0; }

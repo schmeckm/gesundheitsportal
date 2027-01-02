@@ -73,7 +73,7 @@ export function BerichtEintraege({ refreshKey, onChange }) {
       )}
       {checkups.length > 0 && (
         <section>
-          <h3>Empfohlene Kontrollen</h3>
+          <h3>Vorsorge-Hinweise</h3>
           <ul className="ri">
             {checkups.map((c) => (
               <li key={c.id} className={c.done_on ? 'muted' : ''}>

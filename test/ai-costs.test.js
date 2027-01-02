@@ -1,10 +1,11 @@
+import './test-key.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import bcrypt from 'bcryptjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-kosten-'));
@@ -65,8 +66,8 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
   assert.equal((await upload('anna', '%PDF-1.4 eins')).status, 500);
 
   r = await call('anna', 'GET', '/api/ai-costs');
-  assert.ok(Math.abs(r.data.spent - 0.12) < 1e-9);
-  assert.deepEqual(r.data.by.map((x) => [x.purpose, x.calls]).sort(), [['befund', 1], ['chat', 2]]);
+  assert.ok(Math.abs(r.data.spent - 0.16) < 1e-9);
+  assert.deepEqual(r.data.by.map((x) => [x.purpose, x.calls]).sort(), [['befund', 2], ['chat', 2]]);
   assert.doesNotMatch(JSON.stringify([r.data, db.prepare('SELECT * FROM ai_usage').all()]), /Geheime|berta/);
 
   // Andere Konten sehen und ändern nichts
@@ -75,7 +76,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
   for (const limit of [0, -1, '5', 10_001, undefined]) assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit })).status, 400);
 
   // Grenze erreicht: kein Aufruf mehr, die Datei bleibt
-  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.12 })).data.limit, 0.12);
+  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.16 })).data.limit, 0.16);
   reply(befund);
   const before = sent();
   r = await chat('anna');
@@ -99,7 +100,7 @@ test('Übersicht nur für das erste Konto, Grenze hält Aufrufe an, Befund bleib
 
   // Ein früherer Monat zählt nicht zur Grenze
   db.prepare("UPDATE ai_usage SET month = '2020-01'").run();
-  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.01 })).data.earlier[0].calls, 4);
+  assert.equal((await call('anna', 'PUT', '/api/ai-costs/limit', { limit: 0.01 })).data.earlier[0].calls, 5);
   reply('Antwort');
   assert.equal((await chat('anna')).status, 200);
 });
@@ -155,11 +156,18 @@ test('KI-Modell: Startwert aus der .env, Auswahl gilt sofort für alle, nur das 
   // Gilt ab dem nächsten Aufruf, für alle Konten und nach einem Neustart
   assert.equal((await call('anna', 'PUT', '/api/ai-costs/model', { model: 'claude-haiku-5-5' })).data.current, 'claude-haiku-5-5');
   assert.equal(await used('berta'), 'claude-haiku-5-5');
+  assert.equal((await call('anna', 'GET', '/api/ai-costs/model')).data.max_tokens, 16000);
+  assert.equal((await call('berta', 'PUT', '/api/ai-costs/model', { max_tokens: 64000 })).status, 403);
+  for (const max_tokens of [1000, 16000.5, '64000', null]) assert.equal((await call('anna', 'PUT', '/api/ai-costs/model', { max_tokens })).status, 400);
+  assert.equal((await call('anna', 'PUT', '/api/ai-costs/model', { max_tokens: 64000 })).data.max_tokens, 64000);
+  assert.equal((await call('anna', 'POST', '/api/chat', { message: 'Frage' })).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(env.MOCK_LOG, 'utf8').trim().split('\n').at(-1)).max_tokens, 64000);
   const ended = new Promise((done) => srv.on('exit', done));
   srv.kill();
   await ended;
   await start();
   assert.equal(await used('anna'), 'claude-haiku-5-5');
+  assert.equal((await call('anna', 'GET', '/api/ai-costs/model')).data.max_tokens, 64000);
 });
 
 test('Meldung nur, wenn das Modell fehlt', async () => {

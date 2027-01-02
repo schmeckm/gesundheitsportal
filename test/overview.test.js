@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 
 const PORT = 3996;
 const URL_ = `http://127.0.0.1:${PORT}`;
@@ -27,6 +27,8 @@ test('Übersicht: Tageswerte, BMI aus dem Profil und Favoriten', async (t) => {
   db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, source, person_id) VALUES ('2020-01-01', 'Gewicht', 80, 'kg', 'apple', 1)").run();
   db.prepare("INSERT INTO measurements (measured_on, parameter, value, unit, ref_high, source, person_id) VALUES ('2020-01-01', 'Testwert', 5, 'mg/l', 4, 'lab', 1)").run();
   assert.deepEqual((await trends()).series.map((s) => s.parameter), ['Gewicht', 'Testwert']);
+  assert.equal((await trends()).series.find((s) => s.parameter === 'Testwert').gruppe, 'Weitere Biomarker');
+  assert.equal((await trends()).series.find((s) => s.parameter === 'Gewicht').gruppe, undefined);
 
   await call('PUT', '/api/profile', { height_cm: 200 }, cookie);
   const { series } = await trends();

@@ -45,9 +45,59 @@ function silhouette(S, extra = () => ({})) {
   ];
 }
 
-// Nur der Umriss, als Hintergrund für die Organ-Ringe
+// Nur der Umriss, als Hintergrund für die Organ-Ringe. Die Haut bleibt die äussere Form.
 export function Silhouette({ sex }) {
   return <svg viewBox="20 0 160 410" className="silhouette" aria-hidden="true">{silhouette(SHAPES[sex] || SHAPES.m)}</svg>;
+}
+
+// Selbst gezeichnetes Skelett, ohne fremde Vorlage. Liegt in der Silhouette, die Ringe bleiben davor.
+const BONES = {
+  m: {
+    skull: { cx: 100, cy: 36, rx: 17, ry: 21 },
+    jaw: 'M87 49 Q100 60 113 49',
+    spine: 'M100 58 L100 214',
+    clav: 'M74 90 Q100 98 126 90',
+    ribs: ['M76 104 Q100 112 124 104', 'M74 116 Q100 126 126 116', 'M74 128 Q100 138 126 128', 'M76 140 Q100 150 124 140', 'M80 152 Q100 160 120 152'],
+    pelvis: 'M74 198 Q100 188 126 198 Q134 214 120 224 Q100 216 80 224 Q66 214 74 198',
+    arm: 'M126 96 L152 170 L160 252',
+    leg: 'M114 222 L124 304 L122 390',
+    knee: { cx: 121, cy: 306 },
+  },
+  f: {
+    skull: { cx: 100, cy: 35, rx: 16, ry: 20 },
+    jaw: 'M88 48 Q100 58 112 48',
+    spine: 'M100 56 L100 216',
+    clav: 'M76 90 Q100 97 124 90',
+    ribs: ['M78 104 Q100 112 122 104', 'M76 116 Q100 125 124 116', 'M76 128 Q100 137 124 128', 'M78 140 Q100 149 122 140', 'M82 152 Q100 159 118 152'],
+    pelvis: 'M70 200 Q100 188 130 200 Q138 216 122 226 Q100 216 78 226 Q62 216 70 200',
+    arm: 'M122 96 L148 168 L156 248',
+    leg: 'M116 224 L124 304 L122 390',
+    knee: { cx: 121, cy: 306 },
+  },
+};
+
+function BoneSide({ d, mirror = false }) {
+  return <path d={d} transform={mirror ? MIRROR : undefined} />;
+}
+
+export function Skeleton({ sex }) {
+  const b = BONES[sex] || BONES.m;
+  return (
+    <svg viewBox="20 0 160 410" className="skeleton" aria-hidden="true">
+      <ellipse {...b.skull} />
+      <path d={b.jaw} />
+      <path d={b.spine} />
+      <path d={b.clav} />
+      {b.ribs.map((d) => <path key={d} d={d} />)}
+      <path d={b.pelvis} />
+      <BoneSide d={b.arm} />
+      <BoneSide d={b.arm} mirror />
+      <BoneSide d={b.leg} />
+      <BoneSide d={b.leg} mirror />
+      <circle cx={b.knee.cx} cy={b.knee.cy} r="5" />
+      <circle cx={200 - b.knee.cx} cy={b.knee.cy} r="5" />
+    </svg>
+  );
 }
 
 function region(key, selected) {

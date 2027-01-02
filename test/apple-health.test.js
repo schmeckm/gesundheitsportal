@@ -6,7 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import { readExport } from '../src/apple-health.js';
 
 // Alle Werte sind erfunden.

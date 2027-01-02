@@ -32,10 +32,10 @@ test('Umrechnung Masse und Stoffmenge gegen veröffentlichte Faktoren', () => {
 
 test('Verlauf in der Einheit der neuesten Messung, Original bleibt sichtbar', () => {
   const row = (o) => ({ parameter: 'Cholesterin', value: 5, unit: 'mmol/l', ref_low: null, ref_high: 5.2, measured_on: '2020-01-01', ...o });
-  const { series } = buildSeries([row(), row({ measured_on: '2021-01-01', value: 201, unit: 'mg/dL', ref_high: 200, ref_source: 'Ornament' })]);
+  const { series } = buildSeries([row(), row({ measured_on: '2021-01-01', value: 201, unit: 'mg/dL', ref_high: 200, ref_source: 'Quelle' })]);
   assert.equal(series.length, 1);
   assert.equal(series[0].unit, 'mg/dL');
-  assert.deepEqual(series[0].points.map((p) => [p.value, p.original, p.out, p.ref_source]), [[193.3, '5 mmol/l', false, undefined], [201, undefined, true, 'Ornament']]);
+  assert.deepEqual(series[0].points.map((p) => [p.value, p.original, p.out, p.ref_source]), [[193.3, '5 mmol/l', false, undefined], [201, undefined, true, 'Quelle']]);
   assert.deepEqual(unify([], 'x'), []);
 });
 
@@ -43,6 +43,7 @@ test('Namen finden zusammen, ähnliche bleiben getrennt', () => {
   assert.equal(valueKey('GOT'), valueKey('Aspartat-Aminotransferase (AST)'));
   assert.equal(valueKey('GPT (ALAT)'), valueKey('Alanin-Aminotransferase (ALT)'));
   assert.equal(valueKey('freies T4'), valueKey('Freies Thyroxin (T4)'));
+  assert.equal(valueKey('Freies Thyroxin (FT4)'), valueKey('fT4'));
   assert.notEqual(valueKey('Harnstoff'), valueKey('Blut-Harnstoff-Stickstoff'));
   assert.notEqual(valueKey('Glukose im Urin'), valueKey('Glukose'));
   assert.notEqual(valueKey('Erythrozytenverteilungsbreite (EVB)'), valueKey('Erythrozytenverteilungsbreite (EVB-SD)'));

@@ -6,10 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import OpenDb from './open-db.js';
 import bcrypt from 'bcryptjs';
 
 // Personen und Werte sind erfunden
 const KEY = Buffer.alloc(32, 1);
+process.env.APP_ENCRYPTION_KEY = KEY.toString('base64');
 const enc = (text) => {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
@@ -32,7 +34,7 @@ function seed(db, dir, mark, person) {
     values: [{ parameter: `Entwurf ${mark}`, value: '5', unit: 'mg/l', ref_low: '', ref_high: '', measured_on: '2020-02-01', orig: 0 }],
   });
   const done = add('documents', { filename: `${mark}.pdf`, stored_path: file('done'), mime: 'application/pdf', doc_date: '2020-01-01', provider: mark, doc_type: 'Arztbericht', status: 'done', notes: mark, findings: JSON.stringify([mark]), lab: mark, thumb: enc(mark), fingerprint: `${mark}1` });
-  add('documents', { filename: `${mark}.pdf`, stored_path: file('review'), mime: 'application/pdf', status: 'review', origin: 'ornament', page: 1, provider: mark, extraction: draft, draft, fingerprint: `${mark}2` });
+  add('documents', { filename: `${mark}.pdf`, stored_path: file('review'), mime: 'application/pdf', status: 'review', page: 1, provider: mark, extraction: draft, draft, fingerprint: `${mark}2` });
   add('documents', { filename: `${mark}.pdf`, stored_path: file('error'), mime: 'application/pdf', status: 'error', fingerprint: `${mark}3` });
   for (const [parameter, value] of [[`Laborwert ${mark}`, 9], ['TSH', 1.234], ['fT4', 15]]) add('measurements', { document_id: done, measured_on: '2020-01-01', parameter, value, unit: 'mg/l', ref_high: 5, lab: mark, source: 'lab' });
   add('measurements', { measured_on: '2020-03-01', parameter: 'fT3', value: 4, unit: 'pmol/l', lab: mark, source: 'manuell' });
@@ -67,8 +69,17 @@ function seed(db, dir, mark, person) {
   }
   if (has) add('goals', { metric: 'schritte', target: person === 2 ? 2222 : 1111, start_day: TODAY });
   if (has) add('emergency_card', { data: JSON.stringify({ full_name: mark, allergies: [{ name: mark, reaction: '' }] }), picks: '{}' });
+  if (has) add('feature_switches', { feature: 'einfach', on_off: person === 2 ? 1 : 0 });
   if (has) add('practices', { name: mark, email: `${mark}@praxis.example` });
   if (has) add('shares', { label: mark, token_hash: mark, sections: '["labor"]', created_at: 1, expires_at: Date.now() + 1e6 });
+  if (has) {
+    const med = add('care_meds', { name: `Pflege ${mark}`, dose: mark, times: 'morgen', status: 'aktiv' });
+    add('care_doses', { med_id: med, slot: 'morgen', status: 'genommen', at: `${TODAY}T08:00`, by_username: mark });
+    add('care_visits', { arrived_at: `${TODAY}T09:00`, observation: mark, note: mark, by_username: mark });
+    add('periods', { start_day: TODAY, note: mark });
+    add('nutrition_bands', { parameter: 'Eiweiss (Ernährung)', low: 80, high: 140, share: 30 });
+    add('lose_tips', { created_at: '2020-01-01T00:00:00.000Z', fingerprint: 'x', items: JSON.stringify({ items: [{ kategorie: 'ernaehrung', titel: mark, text: mark, basis: [] }], omitted: 0 }) });
+  }
 }
 
 const start = async (t, dir, env, port, args = []) => {
@@ -110,7 +121,7 @@ test('Bestehende Datenbank: nichts geht verloren, alles gehört der ersten Perso
   db.close();
 
   const check = () => {
-    db = new Database(path.join(dir, 't.db'), { readonly: true });
+    db = new OpenDb(path.join(dir, 't.db'), { readonly: true });
     for (const [name, { cols, rows }] of Object.entries(old)) {
       assert.ok(rows.length, `${name} braucht Testdaten`);
       assert.deepEqual(db.prepare(`SELECT ${cols} FROM ${name}`).all().map((r) => JSON.stringify(r)).sort(), rows, name);
@@ -123,7 +134,7 @@ test('Bestehende Datenbank: nichts geht verloren, alles gehört der ersten Perso
   let srv = await start(t, dir, {}, PORT);
   check();
   const url = `http://127.0.0.1:${PORT}`;
-  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'test', own: true }], requests: 0, notice: true, ask_ai: false });
+  assert.deepEqual(await (await fetch(`${url}/api/me`, { headers: { cookie: 'gp_session=alte-sitzung' } })).json(), { username: 'test', account: 1, person: 1, owner: true, admin: true, must_change: false, records: [{ id: 1, name: 'test', own: true }], requests: 0, care: false, country: null, notice: true, ask_ai: false });
   const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'test', password: 'erstes-passwort' }) });
   assert.equal(login.status, 200);
   await srv.stop();
@@ -174,13 +185,13 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
     MOCK_REPLY: f('reply', JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] })), MOCK_LOG: f('log'), GOOGLE_STATE: f('state', 'short'), GOOGLE_LOG: f('google'),
   };
   const srv = await start(t, dir, env, PORT, ['--import', './test/mock-recommend.mjs', '--import', './test/mock-google.mjs']);
-  const db = new Database(path.join(dir, 't.db'));
+  const db = new OpenDb(path.join(dir, 't.db'));
   t.after(() => db.close());
 
   // Jede Tabelle ist entweder persönlich oder steht hier bewusst als Ausnahme
   process.env.DB_PATH = path.join(dir, 'leer.db');
   const { PERSONAL } = await import('../src/db.js');
-  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'audit_by', 'family', 'pair_codes', 'persons', 'portal_settings', 'sessions', 'setup', 'users']);
+  assert.deepEqual(tablesOf(db).filter((n) => !PERSONAL.includes(n)).sort(), ['ai_settings', 'ai_usage', 'audit_by', 'care_grants', 'family', 'login_history', 'pair_codes', 'password_resets', 'persons', 'portal_settings', 'sessions', 'setup', 'users']);
   for (const n of PERSONAL) assert.ok(columnsOf(db, n).includes('person_id'), n);
   assert.throws(() => db.prepare("INSERT INTO questions (text) VALUES ('x')").run(), /person_id fehlt/);
 
@@ -202,7 +213,7 @@ test('Zwei Personen: kein Weg zeigt oder ändert Daten der anderen Person', asyn
   const FOREIGN = /ANNAS|\b1111\b|"111"|1911-11-11/;
 
   // Zuerst Lesen ohne Kennung: eigene Daten kommen an
-  for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid', '/api/emergency', '/api/vaccinations']) {
+  for (const p of ['/api/documents', '/api/trends', '/api/overview', '/api/chronology', '/api/audit', '/api/questions', '/api/gmail', '/api/entries', '/api/timeline', '/api/thyroid', '/api/emergency', '/api/vaccinations', '/api/care/today']) {
     assert.match((await call('berta', 'GET', p)).text, /BERTAS|1\.234/, p);
   }
 

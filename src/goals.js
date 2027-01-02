@@ -3,6 +3,7 @@ import express from 'express';
 import { db } from './db.js';
 import { addDays, localNow } from './calendar.js';
 import { appleSpan, loadDays, mean, round } from './day-values.js';
+import { loseView } from './lose.js';
 
 export const WINDOW = 7; // Tage
 export const MIN_DAYS = 3;
@@ -72,10 +73,12 @@ function listGoals() {
   if (weight) data.days.Gewicht = new Map([[weight.day, weight.value]]);
   const height = Number(db.prepare("SELECT value FROM profile WHERE key = 'height_cm'").get()?.value) || null;
   const order = Object.keys(GOALS);
+  const lose = loseView();
   return {
     goals: goals.sort((a, b) => order.indexOf(a.metric) - order.indexOf(b.metric)).map((g) => goalView(g, data, today)),
     weight: weight && { day: weight.day, value: round(weight.value, 1) },
     height,
+    lose: lose.lose ? { protein: lose.protein, status: lose.status, plate: lose.plate, last: lose.last } : null,
   };
 }
 

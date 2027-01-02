@@ -23,7 +23,7 @@ const LETTER = {
   ],
 };
 
-test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. Assistant', async (t) => {
+test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Akte fragen', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-rep-'));
   const reply = path.join(dir, 'reply.json');
   const log = path.join(dir, 'log');
@@ -98,13 +98,17 @@ test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. 
   await call('PUT', '/api/checkups/1', { done: true });
   assert.deepEqual(await due(), []);
 
-  // Dr. Assistant bekommt genau die angezeigten Berichte, ohne Praxis
+  // Akte fragen bekommt genau die angezeigten Berichte, ohne Praxis
   const { reports } = await get('/api/chat/reports');
   assert.deepEqual(reports, [{ datum: '2020-01-31', art: 'Arztbrief', zusammenfassung: 'Testzusammenfassung', auffaelligkeiten: ['Testauffälligkeit'] }]);
   answer('Antwort');
-  assert.equal((await call('POST', '/api/chat', { message: 'Testfrage' })).body.reply, 'Antwort');
+  assert.equal((await call('POST', '/api/chat', { message: 'Testfrage zum Befund' })).body.reply, 'Antwort');
   assert.ok(lastPrompt().includes(JSON.stringify(reports)));
   assert.ok(!lastPrompt().includes('Praxis Muster'));
+  // Fremdes Thema: keine Auswertung und keine Berichte an die KI, nur die Frage
+  await call('POST', '/api/chat', { message: 'Wie wird das Wetter morgen?' });
+  assert.ok(!lastPrompt().includes('Vorberechnete Auswertung') && !lastPrompt().includes(JSON.stringify(reports)));
+  assert.match(lastPrompt(), /Wie wird das Wetter morgen/);
 
   // Laborbefunde gehen nicht als Bericht mit. Bekanntes wird markiert und aktualisiert statt verdoppelt.
   answer({ ...LETTER, doc_date: '2020-06-01', doc_type: 'Laborbefund', checkups: [], diagnoses: [{ ...LETTER.diagnoses[0], name: 'testdiagnose a', status: 'bestaetigt' }], medications: [{ name: 'Testpräparat', dose: null, status: 'abgesetzt', quote: 'Testpräparat abgesetzt' }] });
@@ -117,7 +121,7 @@ test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Dr. 
   assert.deepEqual((await get('/api/report-items')).medications.map((m) => [m.dose, m.status]), [['10 mg 1-0-0', 'abgesetzt']]);
   assert.equal((await get('/api/chat/reports')).reports.length, 1);
 
-  // Bericht gelöscht: Eintrag und Verweis bleiben, der Link fällt weg, der Dr. Assistant sieht ihn nicht mehr
+  // Bericht gelöscht: Eintrag und Verweis bleiben, der Link fällt weg, Akte fragen sieht ihn nicht mehr
   await call('POST', '/api/documents/delete', { ids: [1, 2] });
   assert.partialDeepStrictEqual((await get('/api/overview')).diagnoses[0], { document_id: null, source_day: '2020-06-01' });
   assert.deepEqual((await get('/api/chat/reports')).reports, []);

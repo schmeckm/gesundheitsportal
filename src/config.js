@@ -1,6 +1,4 @@
 // Einstellungen aus der .env prüfen. Fehlt ein Pflichtwert oder ist einer ungültig, startet das Portal nicht.
-import { keyProblem } from './keys.js';
-
 const errors = [];
 
 export function days(name, fallback) {
@@ -25,8 +23,6 @@ if (IMPORT_TOKEN && !/^[\w.~+/=-]{32,}$/.test(IMPORT_TOKEN)) {
 // denn den könnte sonst jeder fälschen und so die Sperre nach Fehlversuchen umgehen.
 export const TRUST_PROXY = (() => {
   const raw = (process.env.TRUST_PROXY || '').trim();
-  // Railway leitet jede Anfrage über den eigenen Zugang weiter, direkt ist der Container nicht erreichbar
-  if (!raw && process.env.RAILWAY_ENVIRONMENT_ID) return 1;
   if (!raw || raw === '0') return false;
   if (/^[1-5]$/.test(raw)) return Number(raw);
   errors.push('TRUST_PROXY muss die Anzahl der Proxys vor dem Portal sein, also meistens 1. Ohne Proxy leer lassen.');
@@ -35,18 +31,16 @@ export const TRUST_PROXY = (() => {
 
 // userCount: Anzahl bereits angelegter Benutzer. Beim ersten Start braucht es APP_USER und APP_PASSWORD.
 // APP_SETUP=generate erzeugt fehlende Zugangsdaten und legt sie in first-start.txt. Bestehende Konten bleiben unberührt.
-// Ohne APP_ENCRYPTION_KEY erzeugt eine neue Installation ihren Schlüssel selbst (keys.js).
 export function checkConfig(userCount) {
   const out = [...errors];
+  const key = Buffer.from(process.env.APP_ENCRYPTION_KEY || '', 'base64');
+  if (key.length !== 32) out.push('APP_ENCRYPTION_KEY fehlt oder ist ungültig. Neu erzeugen mit: openssl rand -base64 32');
   const setup = (process.env.APP_SETUP || '').trim();
   if (setup && setup !== 'generate') out.push('APP_SETUP darf nur leer oder generate sein.');
   if (userCount === 0 && setup !== 'generate' && !(process.env.APP_USER && process.env.APP_PASSWORD)) {
     out.push('APP_USER und APP_PASSWORD fehlen. Sie legen beim ersten Start den Benutzer an.');
   }
   else if (userCount === 0 && process.env.APP_PASSWORD && process.env.APP_PASSWORD.length < 10) out.push('APP_PASSWORD braucht mindestens 10 Zeichen.');
-  if (process.env.APP_PASSWORD_RESET && process.env.APP_PASSWORD_RESET.length < 10) out.push('APP_PASSWORD_RESET braucht mindestens 10 Zeichen.');
-  const problem = keyProblem(userCount === 0 && !out.length);
-  if (problem) out.push(problem);
   return out;
 }
 

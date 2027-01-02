@@ -4,6 +4,8 @@ import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
 import { themed } from './theme.js';
 import { ProfilVorschlag } from './profile.jsx';
+import { isNativeApp, syncPhoneHealth } from './native.js';
+import { AppleWeg } from './apple-weg.jsx';
 
 export function Card({ title, icon, children, wide = false }) {
   return (
@@ -31,7 +33,7 @@ function useProvider(refreshKey) {
   return [provider, load];
 }
 
-// ---- Dr. Assistant ----
+// ---- Akte fragen ----
 export function Chat({ refreshKey }) {
   const [provider, loadProvider] = useProvider(refreshKey);
   const [sent, setSent] = useState(null); // Arztberichte, die bei jeder Frage mitgehen
@@ -66,7 +68,7 @@ export function Chat({ refreshKey }) {
   }
 
   return (
-    <Card title="Dr. Assistant" icon={<MessageCircle size={16} />} wide>
+    <Card title="Akte fragen" icon={<MessageCircle size={16} />} wide>
       <div className="chat" ref={box}>
         {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.who === 'me' ? m.text : <Markdown text={m.text} />}</div>)}
       </div>
@@ -97,10 +99,37 @@ export function AppleHealth({ onDone, onBusy }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(null);
+  const [phone, setPhone] = useState(null);
+  const [autoOn, setAutoOn] = useState(false);
   const input = useRef(null);
+  const native = isNativeApp();
 
   useEffect(() => { onBusy?.(busy); }, [busy]);
   useEffect(() => { api('/api/import/apple').then(setAuto).catch(() => {}); }, []);
+  useEffect(() => { if (native) api('/api/import/health').then(setPhone).catch(() => {}); }, [native]);
+  useEffect(() => { if (native) api('/api/features').then((d) => setAutoOn(!!d.features?.health_auto)).catch(() => {}); }, [native]);
+
+  async function toggleAuto(on) {
+    setAutoOn(on);
+    try { await put(`/api/features/health_auto`, { on }); } catch { setAutoOn(!on); setError('Der Schalter konnte nicht gespeichert werden.'); }
+  }
+
+  async function syncPhone(days = 30) {
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const payload = await syncPhoneHealth(days);
+      const r = await post('/api/import/health', payload);
+      setResult({ imported: r.imported, ignored: r.ignored, parameters: [], profile: [] });
+      setPhone(await api('/api/import/health'));
+      onDone?.();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function upload() {
     setBusy(true);
@@ -121,9 +150,35 @@ export function AppleHealth({ onDone, onBusy }) {
 
   return (
     <Card title="Apple Health importieren" icon={<Watch size={16} />}>
-      <p className="small muted hint">Auf dem iPhone: Health-App, Profilbild oben rechts, «Alle Gesundheitsdaten exportieren». Die Zip-Datei hier auswählen.</p>
+      <p className="small muted hint">Auf dem iPhone: Health-App, Profilbild oben rechts, «Alle Gesundheitsdaten exportieren». Die Zip-Datei hier auswählen. Das Portal holt die Werte nicht selbst vom Telefon.</p>
+      <details className="apple-weg-hilfe">
+        <summary>Wie kommen die Werte hierher?</summary>
+        <AppleWeg compact />
+      </details>
       {auto?.active && (
-        <p className="small muted hint">Automatisch vom iPhone: {auto.last ? `zuletzt am ${new Date(auto.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'eingerichtet, noch nichts empfangen'}</p>
+        <p className="small muted hint">Automatisch vom iPhone: {auto.last ? `zuletzt am ${new Date(auto.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'eingerichtet, noch nichts empfangen'}. Dafür muss das iPhone dieses Portal erreichen.</p>
+      )}
+      {auto && !auto.active && (
+        <p className="small muted hint">Health Auto Export schaltet ein Admin unter Einstellungen ein. Läuft das Portal nur lokal auf diesem PC, bleibt der Datei-Upload der Weg vom iPhone.</p>
+      )}
+      {native && (
+        <>
+          <label className="field health-auto"><span>Daten synchronisieren, einmal am Tag beim Öffnen der App</span>
+            <input type="checkbox" role="switch" checked={autoOn} onChange={(e) => toggleAuto(e.target.checked)} disabled={busy} /></label>
+          <p className="small muted hint">Letzte Synchronisierung: {phone?.last ? new Date(phone.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie'}</p>
+          <div className="row">
+            <button className="btn primary" type="button" onClick={() => syncPhone(30)} disabled={busy}>Jetzt synchronisieren</button>
+            <button className="btn" type="button" onClick={() => syncPhone(90)} disabled={busy}>Vollständig abgleichen (90 Tage)</button>
+          </div>
+          <details className="apple-weg-hilfe">
+            <summary>Falls keine Daten erscheinen</summary>
+            <ul className="small muted">
+              <li>Health-Zugriff prüfen: iPhone-Einstellungen, Health, Datenfreigabe, Portal auswählen. Die Kategorien müssen eingeschaltet sein.</li>
+              <li>Ist ein Wert in der Health-App sichtbar, aber nicht hier, hilft der vollständige Abgleich.</li>
+              <li>Hat ein Gerät keine Werte gespeichert, kann das Portal sie nicht holen. Das liegt nicht am Portal.</li>
+            </ul>
+          </details>
+        </>
       )}
       <div className="row">
         <input ref={input} type="file" aria-label="Export-Datei der Health-App" accept=".zip,.xml" disabled={busy} onChange={(e) => { setFile(e.target.files[0] || null); setError(''); }} />
@@ -159,6 +214,7 @@ export function Einnahme({ onSaved, refreshKey, history = false }) {
   const [status, setStatus] = useState('');
   const [intakes, setIntakes] = useState([]);
   const [summary, setSummary] = useState([]);
+  const [edit, setEdit] = useState(null);
 
   function reload() {
     api('/api/intakes').then(setIntakes).catch(() => {});
@@ -172,8 +228,9 @@ export function Einnahme({ onSaved, refreshKey, history = false }) {
 
   async function save() {
     try {
+      if (!med.trim()) return setStatus('Bitte das Medikament eintragen.');
       const r = await post('/api/intakes', {
-        medication: med.trim() || 'L-Thyroxin',
+        medication: med.trim(),
         dose,
         slot,
         with_food: food,
@@ -219,7 +276,33 @@ export function Einnahme({ onSaved, refreshKey, history = false }) {
           <h3>Letzte Einnahmen</h3>
           <div className="list small">
             {intakes.length ? intakes.slice(0, 10).map((r) => (
-              <div key={r.id}>{new Date(r.taken_at).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })} · {r.slot}{r.with_food ? ' · mit Essen' : ''}{r.tolerance ? ' · Verträglichkeit ' + r.tolerance : ''}{r.note ? ' · ' + r.note : ''}</div>
+              <div key={r.id}>
+                {new Date(r.taken_at).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })} · {r.medication}{r.dose ? ` · ${r.dose}` : ''} · {r.slot}{r.with_food ? ' · mit Essen' : ''}{r.tolerance ? ' · Verträglichkeit ' + r.tolerance : ''}{r.note ? ' · ' + r.note : ''}
+                {' '}<button type="button" className="btn" onClick={() => setEdit({ ...r, dose: r.dose || '', note: r.note || '', tolerance: r.tolerance || '' })}>Ändern</button>
+                {' '}<button type="button" className="btn" onClick={async () => {
+                  if (!window.confirm(`${r.medication} vom ${new Date(r.taken_at).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })} löschen?`)) return;
+                  await post('/api/intakes/delete', { ids: [r.id] });
+                  reload();
+                  onSaved?.();
+                }}>Löschen</button>
+                {edit?.id === r.id && (
+                  <div className="row">
+                    <input className="input grow" aria-label="Medikament" value={edit.medication} onChange={(e) => setEdit({ ...edit, medication: e.target.value })} />
+                    <input className="input" aria-label="Dosis" value={edit.dose} onChange={(e) => setEdit({ ...edit, dose: e.target.value })} />
+                    <select className="input" aria-label="Zeit" value={edit.slot} onChange={(e) => setEdit({ ...edit, slot: e.target.value })}>
+                      <option value="morgens">morgens</option><option value="abends">abends</option><option value="sonstig">sonstig</option>
+                    </select>
+                    <button type="button" className="btn primary" onClick={async () => {
+                      try {
+                        await put(`/api/intakes/${edit.id}`, { medication: edit.medication, dose: edit.dose, slot: edit.slot, with_food: !!edit.with_food, tolerance: edit.tolerance ? Number(edit.tolerance) : null, note: edit.note });
+                        setEdit(null);
+                        reload();
+                        onSaved?.();
+                      } catch (e) { setStatus('Fehler: ' + e.message); }
+                    }}>Speichern</button>
+                  </div>
+                )}
+              </div>
             )) : <p className="muted">Noch keine Einnahmen erfasst</p>}
           </div>
           <h3>Auswertung nach Einnahmezeit</h3>
@@ -242,7 +325,7 @@ export function Auswertung() {
 
   async function run() {
     setBusy(true);
-    setExplain('Dr. Assistant schreibt den Bericht …');
+    setExplain('Akte fragen schreibt den Bericht …');
     try {
       const r = await post('/api/chat', { message: 'Erkläre die Auswertung kurz: was fällt auf, wie belastbar ist es, und welche 2 bis 3 Fragen nehme ich zur Ärztin oder zum Arzt mit?', provider: provider?.id });
       setExplain(r.reply);

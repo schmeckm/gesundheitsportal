@@ -99,6 +99,14 @@ Unter Windows ist `npm test` kein verlässliches Ergebnis, weil Kindprozesse und
 | --- | --- |
 | Server-Tests inklusive `test/setup.test.js` | 165 bestanden, 0 fehlgeschlagen |
 | Oberflächen-Tests | 33 bestanden |
+| Native Branch, Server-Tests unter Linux mit Node 22 und restic 0.20.0 | 167 bestanden, 0 fehlgeschlagen |
+| Passwort vergessen, Server-Tests unter Linux mit Node 22 und restic 0.20.0 | 168 bestanden, 0 fehlgeschlagen |
+| Passwort vergessen, Oberflächen-Tests | 35 bestanden |
+| Passwort vergessen, React-Build | erfolgreich |
+| Native Branch, Oberflächen-Tests | 35 bestanden |
+| Native Branch, React-Build | erfolgreich |
+| Native Branch, Capacitor-Projekte | `ios/` und `android/` erzeugt, Plugin `portal-health` eingebunden |
+| Native Geräte-Build und echte HealthKit- oder Health-Connect-Daten | hier nicht möglich, es fehlen Xcode sowie Android-SDK und JDK 17 |
 | Bestehendes Volume nach neuem Abbild | Anmeldung weiter möglich, kein erzwungener Passwortwechsel, Hinweis bleibt bestätigt |
 | Neue Installation | erstes Anmelden verlangt Passwortwechsel |
 | PWA-Dateien | Manifest und Service Worker werden ausgeliefert |

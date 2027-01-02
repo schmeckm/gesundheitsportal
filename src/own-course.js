@@ -33,6 +33,7 @@ export function rateCourse(points, today) {
 }
 
 const ITEMS = [['energie', 'Energie'], ['stimmung', 'Stimmung'], ['konzentration', 'Konzentration'], ['schlaf', 'Schlaf']];
+const BONE_REGIONS = { nacken: 'Nacken', schulter: 'Schulter', rücken: 'Rücken', kreuz: 'Kreuz', gesäß: 'Gesäß', arme: 'Arme', beine: 'Beine', knie: 'Knie' };
 // Auffällig: etwas mit 1 oder 2 von 5 eingeschätzt oder den Kopf angetippt
 export function rateCheckin(c, today) {
   if (!c || daysAgo(c.day, today) < 0 || daysAgo(c.day, today) >= CHECKIN_DAYS) return null;
@@ -41,12 +42,19 @@ export function rateCheckin(c, today) {
   if (!angaben.length && !kopf) return null;
   return { tag: c.day, angaben, kopf, auffaellig: kopf || angaben.some((a) => a.wert <= 2) };
 }
+// Angetippte Stellen an Knochen und Gelenken, nur aus den letzten 7 Tagen
+export function rateBoneCheckin(c, today) {
+  if (!c || daysAgo(c.day, today) < 0 || daysAgo(c.day, today) >= CHECKIN_DAYS) return null;
+  const regionen = (c.regionen || '').split(',').map((r) => BONE_REGIONS[r]).filter(Boolean);
+  if (!regionen.length) return null;
+  return { tag: c.day, angaben: [], regionen, auffaellig: true };
+}
 
 // Ergänzt die Organsysteme. Der Referenzbereich entscheidet zuerst, der eigene Verlauf macht Grün höchstens gelb.
 export function addCourse(body, { points, checkin, today }) {
   const systeme = body.systeme.map((s) => {
     const apple = s.apple.map((a) => ({ ...a, verlauf: rateCourse(points[a.parameter] || [], today) }));
-    const ci = s.id === 'nerven' ? rateCheckin(checkin, today) : null;
+    const ci = s.id === 'nerven' ? rateCheckin(checkin, today) : s.id === 'knochen' ? rateBoneCheckin(checkin, today) : null;
     const signals = [...apple.filter((a) => a.verlauf).map((a) => a.verlauf.weicht_ab), ...(ci ? [ci.auffaellig] : [])];
     let ampel = s.ampel;
     if (signals.length && (ampel === 'grau' || ampel === 'gruen')) ampel = signals.some(Boolean) ? 'gelb' : 'gruen';

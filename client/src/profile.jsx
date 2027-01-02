@@ -108,6 +108,50 @@ function Profilbild() {
 
 // ---- Profil ----
 const EMPTY = { height_cm: '', birth_date: '', sex: '', blood_type: '' };
+// Zuschaltbare Funktionen: alle aus, die Person schaltet sie selbst ein oder aus (Regeln in src/features.js)
+function Funktionen() {
+  const [data, setData] = useState(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { api('/api/features').then(setData).catch((e) => setMsg('Fehler: ' + e.message)); }, []);
+  async function toggle(key, on) {
+    try {
+      setData(await put(`/api/features/${key}`, { on }));
+      setMsg('Gespeichert.');
+    } catch (e) {
+      setMsg('Fehler: ' + e.message);
+    }
+  }
+  if (!data) return null;
+  return (
+    <section className="features">
+      <h3>Funktionen</h3>
+      <p className="small muted">Alles ist aus. Du schaltest ein, was du nutzen willst. Ausschalten geht jederzeit.</p>
+      {Object.entries(data.labels).map(([key, label]) => (
+        <label key={key} className="notice-check"><input type="checkbox" checked={!!data.features[key]} onChange={(e) => toggle(key, e.target.checked)} /> <span>{label}</span></label>
+      ))}
+      <div className="status" role="status">{msg}</div>
+    </section>
+  );
+}
+
+// Rechtliche Texte liegen auf der Homepage. Adresse hier eintragen, sobald die Homepage online ist.
+export const HOMEPAGE_URL = '';
+const RECHT = [
+  { label: 'Datenschutzbestimmungen', anchor: 'datenschutz' },
+  { label: 'Nutzungsbedingungen', anchor: 'nutzung' },
+  { label: 'Impressum', anchor: 'impressum' },
+];
+function Rechtliches() {
+  return (
+    <section className="rechtlich">
+      <h3>Rechtliches</h3>
+      {HOMEPAGE_URL
+        ? <ul>{RECHT.map((r) => <li key={r.anchor}><a href={`${HOMEPAGE_URL}#${r.anchor}`} target="_blank" rel="noreferrer">{r.label}</a></li>)}</ul>
+        : <p className="small muted">Die Texte sind auf der Homepage, sobald sie online ist.</p>}
+    </section>
+  );
+}
+
 export function Profil({ onSaved }) {
   const [f, setF] = useState(EMPTY);
   const [ready, setReady] = useState(false); // vorher nicht speichern, leere Felder löschen den Eintrag
@@ -146,6 +190,8 @@ export function Profil({ onSaved }) {
         <div className="status" role="status">{status}</div>
       </form>
       <p className="small muted">Beim Import aus Apple Health schlägt das Portal diese Angaben vor. Ein Bild liefern Apple Health und Yazio nicht.</p>
+      <Funktionen />
+      <Rechtliches />
     </Card>
   );
 }

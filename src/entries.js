@@ -15,6 +15,8 @@ export const VITALS = {
   Herzfrequenz: { units: { 'Schläge/min': [20, 260] } },
 };
 
+export const DURATIONS = ['unter 1 Stunde', 'einige Stunden', '1 Tag', 'mehrere Tage'];
+
 const num = (x) => {
   const s = String(x ?? '').trim();
   return /^\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : null;
@@ -36,7 +38,9 @@ export function cleanEntry(b, today) {
   const t = cleanTime(b?.at, today);
   if (t.error) return t;
   const note = String(b.note || '').trim().slice(0, 500) || null;
-  const entry = { kind: b.kind, name: String(b.name || '').trim().slice(0, 60), at: t.at, value: null, value2: null, unit: null, context: null, note };
+  const duration = DURATIONS.includes(b.duration) ? b.duration : null;
+  if (b.duration && !duration) return { error: 'Unbekannte Dauer' };
+  const entry = { kind: b.kind, name: String(b.name || '').trim().slice(0, 60), at: t.at, value: null, value2: null, unit: null, context: null, note, duration: b.kind === 'symptom' ? duration : null };
 
   if (b.kind === 'mahlzeit') {
     if (!MEALS.includes(entry.name)) return { error: 'Unbekannte Mahlzeit' };
@@ -74,7 +78,7 @@ export function cleanEntry(b, today) {
 
 const STRENGTH = { 1: 'leicht', 2: 'mittel', 3: 'stark' };
 export function entryText(e) {
-  if (e.kind === 'symptom') return STRENGTH[e.value];
+  if (e.kind === 'symptom') return [STRENGTH[e.value], e.duration].filter(Boolean).join(', ');
   if (e.kind === 'mahlzeit') return e.note;
   return `${e.value2 == null ? e.value : `${e.value}/${e.value2}`} ${e.unit}${e.context ? `, ${e.context}` : ''}`;
 }

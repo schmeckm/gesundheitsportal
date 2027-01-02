@@ -47,6 +47,19 @@ export function weeks(points, lastDay) {
   return out;
 }
 
+// Günstige Richtung im eigenen Verlauf. Keine medizinische Bewertung.
+export const BETTER = { 'VO₂max': 'up', Ruhepuls: 'down', HRV: 'up', Trainingsminuten: 'up' };
+
+export function stepTone(prev, next, better) {
+  if (prev == null || next == null || prev === next || !better) return null;
+  const up = next > prev;
+  return (better === 'up' ? up : !up) ? 'good' : 'bad';
+}
+
+export function trendTone(now, before, better) {
+  return stepTone(before, now, better);
+}
+
 const BEFORE = 4;
 const MIN_BEFORE = 3;
 // Letzte ganze Woche, das Mittel der vier Wochen davor und die angebrochene Woche am Ende

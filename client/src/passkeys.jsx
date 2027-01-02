@@ -21,33 +21,6 @@ export async function signIn() {
   return post('/api/passkey/login', response);
 }
 
-// Nur das Einrichten, für den Assistenten
-export function PasskeyNeu({ username, onDone }) {
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function add(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const optionsJSON = await post('/api/passkeys/options', { password });
-      const response = await startRegistration({ optionsJSON }).catch((err) => { throw readable(err); });
-      await post('/api/passkeys', { response, name: '' });
-      onDone();
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
-  }
-  return (
-    <form onSubmit={add}>
-      <input type="text" autoComplete="username" value={username} readOnly hidden />
-      <label className="field"><span>Dein Passwort zur Bestätigung</span>
-        <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      {error && <div className="alert" role="alert">{error}</div>}
-      <button className="btn" disabled={busy || !password}><Fingerprint size={15} /> {busy ? 'Bitte am Gerät bestätigen …' : 'Passkey einrichten'}</button>
-    </form>
-  );
-}
-
 // ---- Passkeys einrichten und entfernen ----
 export function Passkeys({ username, onClose }) {
   const ref = useRef(null);

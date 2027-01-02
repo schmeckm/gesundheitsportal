@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Heart, X } from 'lucide-react';
 import { api, fmtDate } from './api.js';
-import { Silhouette } from './Figure.jsx';
+import { fmtPartial } from './partial-date.js';
+import { Silhouette, Skeleton } from './Figure.jsx';
 import { Card } from './cards-a.jsx';
 import { Formel, VerlaufFormel } from './formula.jsx';
 import './body-map.css';
@@ -15,6 +16,7 @@ const PLACE = {
   verdauung: [50, 97],
   blut: [18, 114.5], stoffwechsel: [82, 114.5],
   niere: [50, 132],
+  knochen: [82, 149],
   vitamine: [50, 167],
 };
 
@@ -31,6 +33,7 @@ const ICON = {
   stoffwechsel: <path d="M13 2C14 6 18.500 8.500 18.500 14.500 18.500 18.700 15.600 21.500 12 21.500S5.500 18.700 5.500 14.800C5.500 12 7 10.300 8 8.500c.8 1 1.200 1.800 1.500 3C12 9.500 13 6 13 2Z" />,
   niere: <><path d="M8 4C4.800 4 2.500 7.500 2.500 12S4.800 20 8 20c2.200 0 3-1.700 2.400-3.500C9.900 15 8.500 14 8.500 12s1.400-3 1.900-4.500C11 5.700 10.200 4 8 4Z" /><path d="M16 4c3.200 0 5.500 3.500 5.500 8s-2.300 8-5.500 8c-2.200 0-3-1.700-2.400-3.500.5-1.500 1.900-2.500 1.900-4.500s-1.400-3-1.900-4.500C13 5.700 13.800 4 16 4Z" /></>,
   vitamine: <path d="M20.500 3.500C11 3.500 4.500 7 4.500 13.500c0 1.700.5 3 1.300 4L3.500 20.500 5 22l2.600-2.700c1 .5 2.100.7 3.400.7 6.500 0 9.500-7 9.500-16.500Z" />,
+  knochen: <path d="M8.200 4.200c-1.700 0-3 1.400-3 3.100 0 1.200.700 2.200 1.700 2.700L6.200 16c-1 .500-1.700 1.500-1.700 2.700 0 1.700 1.300 3.100 3 3.100s3-1.400 3-3.100c0-1.200-.700-2.200-1.700-2.700L9.500 10c1-.500 1.700-1.500 1.700-2.700 0-1.700-1.300-3.100-3-3.100Zm7.600 0c-1.700 0-3 1.400-3 3.100 0 1.200.700 2.200 1.700 2.700L15.200 16c-1 .500-1.700 1.500-1.700 2.700 0 1.700 1.300 3.100 3 3.100s3-1.400 3-3.100c0-1.200-.700-2.200-1.700-2.700L18.100 10c1-.500 1.700-1.500 1.700-2.700 0-1.700-1.300-3.100-3-3.100Z" />,
 };
 
 const R = 46; // Radius im Feld 100 × 100
@@ -57,12 +60,14 @@ const counted = (s) => {
   if (s.bewertet) return `${s.im_bereich} von ${s.bewertet}`;
   if (courseText(s)) return courseText(s);
   const n = s.werte.length || s.apple.length;
-  return n ? plural(n, 'Wert', 'Werte') : 'keine Daten';
+  if (n) return plural(n, 'Wert', 'Werte');
+  const b = (s.berichte || []).length;
+  return b ? plural(b, 'Angabe', 'Angaben') : 'keine Daten';
 };
 
 function Ring({ s, onOpen }) {
   const [x, y] = PLACE[s.id];
-  const share = s.bewertet ? s.im_bereich / s.bewertet : courseText(s) ? 1 : 0;
+  const share = s.bewertet ? s.im_bereich / s.bewertet : (courseText(s) || (s.berichte || []).length) ? 1 : 0;
   const label = `${s.name}: ${counted(s)}${s.bewertet ? ' Werten im Referenzbereich' : s.letzte_messung ? ' ohne Referenzbereich' : ''}${s.bewertet && s.apple.some((a) => a.verlauf?.weicht_ab) ? ', weicht vom eigenen Verlauf ab' : ''}${s.letzte_messung ? `, letzte Messung ${ago(s.letzte_messung)}` : ''}`;
   return (
     <button type="button" className={`organ ${s.ampel}`} style={{ left: `${x}%`, top: `${y / 1.84}%` }} aria-label={label} onClick={() => onOpen(s.id)}>
@@ -71,7 +76,7 @@ function Ring({ s, onOpen }) {
         {share > 0 && <circle className="arc" cx="50" cy="50" r={R} strokeDasharray={`${share * LEN} ${LEN}`} transform="rotate(-90 50 50)" />}
       </svg>
       <svg className="organ-icon" viewBox="0 0 24 24" aria-hidden="true">{ICON[s.id]}</svg>
-      <span className="organ-name">{s.name}</span>
+      <span className="organ-name">{s.id === 'knochen' ? 'Knochen' : s.name}</span>
       {!s.bewertet && <span className="organ-age">{counted(s)}</span>}
       {s.letzte_messung && <span className="organ-age">{ago(s.letzte_messung)}</span>}
       {s.bewertet > 0 && <span className="organ-count"><b>{s.im_bereich}</b> von {s.bewertet}</span>}
@@ -150,8 +155,31 @@ function CheckinListe({ c }) {
           <li key={a.name} className="organ-value"><b>{a.name}</b><span>{a.wert} von 5 {a.wert <= 2 && <span className="verdict off">niedrig eingeschätzt</span>}</span></li>
         ))}
         {c.kopf && <li className="organ-value"><b>Kopf</b><span className="verdict off">als unangenehm angetippt</span></li>}
+        {(c.regionen || []).map((name) => (
+          <li key={name} className="organ-value"><b>{name}</b><span className="verdict off">als unangenehm angetippt</span></li>
+        ))}
       </ul>
     </>
+  );
+}
+
+const STATUS = { bestaetigt: 'ärztlich bestätigt', verdacht: 'Verdacht', frueher: 'früher' };
+const ART = { diagnose: 'Erkrankung', eingriff: 'Eingriff', ereignis: 'Ereignis', befund: 'Auffälligkeit' };
+function Berichte({ list }) {
+  return (
+    <ul className="organ-values">
+      {list.map((b, i) => (
+        <li key={i}>
+          <div className="organ-value">
+            <b>{b.name}</b>
+            <span>{STATUS[b.status] || ART[b.art] || ''}</span>
+          </div>
+          <div className="organ-value small muted">
+            <span>{[b.quelle, b.datum && fmtPartial(b.datum)].filter(Boolean).join(' · ') || 'aus der Akte'}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -169,9 +197,10 @@ function OrganDialog({ s, onClose }) {
         {s.bewertet > 0 && <p><b>{s.im_bereich} von {plural(s.bewertet, 'Wert', 'Werten')}</b> im Referenzbereich <Formel id="organ-ring" name={s.name} values={[['Im Referenzbereich', s.im_bereich], ['Mit Referenzbereich', s.bewertet]]} calc={`${s.im_bereich} von ${s.bewertet} im Bereich`} /></p>}
         {rest > 0 && <p className="small muted">{plural(rest, 'Wert zählt', 'Werte zählen')} nicht mit, weil Referenzbereich oder Zahl fehlt.</p>}
         {s.werte.length > 0 && <Werte list={s.werte} />}
+        {(s.berichte || []).length > 0 && <><h4>Aus Berichten und der Akte</h4><Berichte list={s.berichte} /></>}
         {s.checkin && <CheckinListe c={s.checkin} />}
         {s.apple.length > 0 && <><h4>Apple Health</h4><AppleListe list={s.apple} /></>}
-        {!s.werte.length && !s.apple.length && !s.checkin && <p className="muted">Für dieses System gibt es noch keine Messwerte. Deshalb bleibt der Ring grau.</p>}
+        {!s.werte.length && !s.apple.length && !s.checkin && !(s.berichte || []).length && <p className="muted">Für dieses System gibt es noch keine Messwerte und keine Angaben aus Berichten. Deshalb bleibt der Ring grau.</p>}
       </div>
     </dialog>
   );
@@ -195,17 +224,18 @@ export function Koerper() {
         <div className="bodymap-wrap">
           <div className="bodymap">
             <Silhouette sex={localStorage.getItem('figSex') || 'm'} />
+            <Skeleton sex={localStorage.getItem('figSex') || 'm'} />
             {data.systeme.map((x) => <Ring key={x.id} s={x} onOpen={setOpen} />)}
           </div>
           <div className="bodymap-side">
-            <p className="hint small">Tippe auf einen Ring, um die einzelnen Werte zu sehen. «5 von 6» heißt: 5 von 6 Werten liegen im Referenzbereich deines Befunds. Es zählt immer die letzte Messung.</p>
+            <p className="hint small">Tippe auf einen Ring, um die einzelnen Werte zu sehen. «5 von 6» heißt: 5 von 6 Werten liegen im Referenzbereich deines Befunds. Es zählt immer die letzte Messung. Angaben aus Arztbriefen, etwa zu Knochen und Gelenken, stehen beim passenden Ring.</p>
             <ul className="lights small">
               <li><i className="gruen" />alle Werte im Referenzbereich, eigener Verlauf wie üblich</li>
               <li><i className="gelb" />ein Wert außerhalb des Referenzbereichs, oder etwas weicht vom eigenen Verlauf ab</li>
               <li><i className="rot" />weniger als die Hälfte der Werte im Referenzbereich</li>
               <li><i className="grau" />keine Daten oder nichts zum Vergleichen</li>
             </ul>
-            <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Bei Apple Health vergleicht sie die letzten 7 Tage mit den 30 Tagen davor, beim Kopf zählt der letzte Check-in (höchstens 7 Tage alt). Sie ist keine Diagnose. <Formel id="organ-ring" /></p>
+            <p className="small muted">Die Farbe zählt nur, wie viele Werte außerhalb liegen, nicht wie stark. Bei Apple Health vergleicht sie die letzten 7 Tage mit den 30 Tagen davor, beim Kopf und bei Knochen zählt der letzte Check-in (höchstens 7 Tage alt). Steht in der Akte eine Angabe aus einem Bericht und es gibt keine Laborwerte, wird der Ring gelb. Sie ist keine Diagnose. <Formel id="organ-ring" /></p>
             {data.apple.length > 0 && (
               <details>
                 <summary>{plural(data.apple.length, 'Wert', 'Werte')} aus Apple Health ohne Bewertung</summary>
@@ -216,6 +246,12 @@ export function Koerper() {
               <details>
                 <summary>{plural(data.ohne_zuordnung.length, 'Wert', 'Werte')} ohne Organsystem</summary>
                 <Werte list={data.ohne_zuordnung} />
+              </details>
+            )}
+            {(data.ohne_zuordnung_berichte || []).length > 0 && (
+              <details>
+                <summary>{plural(data.ohne_zuordnung_berichte.length, 'Angabe', 'Angaben')} aus Berichten ohne Organsystem</summary>
+                <Berichte list={data.ohne_zuordnung_berichte} />
               </details>
             )}
             {data.ohne_datum > 0 && <p className="small muted">{plural(data.ohne_datum, 'Wert fehlt', 'Werte fehlen')} auf der Karte, weil kein gültiges Datum erkannt wurde.</p>}

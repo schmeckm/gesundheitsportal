@@ -75,9 +75,13 @@ function Anbieter({ data, only, busy, onAnswer }) {
   return list.map((p) => (
     <section key={p.id} className="consent">
       <h4>{p.name}</h4>
-      <p>Mit deiner Zustimmung gehen an <b>{p.recipient}</b>:</p>
-      <ul>{p.data.map((t) => <li key={t}>{t}</li>)}</ul>
-      <p className="small muted">{p.privacy.join(' ')} <a className="link" href={p.privacy_url} target="_blank" rel="noreferrer">Regeln des Anbieters (englisch)</a></p>
+      <p>Mit deiner Zustimmung gehen Daten an <b>{p.recipient}</b>.</p>
+      <details>
+        <summary>Welche Daten genau, und die Regeln des Anbieters</summary>
+        <p>Übertragen werden:</p>
+        <ul>{p.data.map((t) => <li key={t}>{t}</li>)}</ul>
+        <p className="small muted">{p.privacy.join(' ')} <a className="link" href={p.privacy_url} target="_blank" rel="noreferrer">Regeln des Anbieters (englisch)</a></p>
+      </details>
       {p.agreed !== null && <p role="status"><b>{p.agreed ? 'Zugestimmt' : 'Nicht zugestimmt'}</b> am {day(p.at)}{p.by && ` durch ${p.by}`}{!p.active && '. Dieser Anbieter ist zurzeit nicht in Gebrauch'}</p>}
       {data.can_decide && (
         <div className="row">
@@ -116,7 +120,7 @@ const Wer = ({ data }) => {
     ? <p>Es geht um die Akte von <b>{data.name}</b>. Du entscheidest, weil du sie führst und {data.name} kein eigenes Konto hat.</p>
     : <p>Es geht um die Akte von <b>{data.name}</b>. Darüber entscheidet nur {data.name} selbst, im eigenen Konto.</p>;
 };
-const WITHOUT = 'Es geht auch ohne: Befunde werden dann gespeichert, und du trägst die Werte von Hand ein. Der Dr. Assistant, die Erklärungen und die Empfehlungen antworten nicht.';
+const WITHOUT = 'Es geht auch ohne: Befunde werden dann gespeichert, und du trägst die Werte von Hand ein. Akte fragen, die Erklärungen und die Empfehlungen antworten nicht.';
 
 // Ganze Seite, sobald für die offene Akte eine Antwort fehlt: beim ersten Mal und wenn ein Anbieter dazukommt
 export function KiFragen({ onDone, onLogout }) {
@@ -129,7 +133,7 @@ export function KiFragen({ onDone, onLogout }) {
         {data && (
           <>
             <Wer data={data} />
-            <p>{data.providers.some((p) => p.id === 'claude' && p.agreed === null) ? WITHOUT : 'Im Chat antwortet jetzt ein anderer Anbieter. Ohne Zustimmung antwortet der Dr. Assistant nicht, alles andere bleibt, wie es ist.'}</p>
+            <p>{data.providers.some((p) => p.id === 'claude' && p.agreed === null) ? WITHOUT : 'Im Chat antwortet jetzt ein anderer Anbieter. Ohne Zustimmung antwortet Akte fragen nicht, alles andere bleibt, wie es ist.'}</p>
             <Anbieter data={data} only busy={busy} onAnswer={async (p, yes) => { const d = await answer(p, yes); if (d && !d.pending) onDone(); }} />
             <p className="small muted">Ändern kannst du das jederzeit im Benutzermenü unter «Datenschutz».</p>
           </>

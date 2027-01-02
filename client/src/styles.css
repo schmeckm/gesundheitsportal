@@ -4,18 +4,19 @@
   --r-xl: 18px; --r-l: 14px; --r-m: 12px; --r-s: 10px; --r-xs: 8px;
 
   /* Grundfarben */
-  --text: #1c2333; --muted: #5f6883; --faint: #7f88a1;
-  --line: #e6e9f2; --line-strong: #cbd5e1;
-  --bg: #f6f7fb; --surface: #fff; --surface-2: #fafbfd; --raised: #fff; --glow: #ccfbf133;
-  --shade: 15 23 42; /* Schatten und Abdunkeln */
+  --text: #1a1a1a; --muted: #5c5c5c; --faint: #767676;
+  --line: #e6e6e6; --line-strong: #cfcfcf;
+  --bg: #f6f6f6; --surface: #fff; --surface-2: #fafafa; --raised: #fff; --glow: #d52b1e14; --chrome: #f6f6f6;
+  --shade: 20 20 20; /* Schatten und Abdunkeln */
   --on-accent: #fff; /* Schrift auf kräftigen Flächen */
-  --pressed: #475069; --toast: #115e59;
+  --pressed: #4a4a4a; --toast: #9e1b24;
 
-  /* Akzent. teal und violet für Linien und Flächen, die Varianten mit -text für Schrift */
-  --teal: #14b8a6; --teal-text: #0f766e; --teal-soft: #ecfdf5;
-  --violet: #8b5cf6; --violet-text: #6d28d9;
-  --button: linear-gradient(135deg, #0f766e, #6d28d9); --brand-shadow: #14b8a655;
-  --filled: #0f766e;
+  /* Akzent. Die Namen teal und violet bleiben, die Werte sind Schweizer Rot und dunkle Schrift */
+  --teal: #d52b1e; --teal-text: #9e1b24; --teal-soft: #fdecee;
+  --violet: #9e1b24; --violet-text: #9e1b24;
+  --button: #c41e2a; --brand-shadow: #c41e2a33;
+  --filled: #c41e2a;
+  --mark-cut: var(--button);
 
   /* Zustände, bewusst ohne Alarmrot bei Messwerten */
   --good: #15803d; --warn: #b45309; --warn-text: #92400e; --warn-soft: #fef3c7; --warn-line: #fde68a;
@@ -23,43 +24,47 @@
   --state-good: #16a34a; --state-good-tint: #86cfa0;
   --state-warn: #d97706; --state-warn-tint: #f0b968;
   --state-low: #a8507a; --state-low-tint: #dda6be;
-  --state-none: #a3abbf; --state-none-tint: #ccd2df;
+  --state-none: #a3a3a3; --state-none-tint: #d4d4d4;
   /* Bewertung mit Wort: gut, grenzwertig, auffällig */
   --rate-good: #dcfce7; --rate-good-text: #166534; --rate-edge: #fde047; --rate-edge-text: #422006; --rate-out: #c2410c; --rate-out-text: #fff;
 
-  /* Texte von Dr. Assistant und eigene Fragen */
-  --info-soft: #f1f5ff; --info-line: #dbe4ff; --code: #e6ecfb; --mine: #eef1f8;
+  /* Texte von Akte fragen und eigene Fragen */
+  --info-soft: #f4f4f4; --info-line: #e6e6e6; --code: #eeeeee; --mine: #fdecee;
 
   /* Diagramme und Körperbild */
-  --grid: #eef0f6; --band: #14b8a62e; --band-edge: #14b8a680; --ref: #94a3b8; --neutral: #64748b;
-  --amber: #f59e0b; --orange: #c2410c; --pink: #e11d48; --slate: #334155;
-  --indigo: #4338ca; --indigo-soft: #c7d2fe; --indigo-deep: #312e81;
-  --figure: #e4e9f3; --figure-line: #9aa6bf; --figure-detail: #b8c2d6;
+  --grid: #eeeeee; --band: #c41e2a2e; --band-edge: #c41e2a80; --ref: #8a8a8a; --neutral: #5c5c5c;
+  --plate-protein: #c41e2a; --plate-fat: #c4a035; --plate-carb: #2a7f7f;
+  --amber: #f59e0b; --orange: #c2410c; --pink: #e11d48; --slate: #333333;
+  --indigo: #9e1b24; --indigo-soft: #fdecee; --indigo-deep: #9e1b24;
+  --figure: #ececec; --figure-line: #8a8a8a; --figure-detail: #b0b0b0;
   /* Notfallblatt: Papier bleibt auch in der dunklen Ansicht weiss */
   --paper: #fff; --paper-ink: #111; --paper-soft: #444; --paper-line: #999; --paper-alert: #b91c1c;
   color-scheme: light;
 }
-/* Dunkle Variante, wählbar im Benutzermenü */
+/* Dunkle Variante, wählbar mit dem Schalter in der Kopfzeile */
 :root[data-theme=dunkel] {
-  --text: #e8ebf4; --muted: #a6afc6; --faint: #8b95b0;
-  --line: #2c3549; --line-strong: #465270;
-  --bg: #0f1420; --surface: #182031; --surface-2: #1d2639; --raised: #323d56; --glow: #14b8a61f;
+  --text: #f2f2f2; --muted: #b5b5b5; --faint: #9a9a9a;
+  --line: #333333; --line-strong: #4a4a4a;
+  --bg: #141414; --surface: #1e1e1e; --surface-2: #262626; --raised: #333333; --glow: #d52b1e1f; --chrome: #141414;
   --shade: 0 0 0;
-  --pressed: #5b6685; --toast: #115e59;
-  --teal: #2dd4bf; --teal-text: #5eead4; --teal-soft: #12332f;
-  --violet: #a78bfa; --violet-text: #c4b5fd;
+  --pressed: #8a8a8a; --toast: #9e1b24;
+  --teal: #f07167; --teal-text: #f3b0aa; --teal-soft: #4a2426;
+  --violet: #f3b0aa; --violet-text: #f3b0aa;
+  --button: #c41e2a; --filled: #c41e2a;
+  --mark-cut: var(--button);
   --good: #6ee7a0; --warn: #fbbf24; --warn-text: #fcd34d; --warn-soft: #382b0e; --warn-line: #6b5312;
   --danger: #fca5a5; --danger-soft: #3a1d22; --danger-line: #7f3a40;
   --state-good: #34b566; --state-good-tint: #4f9a6b;
   --state-warn: #e0912f; --state-warn-tint: #b9833c;
   --state-low: #cf7aa2; --state-low-tint: #a9648a;
-  --state-none: #6d7894; --state-none-tint: #56607a;
+  --state-none: #6d6d6d; --state-none-tint: #4a4a4a;
   --rate-good: #14532d; --rate-good-text: #bbf7d0; --rate-edge: #facc15; --rate-edge-text: #422006; --rate-out: #fb923c; --rate-out-text: #431407;
-  --info-soft: #1e2840; --info-line: #35425f; --code: #2a3550; --mine: #28324a;
-  --grid: #273045; --band: #2dd4bf2b; --band-edge: #2dd4bf80; --ref: #7c8aa5; --neutral: #9aa8c0;
-  --amber: #fbbf24; --orange: #fb923c; --pink: #fb7185; --slate: #cbd5e1;
-  --indigo: #a5b4fc; --indigo-soft: #3b4678; --indigo-deep: #c7d2fe;
-  --figure: #2a344b; --figure-line: #5d6a89; --figure-detail: #4a5673;
+  --info-soft: #262626; --info-line: #3a3a3a; --code: #2a2a2a; --mine: #3a2222;
+  --grid: #2c2c2c; --band: #f071672b; --band-edge: #f0716780; --ref: #8a8a8a; --neutral: #b5b5b5;
+  --plate-protein: #f07167; --plate-fat: #e0c36a; --plate-carb: #5cb3b3;
+  --amber: #fbbf24; --orange: #fb923c; --pink: #fb7185; --slate: #d4d4d4;
+  --indigo: #f3b0aa; --indigo-soft: #5a3030; --indigo-deep: #f6d2ce;
+  --figure: #2a2a2a; --figure-line: #8a8a8a; --figure-detail: #666666;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -91,14 +96,38 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
   padding: 10px max(16px, calc((100% - 1100px) / 2 + 16px));
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; text-decoration: none; }
+.brand:focus-visible { outline: 2px solid var(--teal-text); outline-offset: 3px; border-radius: var(--r-s); }
 .orb {
   width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
   background: var(--button); color: var(--on-accent);
   box-shadow: 0 6px 18px var(--brand-shadow);
 }
 
-/* Benutzermenü */
+/* Dunkle Ansicht und Benutzermenü */
+.topbar-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.theme-toggle[aria-checked=true] { color: var(--text); }
+.theme-toggle-track { position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--line-strong); }
+.theme-toggle[aria-checked=true] .theme-toggle-track { background: var(--button); }
+.theme-toggle-knob {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); transition: transform .15s ease;
+}
+.theme-toggle[aria-checked=true] .theme-toggle-knob { transform: translateX(16px); }
+.login-theme { display: flex; justify-content: center; margin-top: 14px; }
+.password-field { position: relative; display: block; }
+.password-field .input { width: 100%; padding-right: 48px; }
+.password-toggle {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-50%);
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: var(--r-s); background: transparent; color: var(--muted); cursor: pointer;
+}
+.password-toggle:hover, .password-toggle:focus-visible { color: var(--text); background: var(--bg); }
 .usermenu { position: relative; flex: none; }
 .usermenu-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usermenu > .btn { min-height: 44px; }
@@ -111,7 +140,17 @@ h3 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); }
   font: inherit; color: var(--text); text-align: left; background: none; border: 0; border-radius: var(--r-s); cursor: pointer;
 }
 .usermenu-list button:hover { background: var(--bg); }
-@media (max-width: 520px) { .usermenu-name { display: none; } .usermenu-list { max-height: calc(100dvh - 140px); } } /* unten liegt die Navigation */
+.usermenu-group { padding: 8px 12px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.usermenu-group:first-child { padding-top: 4px; }
+.usermenu-sep { height: 1px; margin: 6px 4px; background: var(--line); }
+.usermenu-list .usermenu-sub { margin: 0 0 4px 22px; padding-left: 8px; border-left: 2px solid var(--line); }
+.usermenu-list .usermenu-sub button { min-height: 40px; }
+@media (max-width: 520px) {
+  .usermenu-name { display: none; }
+  .usermenu-list { max-height: calc(100dvh - 140px); } /* unten liegt die Navigation */
+  .theme-toggle { padding: 6px 8px; }
+  .theme-toggle :is(svg) { display: none; }
+}
 .pw-dialog { width: min(400px, calc(100% - 32px)); color: var(--text); }
 .pw-dialog::backdrop { background: rgb(var(--shade) / 40%); }
 .pw-dialog h1 { margin-bottom: 16px; }

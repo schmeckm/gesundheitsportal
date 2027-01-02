@@ -21,6 +21,7 @@ export const SYMPTOMS = [
 ];
 export const OTHER = PenLine;
 export const STRENGTH = [[1, 'leicht'], [2, 'mittel'], [3, 'stark']];
+export const DURATIONS = ['unter 1 Stunde', 'einige Stunden', '1 Tag', 'mehrere Tage'];
 
 export const iconOf = (e) => {
   if (e.kind === 'vital') return VITALS.find((v) => v.name === e.name)?.icon || OTHER;
@@ -29,7 +30,7 @@ export const iconOf = (e) => {
 
 const fmt = (n) => Number(n).toLocaleString('de-CH', { maximumFractionDigits: 2 });
 export function valueText(e) {
-  if (e.kind === 'symptom') return STRENGTH.find(([n]) => n === e.value)?.[1] || '';
+  if (e.kind === 'symptom') return [STRENGTH.find(([n]) => n === e.value)?.[1], e.duration].filter(Boolean).join(', ');
   if (e.kind === 'mahlzeit') return '';
   return `${fmt(e.value)}${e.value2 == null ? '' : `/${fmt(e.value2)}`} ${e.unit}${e.context ? `, ${e.context}` : ''}`;
 }

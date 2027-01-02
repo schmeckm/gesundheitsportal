@@ -9,10 +9,13 @@ const num = (v) => Number(v).toLocaleString('de-CH', { maximumFractionDigits: 3 
 function lastText(r) {
   const value = `Letzter Wert: ${num(r.value)}${r.unit ? ` ${r.unit}` : ''} (${fmtDate(r.measured_on)})`;
   const { ref_low: lo, ref_high: hi } = r;
-  if (lo == null && hi == null) return `${value}. Dazu ist kein Referenzbereich erfasst.`;
+  const food = /\(Ernährung\)$/.test(r.parameter || '');
+  if (lo == null && hi == null) return `${value}. Dazu ist ${food ? 'keine Bandbreite' : 'kein Referenzbereich'} erfasst.`;
   const range = lo != null && hi != null ? `${num(lo)} bis ${num(hi)}` : lo != null ? `ab ${num(lo)}` : `bis ${num(hi)}`;
-  const where = lo != null && r.value < lo ? 'unter dem' : hi != null && r.value > hi ? 'über dem' : 'im';
-  return `${value}, ${where} Referenzbereich des Befunds (${range}).`;
+  const where = lo != null && r.value < lo ? 'unter' : hi != null && r.value > hi ? 'über' : 'in';
+  if (food) return `${value}, ${where === 'in' ? 'in der' : `${where} der`} Bandbreite (${range}).`;
+  const whereLab = lo != null && r.value < lo ? 'unter dem' : hi != null && r.value > hi ? 'über dem' : 'im';
+  return `${value}, ${whereLab} Referenzbereich des Befunds (${range}).`;
 }
 
 // ---- Erklärung zum ausgewählten Wert ----
@@ -32,7 +35,7 @@ export function Explanation({ param, rows, answer, onAsk }) {
   return (
     <div className="explanation">
       <h3>Was bedeutet {info?.title || param}?</h3>
-      {last && <p>{lastText(last)}</p>}
+      {last && <p>{lastText({ ...last, parameter: param })}</p>}
       {info === null && <p className="muted">Für diesen Wert gibt es noch keinen festen Erklärtext.</p>}
       {info && (
         <>
@@ -50,7 +53,7 @@ export function Explanation({ param, rows, answer, onAsk }) {
       )}
       <div className="row">
         <button className="btn primary" type="button" onClick={onAsk} disabled={answer?.busy}>
-          <Sparkles size={15} /> {answer?.busy ? 'Dr. Assistant erklärt …' : answer?.text ? 'Neu erklären' : 'Meine Messungen erklären'}
+          <Sparkles size={15} /> {answer?.busy ? 'Akte fragen erklärt …' : answer?.text ? 'Neu erklären' : 'Meine Messungen erklären'}
         </button>
       </div>
       <p className="muted small">Schickt die Messungen dieses Werts an die Anthropic-API und braucht etwas Guthaben.</p>

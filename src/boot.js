@@ -1,8 +1,6 @@
-// Läuft vor allem anderen (erster Import in server.js): Rechte abgeben, Format des Logs, ein vorbereitetes Backup einsetzen.
+// Läuft vor allem anderen (erster Import in server.js): Rechte abgeben, Format des Logs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { swapIn } from './restore-swap.js';
-import { wipeIfRequested } from './restart.js';
 
 const DATA_DIR = path.dirname(process.env.DB_PATH || './data/health.db');
 
@@ -35,6 +33,6 @@ if (process.env.LOG_FORMAT === 'json') {
   }
 }
 
-if (wipeIfRequested()) console.log('Alle Daten wurden auf Wunsch gelöscht. Das Portal beginnt neu.');
-const old = swapIn();
-if (old) console.log(`Backup eingesetzt. Der bisherige Stand liegt im Datenverzeichnis unter ${old}.`);
+// Vor dem ersten Datenbankzugriff prüfen. Bei vorhandener DB ist die Kontenzahl noch unbekannt.
+import { checkConfig, exitOnErrors } from './config.js';
+exitOnErrors(checkConfig(fs.existsSync(process.env.DB_PATH || './data/health.db') ? undefined : 0));

@@ -105,6 +105,29 @@ function ZielForm({ goal, free, weight, height, onSaved, onClose }) {
   );
 }
 
+function LoseStand({ lose }) {
+  const p = lose.protein;
+  const last = lose.last;
+  return (
+    <div className="lose-stand">
+      <p><b>Abnehmziel.</b> {p?.enough == null
+        ? 'Für Eiweiss fehlt noch eine Untergrenze oder ein Tageswert.'
+        : p.enough
+          ? `Eiweiss am ${fmtDate(p.day)}: genug, ${num(p.value)} g.`
+          : `Eiweiss am ${fmtDate(p.day)}: unter der Untergrenze, ${num(p.value)} g.`}</p>
+      {lose.plate?.ok != null && <p>{lose.plate.ok ? 'Fett und Kohlenhydrate liegen im Soll-Verhältnis.' : 'Die Aufteilung weicht vom Soll ab.'}</p>}
+      {lose.status?.length > 0 && (
+        <ul className="small">
+          {lose.status.map((s) => (
+            <li key={s.parameter}>{s.parameter.replace(' (Ernährung)', '')}: {s.place === 'in' ? 'in der Bandbreite' : s.place === 'under' ? 'unter der Bandbreite' : s.place === 'over' ? 'über der Bandbreite' : 'kein Tageswert'}{s.value != null && last ? `, ${num(s.value)} ${s.unit}` : ''}</li>
+          ))}
+        </ul>
+      )}
+      <p className="small"><a className="link" href="#werte/ernaehrung">Zur Ernährung</a></p>
+    </div>
+  );
+}
+
 // ---- Persönliche Ziele mit Fortschritt. Eines je Messgrösse, damit die Karte kurz bleibt ----
 export function Ziele({ refreshKey }) {
   const [data, setData] = useState(null);
@@ -120,6 +143,7 @@ export function Ziele({ refreshKey }) {
       {!data && !error && <p className="muted">Lade …</p>}
       {data && !goals.length && <p className="muted">Noch kein Ziel. Möglich sind Gewicht, Schritte, Schlaf und Training.</p>}
       {goals.length > 0 && <ul className="goals">{goals.map((g) => <Ziel key={g.metric} g={g} onEdit={() => setEdit(g)} />)}</ul>}
+      {data?.lose && <LoseStand lose={data.lose} />}
       {data && free.length > 0 && <button type="button" className="btn goal-add" onClick={() => setEdit({})}><Plus size={15} /> Ziel setzen</button>}
       {edit && <Sheet label="Ziel" onClose={() => setEdit(null)}><ZielForm goal={edit.metric ? edit : null} free={free} weight={data.weight} height={data.height} onSaved={setData} onClose={() => setEdit(null)} /></Sheet>}
     </Card>

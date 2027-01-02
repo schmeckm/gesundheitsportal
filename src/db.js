@@ -1,14 +1,24 @@
-import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
 import { migrate, prepare } from './migrations.js';
+import { openDatabase, openForStartup, encryptPlainDatabase, isPlainSqlite } from './sqlite.js';
+import { applyPendingRestore } from './backup-http.js';
 
 const dbPath = process.env.DB_PATH || './data/health.db';
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+applyPendingRestore();
 
-export const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
+// Lokal bleibt WAL. Auf manchen Volumes, etwa bei Railway, hängt WAL; dann DB_JOURNAL_MODE=DELETE setzen.
+const JOURNAL_MODES = new Set(['DELETE', 'TRUNCATE', 'PERSIST', 'MEMORY', 'WAL', 'OFF']);
+const journalMode = String(process.env.DB_JOURNAL_MODE || 'WAL').trim().toUpperCase();
+if (!JOURNAL_MODES.has(journalMode)) {
+  throw new Error('DB_JOURNAL_MODE muss DELETE, TRUNCATE, PERSIST, MEMORY, WAL oder OFF sein.');
+}
+const applyJournal = (handle) => handle.pragma(`journal_mode = ${journalMode}`);
+
+export let db = openForStartup(dbPath);
+applyJournal(db);
 const schema = prepare(db, dbPath);
 
 db.exec(`
@@ -60,7 +70,8 @@ CREATE TABLE IF NOT EXISTS checkins (
   schlaf INTEGER,
   konzentration INTEGER,
   regionen TEXT,
-  notiz TEXT
+  notiz TEXT,
+  dauer TEXT
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -104,7 +115,8 @@ CREATE TABLE IF NOT EXISTS entries (
   value2 REAL,
   unit TEXT,
   context TEXT,
-  note TEXT
+  note TEXT,
+  duration TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_entries_at ON entries(at);
@@ -142,7 +154,7 @@ if (!docCols.includes('lab')) {
   db.exec('UPDATE documents SET lab = (SELECT lab FROM measurements m WHERE m.document_id = documents.id AND lab IS NOT NULL LIMIT 1)');
 }
 
-// Nachrüsten: Sammel-Export. origin = 'ornament', page = Seite des Befunds in der gemeinsamen Datei.
+// Nachrüsten: früherer Sammel-Export. origin = 'sammel', page = Seite des Befunds in der gemeinsamen Datei.
 if (!docCols.includes('origin')) db.exec('ALTER TABLE documents ADD COLUMN origin TEXT');
 if (!docCols.includes('page')) db.exec('ALTER TABLE documents ADD COLUMN page INTEGER');
 // Woher der Referenzbereich stammt, wenn er nicht vom Labor kommt
@@ -231,11 +243,11 @@ CREATE TABLE IF NOT EXISTS questions (
 export const OWNER = 1; // die erste Person, ihr gehört alles aus der Zeit vor der Umstellung
 const FROM_START = ['documents', 'measurements', 'audit_log', 'checkins', 'profile', 'favorites', 'intakes', 'entries',
   'gmail_account', 'gmail_imports', 'diagnoses', 'recommendations', 'medications', 'checkups', 'questions']; // die gab es schon vor der Umstellung
-export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'vaccinations', 'prevention', 'ai_consents', 'import_devices', 'import_runs', 'workouts'];
+export const PERSONAL = [...FROM_START, 'shares', 'passkeys', 'practices', 'photos', 'goals', 'emergency_card', 'feature_switches', 'vaccinations', 'prevention', 'ai_consents', 'import_devices', 'import_runs', 'workouts', 'care_meds', 'care_doses', 'care_visits', 'periods', 'nutrition_bands', 'lose_tips'];
 
 const scope = new AsyncLocalStorage();
 export const asPerson = (id, fn) => scope.run(id, fn);
-// Telegram und Import-Schlüssel stehen in der .env und gehören deshalb zur Akte der ersten Person
+// Telegram steht in der .env, der Import-Schlüssel in der .env oder in den Einstellungen. Beides gehört zur Akte der ersten Person
 export const isOwner = () => scope.getStore() === OWNER;
 
 // Wer angemeldet ist: { id, username, admin }. Die offene Akte (asPerson) kann die einer anderen Person sein, siehe family.js.
@@ -256,7 +268,7 @@ const columnsOf = (table) => db.prepare(`PRAGMA main.table_info(${table})`).all(
 // Diese Tabellen brauchen einen neuen Schlüssel, zum Beispiel ein Check-in pro Tag und Person
 const PERSON = 'person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE';
 const REBUILD = {
-  checkins: `day TEXT NOT NULL, energie INTEGER, stimmung INTEGER, schlaf INTEGER, konzentration INTEGER, regionen TEXT, notiz TEXT, ${PERSON}, PRIMARY KEY (person_id, day)`,
+  checkins: `day TEXT NOT NULL, energie INTEGER, stimmung INTEGER, schlaf INTEGER, konzentration INTEGER, regionen TEXT, notiz TEXT, dauer TEXT, ${PERSON}, PRIMARY KEY (person_id, day)`,
   profile: `key TEXT NOT NULL, value TEXT, ${PERSON}, PRIMARY KEY (person_id, key)`,
   favorites: `parameter TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id, parameter)`,
   gmail_account: `data BLOB NOT NULL, ${PERSON}, PRIMARY KEY (person_id)`,
@@ -403,6 +415,7 @@ CREATE TABLE IF NOT EXISTS prevention (
 db.exec(`CREATE TABLE IF NOT EXISTS goals (metric TEXT NOT NULL, target REAL NOT NULL, start_value REAL, start_day TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id, metric))`);
 // Notfallblatt (emergency.js) als JSON. data = eigene Angaben, picks = was von den Vorgaben abweichend an- oder abgewählt ist
 db.exec(`CREATE TABLE IF NOT EXISTS emergency_card (data TEXT NOT NULL, picks TEXT NOT NULL, ${PERSON}, PRIMARY KEY (person_id))`);
+db.exec(`CREATE TABLE IF NOT EXISTS feature_switches (feature TEXT NOT NULL, on_off INTEGER NOT NULL DEFAULT 0, ${PERSON}, PRIMARY KEY (person_id, feature))`);
 
 // KI-Kosten (ai-costs.js). Gehören zum Portal: ohne Inhalte, nur mit dem Konto, das den Aufruf ausgelöst hat.
 db.exec(`
@@ -431,7 +444,7 @@ INSERT OR IGNORE INTO ai_settings (id, since) VALUES (1, date('now'));
 // Gewähltes KI-Modell, leer = Eintrag aus der .env
 if (!columnsOf('ai_settings').includes('model')) db.exec('ALTER TABLE ai_settings ADD COLUMN model TEXT');
 
-// KI-Anbieter und Modell für den Dr. Assistant, leer = Claude
+// KI-Anbieter und Modell für Akte fragen, leer = Claude
 for (const c of ['chat_provider', 'chat_model']) if (!columnsOf('ai_settings').includes(c)) db.exec(`ALTER TABLE ai_settings ADD COLUMN ${c} TEXT`);
 
 // Bestätigter Nutzungshinweis (notice.js): Fassung und Zeitpunkt
@@ -464,6 +477,18 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_account ON ai_usage(account_id,
 db.exec('CREATE TABLE IF NOT EXISTS setup (id INTEGER PRIMARY KEY CHECK (id = 1), completed_at INTEGER)');
 
 migrate(db, schema);
+
+if (isPlainSqlite(dbPath)) {
+  db.close();
+  encryptPlainDatabase(dbPath);
+  db = openDatabase(dbPath);
+  applyJournal(db);
+  db.function('person', { deterministic: true }, () => {
+    const id = scope.getStore();
+    if (!Number.isInteger(id)) throw new Error('Datenzugriff ohne angemeldete Person');
+    return id;
+  });
+}
 
 db.pragma('temp_store = MEMORY');
 for (const table of PERSONAL) {

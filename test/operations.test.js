@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import Database from './open-db.js';
 import { SCHEMA_VERSION } from '../src/migrations.js';
 
 const PORT = 4111;
@@ -37,9 +37,6 @@ test('Betrieb: bereit, sauber anhalten, Kopie vor dem Umbau, keine neuere Datenb
   const db = new Database(env.DB_PATH);
   assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
   db.prepare("INSERT INTO measurements (measured_on, parameter, value, person_id) VALUES ('2020-01-01', 'Testwert', 7, 1)").run();
-  db.exec(`DROP TABLE import_runs; DROP TABLE import_devices; DROP TABLE workouts;
-    ALTER TABLE measurements DROP COLUMN device; ALTER TABLE measurements DROP COLUMN raw_value; ALTER TABLE setup DROP COLUMN step; ALTER TABLE setup DROP COLUMN reset_hash; ALTER TABLE portal_settings DROP COLUMN backup_at;
-    ALTER TABLE sessions DROP COLUMN created_at; ALTER TABLE sessions DROP COLUMN seen_at; ALTER TABLE sessions DROP COLUMN label`);
   db.pragma('user_version = 0');
   db.close();
   fs.mkdirSync(path.join(dir, 'vor-update'));

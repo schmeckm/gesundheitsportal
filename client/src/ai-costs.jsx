@@ -6,7 +6,7 @@ import { Formel } from './formula.jsx';
 import './accounts.css';
 import './ai-costs.css';
 
-const PURPOSE = { befund: 'Befunde auslesen', chat: 'Dr. Assistant', erklaerung: 'Erklärungen zu Werten', empfehlung: 'Empfehlungen' };
+const PURPOSE = { befund: 'Befunde auslesen', chat: 'Akte fragen', erklaerung: 'Erklärungen zu Werten', empfehlung: 'Hinweise' };
 export const usd = (n) => (n > 0 && n < 0.01 ? 'unter USD 0.01' : `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const monthName = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
 const calls = (n) => `${n.toLocaleString('de-CH')} ${n === 1 ? 'Aufruf' : 'Aufrufe'}`;
@@ -60,7 +60,7 @@ export function KiVerbrauch({ onClose }) {
           <Heute {...data} />
           <h4>{monthName(data.month)} <Formel id="ki-kosten" /></h4>
           {data.by.length > 0 ? <Zwecke by={data.by} /> : <p className="muted">In diesem Monat noch kein KI-Aufruf gezählt.</p>}
-          <p className="small muted">Nur dein eigener Verbrauch, mit geschätzten Kosten. Zu den Fragen zählen Dr. Assistant, Erklärungen und Empfehlungen. Die lokale KI zählt nicht zum Tageslimit. Alle Konten verbrauchen dasselbe Guthaben, das Limit ändert jemand mit Admin-Rechten.</p>
+          <p className="small muted">Nur dein eigener Verbrauch, mit geschätzten Kosten. Zu den Fragen zählen Akte fragen, Erklärungen und Empfehlungen. Die lokale KI zählt nicht zum Tageslimit. Alle Konten verbrauchen dasselbe Guthaben, das Limit ändert jemand mit Admin-Rechten.</p>
         </>
       )}
     </dialog>
@@ -160,7 +160,7 @@ export function KiKosten({ onClose }) {
             </div>
             <button className="btn primary" disabled={busy}>Speichern</button>
             <p className="small" role="status">{status?.form === 'day' && status.text}</p>
-            <p className="small muted">Gilt für jedes Konto, auch für deines. Leer heisst kein Limit. Zu den Fragen zählen Dr. Assistant, Erklärungen und Empfehlungen.</p>
+            <p className="small muted">Gilt für jedes Konto, auch für deines. Leer heisst kein Limit. Zu den Fragen zählen Akte fragen, Erklärungen und Empfehlungen.</p>
           </form>
           {data.unknown.length > 0 && <p className="small">Für {data.unknown.join(', ')} kennt das Portal keinen Preis und rechnet vorsichtshalber mit einem hohen.</p>}
           <p className="small muted">Schätzung aus dem gemeldeten Verbrauch und den Preisen vom {fmtDate(data.prices_as_of)}, ohne Steuern. Gezählt seit {fmtDate(data.since)}, alle Konten zusammen und ohne Inhalte. Die Summe je Konto steht unter «Verwaltung». Die lokale KI kostet nichts. Verbindlich ist die Abrechnung des Anbieters, für Claude in der <a className="link" href="https://platform.claude.com/" target="_blank" rel="noreferrer">Claude Console</a>.</p>

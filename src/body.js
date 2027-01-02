@@ -1,7 +1,16 @@
 import { db } from './db.js';
 import { buildSummary } from './analysis.js';
-import { buildBody } from './organs.js';
+import { attachReports, buildBody } from './organs.js';
 import { addCourse, summarize, COURSE } from './own-course.js';
+
+const parseList = (s) => {
+  try {
+    const v = JSON.parse(s || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
 
 // Status pro Organsystem. Keine Gesamtnote, sondern nachvollziehbare Einzelwerte.
 export function bodyView() {
@@ -17,7 +26,10 @@ export function bodyView() {
   const daily = db.prepare("SELECT measured_on AS day, value FROM measurements WHERE source = 'apple' AND parameter = ? AND unit IS ? AND value IS NOT NULL AND measured_on >= date(?, '-40 day')");
   const points = Object.fromEntries(COURSE.map((p) => [p, daily.all(p, last.get(p)?.unit ?? null, today)]));
   const checkin = db.prepare('SELECT * FROM checkins WHERE day <= ? ORDER BY day DESC LIMIT 1').get(today);
-  const body = addCourse(buildBody(rows, apple), { points, checkin, today });
+  const history = db.prepare('SELECT kind, name, status, begin_on, source_label, source_day FROM diagnoses').all();
+  const findings = db.prepare("SELECT doc_date, doc_type, provider, findings FROM documents WHERE status = 'done'").all()
+    .flatMap((d) => parseList(d.findings).map((text) => ({ text, doc_date: d.doc_date, doc_type: d.doc_type, provider: d.provider })));
+  const body = addCourse(attachReports(buildBody(rows, apple), { history, findings }), { points, checkin, today });
   return { ...body, gesamt: { ...summarize(body), aktualisiert: lastChange() } };
 }
 

@@ -25,7 +25,7 @@ const PRICES = {
   'claude-sonnet-4-5': [3, 15, 3.75, 0.3],
   'claude-haiku-5-5': [0.1, 0.5, 0.125, 0.01],
   'claude-haiku-4-5': [1, 5, 1.25, 0.1],
-  // Andere Anbieter für den Dr. Assistant, Quellen in providers.js
+  // Andere Anbieter für Akte fragen, Quellen in providers.js
   ...Object.fromEntries(PROVIDERS.flatMap((p) => p.models || []).map((m) => [m.id, m.prices])),
 };
 const HAIKU_LONG = [0.5, 2.5, 0.625, 0.05]; // Haiku 5.5 bei mehr als 100'000 Eingabe-Tokens
@@ -49,11 +49,22 @@ export const MODELS = [
 const envModel = () => process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
 export const currentModel = () => db.prepare('SELECT model FROM ai_settings WHERE id = 1').get().model || envModel();
 
+// Höchstlänge der KI-Antwort. Leer = 16000. Das Nachdenken zählt mit, abgerechnet wird nur der Verbrauch.
+export const TOKEN_CHOICES = [16000, 32000, 64000, 128000];
+const DEFAULT_TOKENS = 16000;
+// Lange Befunde brauchen oft mehr als die Voreinstellung. Die Erkennung startet deshalb mindestens hier.
+export const BEFUND_MIN_TOKENS = 64000;
+export const nextTokenChoice = (n) => TOKEN_CHOICES.find((x) => x > n);
+export const currentMaxTokens = () => {
+  const n = db.prepare('SELECT max_tokens FROM ai_settings WHERE id = 1').get()?.max_tokens;
+  return TOKEN_CHOICES.includes(n) ? n : DEFAULT_TOKENS;
+};
+
 // Die API kennt das Modell nicht (404) oder der Zugang erfüllt dessen Aufbewahrung nicht (400)
 export const modelMissing = (status, text) =>
   (status === 404 && text.includes('not_found_error')) || (status === 400 && text.includes('must have data retention enabled'));
 
-// Anbieter und Modell für den Dr. Assistant, leer = Claude mit dem Modell von oben
+// Anbieter und Modell für Akte fragen, leer = Claude mit dem Modell von oben
 export const chatChoice = () => db.prepare('SELECT chat_provider AS provider, chat_model AS model FROM ai_settings WHERE id = 1').get();
 export const saveChatChoice = (provider, model) => db.prepare('UPDATE ai_settings SET chat_provider = ?, chat_model = ? WHERE id = 1').run(provider, model);
 
@@ -72,6 +83,8 @@ function modelChoice() {
     current,
     prices_as_of: PRICES_AS_OF,
     models: list.map((m) => ({ ...m, example: exampleCost(m.id) })),
+    max_tokens: currentMaxTokens(),
+    token_choices: TOKEN_CHOICES,
   };
 }
 
@@ -101,9 +114,9 @@ export class AiLimitError extends Error {
 }
 
 // ---- Tageslimit je Konto ----
-// Berichte zählen einzeln, alles andere (Dr. Assistant, Erklärungen, Empfehlungen) zusammen als Fragen.
+// Berichte zählen einzeln, alles andere (Akte fragen, Erklärungen, Empfehlungen) zusammen als Fragen.
 // Die lokale KI kostet nichts und zählt nicht.
-const kindOf = (purpose) => (purpose === 'befund' ? 'reports' : 'questions');
+const kindOf = (purpose) => (purpose === 'befund' ? 'reports' : String(purpose).endsWith('-retry') ? null : 'questions');
 const KIND_NAME = { reports: ['Bericht', 'Berichte'], questions: ['Frage', 'Fragen'] };
 const dailyLimits = () => db.prepare('SELECT daily_reports AS reports, daily_questions AS questions FROM ai_settings WHERE id = 1').get();
 
@@ -115,8 +128,10 @@ function usedToday() {
   // Ein Schweizer Tag dauert höchstens 25 Stunden, genau trennt danach dayOf
   for (const r of db.prepare("SELECT account_id AS id, at, purpose FROM ai_usage WHERE at >= ? AND account_id IS NOT NULL AND model NOT LIKE 'ollama/%'").all(new Date(now - 25 * 3600_000).toISOString())) {
     if (dayOf(new Date(r.at)) !== today) continue;
+    const kind = kindOf(r.purpose);
+    if (!kind) continue;
     if (!used.has(r.id)) used.set(r.id, { reports: 0, questions: 0 });
-    used.get(r.id)[kindOf(r.purpose)]++;
+    used.get(r.id)[kind]++;
   }
   return used;
 }
@@ -158,7 +173,7 @@ export function oneByOne(job) {
 }
 
 // Ist die Monatsgrenze erreicht, geht nichts mehr an die API.
-function checkLimit() {
+export function checkLimit() {
   const month = monthOf(new Date());
   const limit = limitOf();
   if (limit == null || spentIn(month) < limit) return;
@@ -171,14 +186,14 @@ function checkLimit() {
 
 // Nach jeder Antwort, auch wenn sie unbrauchbar ist: abgerechnet wird sie trotzdem.
 // Ein Fehler beim Zählen darf die schon bezahlte Antwort nicht verlieren.
-export function recordUsage(purpose, model, usage) {
+export function recordUsage(purpose, model, usage, { daily = true } = {}) {
   if (!usage) return;
   try {
     const now = new Date();
     const { cost, known } = costOf(model, usage);
     db.prepare(`INSERT INTO ai_usage (at, month, purpose, model, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd, known_price, account_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(now.toISOString(), monthOf(now), purpose, String(model), usage.input_tokens || 0, usage.output_tokens || 0,
+      .run(now.toISOString(), monthOf(now), daily ? purpose : `${purpose}-retry`, String(model), usage.input_tokens || 0, usage.output_tokens || 0,
         usage.cache_creation_input_tokens || 0, usage.cache_read_input_tokens || 0, cost, known ? 1 : 0, account()?.id ?? null);
   } catch (err) {
     console.error('KI-Verbrauch nicht gezählt:', err.code || err.message);
@@ -195,7 +210,7 @@ function overview() {
     since: db.prepare('SELECT since FROM ai_settings WHERE id = 1').get().since,
     prices_as_of: PRICES_AS_OF,
     unknown: db.prepare('SELECT DISTINCT model FROM ai_usage WHERE month = ? AND known_price = 0').all(month).map((r) => r.model),
-    by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY purpose ORDER BY cost DESC').all(month),
+    by: db.prepare("SELECT REPLACE(purpose, '-retry', '') AS purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY 1 ORDER BY cost DESC").all(month),
     earlier: db.prepare('SELECT month, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month < ? GROUP BY month ORDER BY month DESC LIMIT 11').all(month),
   };
 }
@@ -216,7 +231,7 @@ function ownUsage(id) {
     month,
     today: usedBy(id),
     daily: dailyLimits(),
-    by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? AND account_id = ? GROUP BY purpose ORDER BY cost DESC').all(month, id),
+    by: db.prepare("SELECT REPLACE(purpose, '-retry', '') AS purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? AND account_id = ? GROUP BY 1 ORDER BY cost DESC").all(month, id),
   };
 }
 
@@ -233,8 +248,12 @@ export function aiCostRoutes(app) {
   // Gilt ab dem nächsten Aufruf für alle Konten
   app.put('/api/ai-costs/model', express.json({ limit: '1kb' }), (req, res) => {
     const model = req.body?.model;
-    if (!modelChoice().models.some((m) => m.id === model)) return res.status(400).json({ error: 'Dieses Modell steht nicht zur Auswahl.' });
-    db.prepare('UPDATE ai_settings SET model = ? WHERE id = 1').run(model);
+    const tokens = req.body?.max_tokens;
+    if (model !== undefined && !modelChoice().models.some((m) => m.id === model)) return res.status(400).json({ error: 'Dieses Modell steht nicht zur Auswahl.' });
+    if (tokens !== undefined && !TOKEN_CHOICES.includes(tokens)) return res.status(400).json({ error: 'Diese Länge der KI-Antwort steht nicht zur Auswahl.' });
+    if (model === undefined && tokens === undefined) return res.status(400).json({ error: 'Es fehlt das Modell oder die Länge der KI-Antwort.' });
+    if (model !== undefined) db.prepare('UPDATE ai_settings SET model = ? WHERE id = 1').run(model);
+    if (tokens !== undefined) db.prepare('UPDATE ai_settings SET max_tokens = ? WHERE id = 1').run(tokens);
     res.json(modelChoice());
   });
   // reports, questions: Anzahl pro Tag und Konto oder null für kein Limit

@@ -1,4 +1,4 @@
-# Ein Container, ohne Backup-Dienst. Für kleine Rechner und einfache Hosts.
+# Ein Container mit Backup-Dienst. Für kleine Rechner und einfache Hosts. RESTIC_PASSWORD in der .env setzen.
 services:
   portal:
     build:
@@ -24,6 +24,31 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+
+  backup:
+    build:
+      context: .
+      target: backup
+    hostname: gesundheitsportal-backup
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Zurich
+      DB_PATH: /data/health.db
+      SCAN_DIR: /data/scans
+      PORTAL_URL: http://portal:3000
+    volumes:
+      - portal-data:/data
+      - "${BACKUP_DIR:-./backup}:/backup"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
 
 volumes:
   portal-data:

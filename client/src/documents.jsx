@@ -5,6 +5,8 @@ import { LoeschDialog, docName, werte } from './cards-b.jsx';
 import { Original } from './review.jsx';
 import { Vorschau } from './thumbs.jsx';
 import { FILTERS, SORTS, arrange, docTitle, uploadDay, shownValue, refStatus, refText } from './doc-list.js';
+import { estimateStored } from './read-estimate.js';
+import { KostenHinweis } from './read-cost.jsx';
 import './documents.css';
 
 const STATUS = {
@@ -98,8 +100,8 @@ export function DokumentListe({ docs, onOpen, onDelete, onReadAgain, reading, on
                 <label className="doc-pick"><input type="checkbox" aria-label={`${docName(d)} auswählen`} checked={selected.has(d.id)} onChange={() => setSelected(toggled(selected, d.id))} /></label>
                 <button className="icon-btn" title="Befund löschen" aria-label={`${docName(d)} löschen`} onClick={() => onDelete([d])}><Trash2 size={16} /></button>
               </span>
-              {d.status === 'review' && d.origin === 'ohne-ki' && !d.value_count && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><Sparkles size={15} /> Mit KI auslesen</button>}
-              {d.status === 'error' && <button className="btn doc-again" onClick={() => onReadAgain(d)} disabled={reading != null}><RotateCw size={15} /> Nochmal einlesen</button>}
+              {d.status === 'review' && d.origin === 'ohne-ki' && !d.value_count && <ReadAgain doc={d} reading={reading} onReadAgain={onReadAgain} icon={<Sparkles size={15} />} label="Mit KI auslesen" />}
+              {d.status === 'error' && <ReadAgain doc={d} reading={reading} onReadAgain={onReadAgain} icon={<RotateCw size={15} />} label="Nochmal einlesen" />}
             </li>
           ))}
         </ul>
@@ -113,6 +115,24 @@ export function DokumentListe({ docs, onOpen, onDelete, onReadAgain, reading, on
         </div>
       )}
     </>
+  );
+}
+
+function ReadAgain({ doc, reading, onReadAgain, icon, label }) {
+  const [estimate, setEstimate] = useState(null);
+  const [pending, setPending] = useState(true);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let on = true;
+    setPending(true);
+    estimateStored(doc.id).then((data) => { if (on) { setEstimate(data); setPending(false); } }).catch(() => { if (on) { setError(true); setPending(false); } });
+    return () => { on = false; };
+  }, [doc.id]);
+  return (
+    <div className="doc-again-wrap">
+      <button className="btn doc-again" onClick={() => onReadAgain(doc)} disabled={reading != null}>{icon} {label}</button>
+      <KostenHinweis estimate={estimate} pending={pending} error={error} />
+    </div>
   );
 }
 

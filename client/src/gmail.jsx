@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mail, X, Search, ClipboardCheck, ExternalLink, Unplug } from 'lucide-react';
+import { Mail, X, Search, ClipboardCheck, ExternalLink, Unplug, Eye } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
 import { werte } from './cards-b.jsx';
 import { UNREAD } from './review.jsx';
+import { estimateFiles, mimeFromName } from './read-estimate.js';
+import { KostenHinweis, useEstimate } from './read-cost.jsx';
+import { PdfPreview } from './pdf-preview.jsx';
+import { mailProvider } from './mail-provider.js';
+import { ImapWizard } from './mail-imap.jsx';
 import './review.css';
 import './gmail.css';
 
@@ -30,11 +35,13 @@ const mb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `
 const keyOf = (f) => `${f.message_id}/${f.part_id}`;
 const befunde = (n) => (n === 1 ? '1 Befund' : `${n} Befunde`);
 
-export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
+export function GmailImport({ onDone, onReview, onClose }) {
   const ref = useRef(null);
   const [acc, setAcc] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [addr, setAddr] = useState('');
+  const prov = mailProvider(addr);
   const [locked, setLocked] = useState(false); // während des Imports nicht schliessen
 
   const load = () => api('/api/gmail').then(setAcc);
@@ -80,7 +87,7 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
   return (
     <dialog ref={ref} className="dialog gmail" aria-labelledby="gmail-titel" onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); if (!locked) onClose(); }}>
       <header className="gmail-head">
-        <h3 id="gmail-titel"><Mail size={18} /> Befunde aus Gmail</h3>
+        <h3 id="gmail-titel"><Mail size={18} /> {acc?.configured && !acc.connected && prov?.route === 'imap' ? 'Befunde aus dem Postfach' : 'Befunde aus Gmail'}</h3>
         <button className="icon-btn plain" onClick={onClose} disabled={locked} aria-label="Schliessen"><X size={20} /></button>
       </header>
       {error && <div className="alert" role="alert">{error}</div>}
@@ -90,11 +97,22 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
       {acc?.configured && !acc.connected && (
         <>
           {acc.expired && <p>Die Anmeldung bei Google gilt nicht mehr. Verbinde dein Konto neu.</p>}
-          <ul className="gmail-points">
-            <li>Das Portal bekommt dafür nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
-            <li>Gesucht wird nur nach Mails mit PDF- oder Bildanhang, die nach Befund aussehen. Den Mailtext ruft das Portal nicht ab.</li>
-            <li>Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
-          </ul>
+          <label className="field"><span>Deine Mailadresse, nur zur Erkennung. Sie wird nicht gespeichert.</span>
+            <input className="input" type="email" autoComplete="email" value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
+          {prov && (prov.route === 'gmail' && <p className="small" role="status">Das ist ein Gmail-Konto. Du kannst es hier verbinden.</p>)}
+          {prov && !prov.route && <p className="small" role="status">{prov.name ? `${prov.name} ist hier noch nicht angebunden.` : 'Dieser Anbieter ist hier noch nicht angebunden.'} Du kannst Befunde als PDF oder Bild hochladen.</p>}
+        </>
+      )}
+      {acc?.configured && !acc.connected && prov?.route === 'imap' && (
+        <ImapWizard addr={addr} prov={prov} onDone={onDone} onReview={onReview} />
+      )}
+      {acc?.configured && !acc.connected && (!prov || prov.route === 'gmail') && (
+        <>
+          <ol className="gmail-points gmail-steps">
+            <li><b>Verbinden.</b> Das Portal bekommt dafür nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
+            <li><b>Auswählen.</b> Gesucht wird nach Mails mit PDF- oder Bildanhang zu Labor, Arztbrief, Spital, Radiologie und ähnlichen Berichten. Wahrscheinliche Befunde stehen oben. Den Mailtext ruft das Portal nicht ab.</li>
+            <li><b>Prüfen und importieren.</b> Mit «Ansehen» öffnest du einen Anhang, ohne ihn zu speichern. Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
+          </ol>
           <div className="row">
             <button className="btn primary" onClick={connect}>Mit Google verbinden</button>
             {!acc.send && <button className="btn" onClick={forget}>Zugangsdaten löschen</button>}
@@ -107,7 +125,7 @@ export function GmailImport({ onDone, onReview, onOrnament, onClose }) {
             <span>Verbunden{acc.email ? ` mit ${acc.email}` : ''}, {acc.send ? 'Lesen und Senden' : 'nur Lesezugriff'}</span>
             <button className="btn" onClick={disconnect} disabled={locked}><Unplug size={15} /> Trennen</button>
           </div>
-          <Treffer run={run} locked={locked} setLocked={setLocked} onDone={onDone} onReview={onReview} onOrnament={onOrnament} />
+          <Treffer run={run} locked={locked} setLocked={setLocked} onDone={onDone} onReview={onReview} />
         </>
       )}
     </dialog>
@@ -137,7 +155,7 @@ export function Setup({ onSave }) {
 }
 
 // ---- Trefferliste mit Auswahl ----
-function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
+function Treffer({ run, locked, setLocked, onDone, onReview }) {
   const [term, setTerm] = useState('');
   const [list, setList] = useState(null); // { files, next, term }
   const [busy, setBusy] = useState(false);
@@ -145,7 +163,35 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
   const [state, setState] = useState({}); // je Anhang: { kind, text }
   const [first, setFirst] = useState(null); // erster importierter Befund
   const [count, setCount] = useState(0);
-  const [exported, setExported] = useState(0); // Befunde aus einem Ornament-Export, die haben eine eigene Vorschau
+  const [preview, setPreview] = useState(null); // { key, filename, mime, url, blob }
+  const [looking, setLooking] = useState(null);
+  const previewUrl = useRef(null);
+
+  useEffect(() => () => { if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); }, []);
+  useEffect(() => {
+    const dialog = document.getElementById('gmail-titel')?.closest('dialog');
+    dialog?.classList.toggle('looking', !!preview);
+    return () => dialog?.classList.remove('looking');
+  }, [preview]);
+
+  const hidePreview = () => {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    setPreview(null);
+  };
+
+  const show = (f) => run(async () => {
+    setLooking(keyOf(f));
+    try {
+      const blob = await api('/api/gmail/preview', { method: 'POST', body: JSON.stringify({ message_id: f.message_id, part_id: f.part_id }), blob: true });
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+      const url = URL.createObjectURL(blob);
+      previewUrl.current = url;
+      setPreview({ key: keyOf(f), filename: f.filename, mime: mimeFromName(f.filename, blob.type), url, blob });
+    } finally {
+      setLooking(null);
+    }
+  });
 
   const search = (page) => run(async () => {
     setBusy(true);
@@ -153,7 +199,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
       const used = page ? list.term : term.trim();
       const r = await post('/api/gmail/search', { term: used, page });
       setList({ files: page ? [...list.files, ...r.files] : r.files, next: r.next, term: used });
-      if (!page) { setPicked(new Set()); setState({}); }
+      if (!page) { setPicked(new Set()); setState({}); hidePreview(); }
     } finally {
       setBusy(false);
     }
@@ -163,6 +209,11 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
   const free = (f) => !f.imported && !['done', 'dup'].includes(state[keyOf(f)]?.kind);
   const chosen = list ? list.files.filter((f) => free(f) && picked.has(keyOf(f))) : [];
   const toggle = (k) => setPicked((prev) => { const next = new Set(prev); next.has(k) ? next.delete(k) : next.add(k); return next; });
+  const estimateKey = chosen.map((f) => `${keyOf(f)}:${f.size}`).join('|');
+  const { estimate, pending, error } = useEstimate(
+    () => estimateFiles(chosen.map((f) => ({ mime: mimeFromName(f.filename), size: f.size, filename: f.filename }))),
+    estimateKey,
+  );
 
   async function start() {
     setLocked(true);
@@ -173,15 +224,9 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
       set(f, 'busy', 'wird gelesen …');
       try {
         const r = await post('/api/gmail/import', { message_id: f.message_id, part_id: f.part_id });
-        if (r.ornament) {
-          if (r.documents) set(f, 'done', `Ornament-Export: ${befunde(r.documents)}, ${werte(r.values)}`);
-          else set(f, 'dup', 'Alle Befunde aus diesem Ornament-Export sind schon vorhanden');
-          setExported((n) => n + r.documents);
-        } else {
-          set(f, 'done', r.unread ? UNREAD : `${werte(r.values)} erkannt, bitte prüfen`);
-          setFirst((id) => id ?? r.id);
-          setCount((n) => n + 1);
-        }
+        set(f, 'done', r.unread ? UNREAD : `${werte(r.values)} erkannt, bitte prüfen`);
+        setFirst((id) => id ?? r.id);
+        setCount((n) => n + 1);
       } catch (e) {
         if (e.data?.duplicate) set(f, 'dup', 'Schon im Portal, nicht nochmal gelesen');
         else set(f, 'error', `Fehler: ${e.message}`);
@@ -220,19 +265,34 @@ function Treffer({ run, locked, setLocked, onDone, onReview, onOrnament }) {
                       : !f.likely && <span className="small gmail-state dup">Unsicher, ob es ein Befund ist</span>}
                   </span>
                 </label>
+                <button type="button" className="btn gmail-see" onClick={() => show(f)} disabled={off || looking != null} aria-label={`${f.filename} ansehen`}>
+                  <Eye size={15} /> {looking === k ? 'Lädt …' : 'Ansehen'}
+                </button>
               </li>
             );
           })}
         </ul>
       )}
       {list?.next && <button className="btn" onClick={() => search(list.next)} disabled={off}>{busy ? 'Suche …' : 'Ältere Mails durchsuchen'}</button>}
+      {preview && (
+        <div className="gmail-preview">
+          <div className="gmail-preview-head">
+            <b>{preview.filename}</b>
+            <a className="btn" href={preview.url} target="_blank" rel="noreferrer"><ExternalLink size={15} /> In neuem Tab</a>
+            <button type="button" className="btn" onClick={hidePreview}>Schliessen</button>
+          </div>
+          {preview.mime === 'application/pdf'
+            ? <PdfPreview blob={preview.blob} title={`Vorschau von ${preview.filename}`} />
+            : <img src={preview.url} alt={`Vorschau von ${preview.filename}`} />}
+        </div>
+      )}
       {list?.files.length > 0 && (
         <footer className="gmail-foot">
-          <p className="small muted">Zum Auslesen geht jede angekreuzte Datei an die Anthropic-API.</p>
+          <p className="small muted">Ansehen holt die Datei nur zum Lesen. Zum Auslesen geht jede angekreuzte Datei an die Anthropic-API.</p>
+          {chosen.length > 0 && <KostenHinweis estimate={estimate} pending={pending} error={error} many={chosen.length > 1 ? `${chosen.length} Befunde` : ''} />}
           <div className="row">
             {count > 0 && !locked && <button className={`btn${chosen.length ? '' : ' primary'}`} onClick={() => onReview(first)}><ClipboardCheck size={15} /> {befunde(count)} prüfen</button>}
-            {exported > 0 && !locked && <button className="btn" onClick={onOrnament}><ClipboardCheck size={15} /> {befunde(exported)} aus Ornament prüfen</button>}
-            {(chosen.length > 0 || locked || !(count + exported)) && <button className="btn primary" onClick={start} disabled={off || !chosen.length}>{locked ? 'Importiere …' : chosen.length ? `${befunde(chosen.length)} importieren` : 'Befunde ankreuzen'}</button>}
+            {(chosen.length > 0 || locked || !count) && <button className="btn primary" onClick={start} disabled={off || !chosen.length}>{locked ? 'Importiere …' : chosen.length ? `${befunde(chosen.length)} importieren` : 'Befunde ankreuzen'}</button>}
           </div>
           <div className="sr-only" role="status">{locked ? 'Import läuft' : count ? `${befunde(count)} importiert` : ''}</div>
         </footer>

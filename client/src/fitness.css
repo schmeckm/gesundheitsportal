@@ -6,6 +6,10 @@
 .fit-num { font-size: 24px; }
 .fit-chart { height: 170px; }
 .fit-key { width: 11px; height: 11px; border: 1.5px solid var(--teal-text); background: var(--teal-text); }
+.fit-key.good { border-color: var(--good); background: var(--good); }
+.fit-key.bad { border-color: var(--danger); background: var(--danger); }
 .fit-key.open { background: none; }
+.fit-good { color: var(--good); }
+.fit-bad { color: var(--danger); }
 .fit-key.line { width: 16px; height: 0; border: 0; border-top: 1.5px dashed var(--ref); background: none; }
 .fit-value > * > b { white-space: nowrap; }
