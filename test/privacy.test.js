@@ -11,7 +11,7 @@ import bcrypt from 'bcryptjs';
 test('Jede Verbindung nach aussen steht im Datenschutzhinweis', () => {
   // Ruft eine neue Datei fetch auf, zuerst src/privacy.js ergänzen und dann hier eintragen. backup.js fragt nur das eigene Portal.
   const files = fs.readdirSync('src').filter((n) => n.endsWith('.js') && /\bfetch\(|node:https?'|node:net'/.test(fs.readFileSync(`src/${n}`, 'utf8')));
-  assert.deepEqual(files.sort(), ['backup.js', 'extract.js', 'gmail.js', 'notify.js', 'passkeys.js', 'protection.js', 'providers.js']);
+  assert.deepEqual(files.sort(), ['backup.js', 'extract.js', 'gmail.js', 'imap-mail.js', 'notify.js', 'passkeys.js', 'protection.js', 'providers.js']);
   // Die beiden mit node:net prüfen nur Adressen
   for (const n of ['passkeys.js', 'protection.js']) assert.doesNotMatch(fs.readFileSync(`src/${n}`, 'utf8'), /\bfetch\(|net\.(connect|createConnection)/, n);
 });
@@ -147,7 +147,7 @@ test('Hinweis bestätigen, KI je Akte und Anbieter zustimmen, ohne Zustimmung ge
   // ---- Datenschutzhinweis: nur Eingerichtetes ist aktiv, den Betreiber tragen nur Admins ein ----
   const ways = async () => Object.fromEntries((await call('berta', 'GET', '/api/privacy')).body.ways.map((w) => [w.name, w.active]));
   assert.deepEqual(await ways(), {
-    'KI: Claude von Anthropic': true, 'KI: ChatGPT von OpenAI': true, 'Befunde aus Gmail holen': false, 'Bericht an eine Praxis senden': false,
+    'KI: Claude von Anthropic': true, 'KI: ChatGPT von OpenAI': true, 'Befunde aus Gmail holen': false, 'Befunde aus GMX oder web.de holen': false, 'Bericht an eine Praxis senden': false,
     'Hinweise über Telegram': false, 'Freigabe-Link': false, 'Backup in einen Cloud-Speicher': false,
   });
   await call('berta', 'POST', '/api/shares', { label: 'Praxis', days: 3, sections: ['labor'] });

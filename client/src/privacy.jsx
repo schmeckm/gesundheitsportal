@@ -75,9 +75,13 @@ function Anbieter({ data, only, busy, onAnswer }) {
   return list.map((p) => (
     <section key={p.id} className="consent">
       <h4>{p.name}</h4>
-      <p>Mit deiner Zustimmung gehen an <b>{p.recipient}</b>:</p>
-      <ul>{p.data.map((t) => <li key={t}>{t}</li>)}</ul>
-      <p className="small muted">{p.privacy.join(' ')} <a className="link" href={p.privacy_url} target="_blank" rel="noreferrer">Regeln des Anbieters (englisch)</a></p>
+      <p>Mit deiner Zustimmung gehen Daten an <b>{p.recipient}</b>.</p>
+      <details>
+        <summary>Welche Daten genau, und die Regeln des Anbieters</summary>
+        <p>Übertragen werden:</p>
+        <ul>{p.data.map((t) => <li key={t}>{t}</li>)}</ul>
+        <p className="small muted">{p.privacy.join(' ')} <a className="link" href={p.privacy_url} target="_blank" rel="noreferrer">Regeln des Anbieters (englisch)</a></p>
+      </details>
       {p.agreed !== null && <p role="status"><b>{p.agreed ? 'Zugestimmt' : 'Nicht zugestimmt'}</b> am {day(p.at)}{p.by && ` durch ${p.by}`}{!p.active && '. Dieser Anbieter ist zurzeit nicht in Gebrauch'}</p>}
       {data.can_decide && (
         <div className="row">

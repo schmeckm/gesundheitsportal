@@ -65,7 +65,7 @@ export const FORMULAS = {
     source: { name: 'Apple, Definition der Trainingsminuten', url: 'https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/appleexercisetime' },
   },
   phenoage: {
-    title: 'Biologisches Alter (PhenoAge)',
+    title: 'Vergleichswert nach PhenoAge (Forschung, keine Diagnose)',
     group: 'Longevity',
     formula: 'S = −19.90667\n+ 0.08035356 × Alter\n− 0.03359355 × Albumin\n+ 0.009506491 × Kreatinin\n+ 0.1953192 × Glukose\n+ 0.09536762 × ln(CRP)\n− 0.01199984 × Lymphozyten\n+ 0.02676401 × MCV\n+ 0.3306156 × RDW\n+ 0.001868778 × Alkalische Phosphatase\n+ 0.05542406 × Leukozyten\n\nBiologisches Alter = 141.50225 + (ln(0.0055305 × 1.51714 ÷ 0.007692696) + S) ÷ 0.090165',
     text: 'Alter in Jahren am Tag der Blutentnahme, Albumin in g/l, Kreatinin in µmol/l, Glukose in mmol/l, CRP in mg/dl, Lymphozyten und RDW in %, MCV in fl, alkalische Phosphatase in U/l, Leukozyten in G/l. ln ist der natürliche Logarithmus. Andere Einheiten rechnet das Portal um. S fasst das Alter und die neun Blutwerte so zusammen, wie sie in der Studie mit der Sterblichkeit zusammenhingen. Der zweite Schritt übersetzt S in Jahre: das Alter, in dem diese Sterblichkeit in der Studie üblich war. Die Studie druckt die Gewichte auf vier Stellen gerundet, das Portal rechnet mit den genaueren Zahlen aus dem Programmpaket BioAge.',

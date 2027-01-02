@@ -100,19 +100,26 @@ export function AppleHealth({ onDone, onBusy }) {
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(null);
   const [phone, setPhone] = useState(null);
+  const [autoOn, setAutoOn] = useState(false);
   const input = useRef(null);
   const native = isNativeApp();
 
   useEffect(() => { onBusy?.(busy); }, [busy]);
   useEffect(() => { api('/api/import/apple').then(setAuto).catch(() => {}); }, []);
   useEffect(() => { if (native) api('/api/import/health').then(setPhone).catch(() => {}); }, [native]);
+  useEffect(() => { if (native) api('/api/features').then((d) => setAutoOn(!!d.features?.health_auto)).catch(() => {}); }, [native]);
 
-  async function syncPhone() {
+  async function toggleAuto(on) {
+    setAutoOn(on);
+    try { await put(`/api/features/health_auto`, { on }); } catch { setAutoOn(!on); setError('Der Schalter konnte nicht gespeichert werden.'); }
+  }
+
+  async function syncPhone(days = 30) {
     setBusy(true);
     setError('');
     setResult(null);
     try {
-      const payload = await syncPhoneHealth();
+      const payload = await syncPhoneHealth(days);
       const r = await post('/api/import/health', payload);
       setResult({ imported: r.imported, ignored: r.ignored, parameters: [], profile: [] });
       setPhone(await api('/api/import/health'));
@@ -156,11 +163,21 @@ export function AppleHealth({ onDone, onBusy }) {
       )}
       {native && (
         <>
-          <p className="small muted hint">In der App: die letzten 30 Tage aus HealthKit oder Health Connect übernehmen. Health Auto Export bleibt daneben möglich.</p>
-          <p className="small muted hint">Vom Telefon: {phone?.last ? `zuletzt am ${new Date(phone.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'noch nichts übernommen'}</p>
+          <label className="field health-auto"><span>Daten synchronisieren, einmal am Tag beim Öffnen der App</span>
+            <input type="checkbox" role="switch" checked={autoOn} onChange={(e) => toggleAuto(e.target.checked)} disabled={busy} /></label>
+          <p className="small muted hint">Letzte Synchronisierung: {phone?.last ? new Date(phone.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch nie'}</p>
           <div className="row">
-            <button className="btn primary" type="button" onClick={syncPhone} disabled={busy}>Vom Telefon übernehmen</button>
+            <button className="btn primary" type="button" onClick={() => syncPhone(30)} disabled={busy}>Jetzt synchronisieren</button>
+            <button className="btn" type="button" onClick={() => syncPhone(90)} disabled={busy}>Vollständig abgleichen (90 Tage)</button>
           </div>
+          <details className="apple-weg-hilfe">
+            <summary>Falls keine Daten erscheinen</summary>
+            <ul className="small muted">
+              <li>Health-Zugriff prüfen: iPhone-Einstellungen, Health, Datenfreigabe, Portal auswählen. Die Kategorien müssen eingeschaltet sein.</li>
+              <li>Ist ein Wert in der Health-App sichtbar, aber nicht hier, hilft der vollständige Abgleich.</li>
+              <li>Hat ein Gerät keine Werte gespeichert, kann das Portal sie nicht holen. Das liegt nicht am Portal.</li>
+            </ul>
+          </details>
         </>
       )}
       <div className="row">

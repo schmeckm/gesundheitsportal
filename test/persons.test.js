@@ -64,6 +64,7 @@ function seed(db, dir, mark, person) {
   if (has) add('photos', { image: enc(mark) });
   if (has) add('goals', { metric: 'schritte', target: person === 2 ? 2222 : 1111, start_day: TODAY });
   if (has) add('emergency_card', { data: JSON.stringify({ full_name: mark, allergies: [{ name: mark, reaction: '' }] }), picks: '{}' });
+  if (has) add('feature_switches', { feature: 'einfach', on_off: person === 2 ? 1 : 0 });
   if (has) add('practices', { name: mark, email: `${mark}@praxis.example` });
   if (has) add('shares', { label: mark, token_hash: mark, sections: '["labor"]', created_at: 1, expires_at: Date.now() + 1e6 });
   if (has) {

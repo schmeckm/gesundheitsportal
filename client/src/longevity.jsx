@@ -42,7 +42,7 @@ function Verlauf({ points }) {
     return {
       data: {
         datasets: [
-          { label: 'Biologisches Alter', data: line('bio'), borderColor: themed('indigo'), backgroundColor: themed('indigo'), borderWidth: 2, pointRadius: 4, pointHitRadius: 14 },
+          { label: 'Vergleichswert (Forschung)', data: line('bio'), borderColor: themed('indigo'), backgroundColor: themed('indigo'), borderWidth: 2, pointRadius: 4, pointHitRadius: 14 },
           { label: 'Dein Alter', data: line('alter'), borderColor: themed('ref'), backgroundColor: themed('ref'), borderDash: [5, 4], borderWidth: 2, pointRadius: 0, pointHitRadius: 14 },
         ],
       },
@@ -62,7 +62,7 @@ function Verlauf({ points }) {
   return (
     <>
       <div className="trend-legend small muted">
-        <span><i className="key-dot" style={{ background: 'var(--indigo)' }} /> Biologisches Alter</span>
+        <span><i className="key-dot" style={{ background: 'var(--indigo)' }} /> Vergleichswert (Forschung)</span>
         <span><i className="key-line" /> Dein Alter</span>
       </div>
       <div className="trend-chart"><Line data={data} options={options} role="img" aria-label={`Verlauf des biologischen Alters, ${points.length} Blutentnahmen`} /></div>
@@ -86,7 +86,7 @@ export function BiologischesAlter({ refreshKey, onChange }) {
   const all = d?.marker.map((m) => m.name).join(', ');
 
   return (
-    <Card title="Biologisches Alter" icon={<Hourglass size={16} />} wide>
+    <Card title="Vergleichswert (Forschung)" icon={<Hourglass size={16} />} wide>
       {error && <div className="alert" role="alert">Fehler: {error}</div>}
       {!d && !error && <p className="muted">Lade …</p>}
       {d && (
@@ -139,7 +139,7 @@ export function BiologischesAlter({ refreshKey, onChange }) {
             <details className="corr-more">
               <summary>Alle Ergebnisse als Tabelle ({points.length})</summary>
               <div className="table-wrap"><table className="thy-table">
-                <thead><tr><th>Datum</th><th>Biologisches Alter</th><th>Dein Alter</th><th>Abstand</th></tr></thead>
+                <thead><tr><th>Datum</th><th>Vergleichswert</th><th>Dein Alter</th><th>Abstand</th></tr></thead>
                 <tbody>{[...points].reverse().map((t) => <tr key={t.day}><td>{fmtDate(t.day)}</td><td>{year1(t.bio)}</td><td>{year1(t.alter)}</td><td>{t.abstand > 0 && '+'}{year1(t.abstand).replace('-', '−')}</td></tr>)}</tbody>
               </table></div>
             </details>

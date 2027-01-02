@@ -102,9 +102,13 @@ test('Arztbericht: Vorschläge einzeln übernehmen, Verweis, Erinnerung und Akte
   const { reports } = await get('/api/chat/reports');
   assert.deepEqual(reports, [{ datum: '2020-01-31', art: 'Arztbrief', zusammenfassung: 'Testzusammenfassung', auffaelligkeiten: ['Testauffälligkeit'] }]);
   answer('Antwort');
-  assert.equal((await call('POST', '/api/chat', { message: 'Testfrage' })).body.reply, 'Antwort');
+  assert.equal((await call('POST', '/api/chat', { message: 'Testfrage zum Befund' })).body.reply, 'Antwort');
   assert.ok(lastPrompt().includes(JSON.stringify(reports)));
   assert.ok(!lastPrompt().includes('Praxis Muster'));
+  // Fremdes Thema: keine Auswertung und keine Berichte an die KI, nur die Frage
+  await call('POST', '/api/chat', { message: 'Wie wird das Wetter morgen?' });
+  assert.ok(!lastPrompt().includes('Vorberechnete Auswertung') && !lastPrompt().includes(JSON.stringify(reports)));
+  assert.match(lastPrompt(), /Wie wird das Wetter morgen/);
 
   // Laborbefunde gehen nicht als Bericht mit. Bekanntes wird markiert und aktualisiert statt verdoppelt.
   answer({ ...LETTER, doc_date: '2020-06-01', doc_type: 'Laborbefund', checkups: [], diagnoses: [{ ...LETTER.diagnoses[0], name: 'testdiagnose a', status: 'bestaetigt' }], medications: [{ name: 'Testpräparat', dose: null, status: 'abgesetzt', quote: 'Testpräparat abgesetzt' }] });

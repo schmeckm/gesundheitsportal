@@ -5,7 +5,7 @@ import { DIAGNOSIS_LABEL } from './history.jsx';
 import { SchuetztGegen } from './vaccinations.jsx';
 import './suggestions.css';
 
-const GROUPS = [['impfung', 'Impfungen'], ['diagnose', 'Diagnosen'], ['eingriff', 'Eingriffe'], ['ereignis', 'Ereignisse'], ['medikament', 'Medikamente'], ['kontrolle', 'Empfohlene Kontrollen']];
+const GROUPS = [['impfung', 'Impfungen'], ['diagnose', 'Diagnosen'], ['eingriff', 'Eingriffe'], ['ereignis', 'Ereignisse'], ['medikament', 'Medikamente'], ['kontrolle', 'Vorsorge-Hinweise']];
 const TARGET = { impfung: 'Impfungen', diagnose: 'Diagnosen', eingriff: 'Eingriffe', ereignis: 'Ereignisse', medikament: 'Medikamente', kontrolle: 'Kontrollen' };
 const MED_LABEL = { aktuell: 'Aktuell', abgesetzt: 'Abgesetzt' };
 

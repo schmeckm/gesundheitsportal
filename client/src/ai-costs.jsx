@@ -6,7 +6,7 @@ import { Formel } from './formula.jsx';
 import './accounts.css';
 import './ai-costs.css';
 
-const PURPOSE = { befund: 'Befunde auslesen', chat: 'Akte fragen', erklaerung: 'Erklärungen zu Werten', empfehlung: 'Empfehlungen' };
+const PURPOSE = { befund: 'Befunde auslesen', chat: 'Akte fragen', erklaerung: 'Erklärungen zu Werten', empfehlung: 'Hinweise' };
 export const usd = (n) => (n > 0 && n < 0.01 ? 'unter USD 0.01' : `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const monthName = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
 const calls = (n) => `${n.toLocaleString('de-CH')} ${n === 1 ? 'Aufruf' : 'Aufrufe'}`;

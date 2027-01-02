@@ -29,6 +29,12 @@ function ways() {
       more: 'Das Portal darf dann lesen, aber nichts ändern oder löschen.',
     },
     {
+      name: 'Befunde aus GMX oder web.de holen', to: 'GMX bzw. web.de (Deutschland)', active: false, state: 'nur bei Bedarf',
+      data: ['Suchbegriffe und dein App-Passwort an dein Postfach, nur für diesen Abruf. Das Passwort wird nicht gespeichert'],
+      when: 'Nur wenn du den Abruf startest. Es wird nichts dauerhaft verbunden.',
+      more: 'Das Portal liest nur Anhänge, verändert oder löscht nichts im Postfach.',
+    },
+    {
       name: 'Bericht an eine Praxis senden', to: 'Google (USA) und die Praxis', active: gmail.send, state: gmail.send ? 'eingerichtet' : 'nicht eingerichtet',
       data: ['Ein PDF mit den Abschnitten und Befunden, die du auswählst. Es ist mit einem Passwort geschützt', 'E-Mail-Adresse, Betreff und Text der Mail, diese sind nicht verschlüsselt'],
       when: 'Nur, wenn du den Versand einzeln bestätigst.',

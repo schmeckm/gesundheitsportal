@@ -6,6 +6,8 @@ import { UNREAD } from './review.jsx';
 import { estimateFiles, mimeFromName } from './read-estimate.js';
 import { KostenHinweis, useEstimate } from './read-cost.jsx';
 import { PdfPreview } from './pdf-preview.jsx';
+import { mailProvider } from './mail-provider.js';
+import { ImapWizard } from './mail-imap.jsx';
 import './review.css';
 import './gmail.css';
 
@@ -38,6 +40,8 @@ export function GmailImport({ onDone, onReview, onClose }) {
   const [acc, setAcc] = useState(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [addr, setAddr] = useState('');
+  const prov = mailProvider(addr);
   const [locked, setLocked] = useState(false); // während des Imports nicht schliessen
 
   const load = () => api('/api/gmail').then(setAcc);
@@ -83,7 +87,7 @@ export function GmailImport({ onDone, onReview, onClose }) {
   return (
     <dialog ref={ref} className="dialog gmail" aria-labelledby="gmail-titel" onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); if (!locked) onClose(); }}>
       <header className="gmail-head">
-        <h3 id="gmail-titel"><Mail size={18} /> Befunde aus Gmail</h3>
+        <h3 id="gmail-titel"><Mail size={18} /> {acc?.configured && !acc.connected && prov?.route === 'imap' ? 'Befunde aus dem Postfach' : 'Befunde aus Gmail'}</h3>
         <button className="icon-btn plain" onClick={onClose} disabled={locked} aria-label="Schliessen"><X size={20} /></button>
       </header>
       {error && <div className="alert" role="alert">{error}</div>}
@@ -93,11 +97,22 @@ export function GmailImport({ onDone, onReview, onClose }) {
       {acc?.configured && !acc.connected && (
         <>
           {acc.expired && <p>Die Anmeldung bei Google gilt nicht mehr. Verbinde dein Konto neu.</p>}
-          <ul className="gmail-points">
-            <li>Das Portal bekommt dafür nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
-            <li>Gesucht wird nach Mails mit PDF- oder Bildanhang zu Labor, Arztbrief, Spital, Radiologie und ähnlichen Berichten. Wahrscheinliche Befunde stehen oben. Den Mailtext ruft das Portal nicht ab.</li>
-            <li>Mit «Ansehen» öffnest du einen Anhang, ohne ihn zu speichern. Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
-          </ul>
+          <label className="field"><span>Deine Mailadresse, nur zur Erkennung. Sie wird nicht gespeichert.</span>
+            <input className="input" type="email" autoComplete="email" value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
+          {prov && (prov.route === 'gmail' && <p className="small" role="status">Das ist ein Gmail-Konto. Du kannst es hier verbinden.</p>)}
+          {prov && !prov.route && <p className="small" role="status">{prov.name ? `${prov.name} ist hier noch nicht angebunden.` : 'Dieser Anbieter ist hier noch nicht angebunden.'} Du kannst Befunde als PDF oder Bild hochladen.</p>}
+        </>
+      )}
+      {acc?.configured && !acc.connected && prov?.route === 'imap' && (
+        <ImapWizard addr={addr} prov={prov} onDone={onDone} onReview={onReview} />
+      )}
+      {acc?.configured && !acc.connected && (!prov || prov.route === 'gmail') && (
+        <>
+          <ol className="gmail-points gmail-steps">
+            <li><b>Verbinden.</b> Das Portal bekommt dafür nur Lesezugriff. Google erteilt ihn für das ganze Postfach, enger geht es dort nicht.</li>
+            <li><b>Auswählen.</b> Gesucht wird nach Mails mit PDF- oder Bildanhang zu Labor, Arztbrief, Spital, Radiologie und ähnlichen Berichten. Wahrscheinliche Befunde stehen oben. Den Mailtext ruft das Portal nicht ab.</li>
+            <li><b>Prüfen und importieren.</b> Mit «Ansehen» öffnest du einen Anhang, ohne ihn zu speichern. Importiert wird nur, was du ankreuzt. Danach prüfst du die Werte wie beim Hochladen.</li>
+          </ol>
           <div className="row">
             <button className="btn primary" onClick={connect}>Mit Google verbinden</button>
             {!acc.send && <button className="btn" onClick={forget}>Zugangsdaten löschen</button>}

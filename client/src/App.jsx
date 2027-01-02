@@ -11,7 +11,7 @@ import { HinweisBestaetigen, KiFragen, KiZustimmung } from './privacy.jsx';
 import { Einrichtung } from './setup.jsx';
 import { HandyVerbinden, PairClaim } from './pair.jsx';
 import { PortalAdresse } from './connect.jsx';
-import { needsPortalAddress } from './native.js';
+import { needsPortalAddress, isNativeApp, syncPhoneHealth } from './native.js';
 import { AkteHinweis, AkteWechseln, SWITCHED } from './family.jsx';
 import { Chat, Einnahme, Auswertung } from './cards-a.jsx';
 import { Pruefen } from './review.jsx';
@@ -41,6 +41,59 @@ import { Heute } from './heute.jsx';
 const ICONS = { '': LayoutDashboard, heute: HeartPulse, werte: ChartLine, longevity: Hourglass, hinzufuegen: CirclePlus, akte: FolderHeart, assistant: MessageCircle };
 const current = () => parseHash(window.location.hash);
 
+// Funktion «Medikamente heute»: aktuelle Präparate, abhaken, wenn eingenommen. Nutzt die bestehenden Einnahmen.
+const MedHeute = () => {
+  const [data, setData] = useState(null);
+  const [msg, setMsg] = useState('');
+  const load = () => api('/api/features/medikamente').then(setData).catch((e) => setMsg('Fehler: ' + e.message));
+  useEffect(() => { load(); }, []);
+  async function nehmen(m) {
+    try {
+      await post('/api/intakes', { medication: m.name, dose: m.dose, slot: 'sonstig' });
+      setMsg(`${m.name} eingetragen.`);
+      load();
+    } catch (e) {
+      setMsg('Fehler: ' + e.message);
+    }
+  }
+  if (!data) return null;
+  return (
+    <section className="card">
+      <h3>Heute einnehmen</h3>
+      {!data.meds.length && <p className="muted">Keine aktuellen Medikamente eingetragen.</p>}
+      {data.meds.map((m) => {
+        const t = data.taken.find((x) => x.medication === m.name);
+        return (
+          <div key={m.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, margin: '10px 0' }}>
+            <span><b>{m.name}</b>{m.dose && <span className="small muted"> · {m.dose}</span>}</span>
+            {t
+              ? <span role="status">Eingenommen um {new Date(t.taken_at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })}</span>
+              : <button className="btn primary" onClick={() => nehmen(m)}>Eingenommen</button>}
+          </div>
+        );
+      })}
+      <div className="status" role="status">{msg}</div>
+    </section>
+  );
+};
+
+// Startseite für «Einfache Startseite» (Funktion, vorher einschalten): vier grosse Kacheln
+const EinfacheStartseite = () => (
+  <div className="einfach-start">
+    {[['#heute', 'Heute', 'Was heute ansteht'], ['#hinzufuegen/checkin', 'Tages-Check', 'Wie geht es dir heute?'], ['#akte/notfall', 'Notfallblatt', 'Für Notfälle'], ['#assistant', 'Akte fragen', 'Fragen stellen']].map(([href, title, sub]) => (
+      <a key={href} className="card einfach-kachel" href={href}><b>{title}</b><span className="small muted">{sub}</span></a>
+    ))}
+  </div>
+);
+
+// Karte «Akte fragen» auf der Übersicht, ersetzt den Eintrag in der unteren Leiste
+const AkteFragenKarte = () => (
+  <a className="card" href="#assistant" style={{ display: 'flex', gap: 12, alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
+    <MessageCircle size={22} />
+    <span><b>Akte fragen</b><br /><span className="small muted">Fragen zu deinen Werten, Befunden und zur Nutzung der App stellen</span></span>
+  </a>
+);
+
 export default function App() {
   if (needsPortalAddress()) return <PortalAdresse />;
   return <Portal />;
@@ -66,6 +119,29 @@ function Portal() {
   // Beim Abmelden offene Dialoge schliessen, das nächste Konto fängt sauber an
   const signedOut = () => { setUser(null); setReview(null); setGmail(false); setConsent(false); setSeen(new Set()); };
   const bump = () => setRefresh((n) => n + 1);
+  const [features, setFeatures] = useState({}); // zuschaltbare Funktionen, alle aus bis die Person sie einschaltet
+  useEffect(() => { if (user) api('/api/features').then((d) => setFeatures(d.features)).catch(() => {}); }, [user?.person, refresh]);
+  useEffect(() => { document.documentElement.classList.toggle('einfach', !!features.einfach); }, [features.einfach]);
+  // Telefon-Daten einmal am Tag beim Öffnen der App abgleichen, nur wenn die Person das eingeschaltet hat. Der Knopf bleibt für zwischendurch.
+  useEffect(() => {
+    if (!user || !features.health_auto || !isNativeApp()) return undefined;
+    const key = `health_auto_${user.person}`;
+    const sync = async () => {
+      const today = new Date().toLocaleDateString('sv-SE');
+      let done = null;
+      try { done = localStorage.getItem(key); } catch { /* ohne Speicher gilt der Tag als offen */ }
+      if (document.visibilityState !== 'visible' || done === today) return;
+      try {
+        const payload = await syncPhoneHealth();
+        await post('/api/import/health', payload);
+        try { localStorage.setItem(key, today); } catch { /* ohne Speicher wird am Tag mehrfach abgeglichen */ }
+        setDocs((n) => n + 1);
+      } catch { /* Fehler stören nicht, der manuelle Knopf bleibt */ }
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [user?.person, features.health_auto]);
 
   useEffect(() => {
     api('/api/me').then((me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }).catch(() => setUser(null));
@@ -143,11 +219,13 @@ function Portal() {
   // key mit theme: Diagramme übernehmen Farben nur beim Aufbau.
   const cards = {
     'heute/': () => <Heute me={user} refreshKey={refresh} />,
-    '/': () => (
+    '/': () => features.einfach ? (<><EinfacheStartseite />{features.medikamente && <MedHeute />}</>) : (
       <>
-        <Gesamtstatus refreshKey={refresh} />
-        <LetzteDokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
+        {features.medikamente && <MedHeute />}
         <ToDo refreshKey={docsKey} onChange={bump} onReview={setReview} onPlan={() => setPlan((n) => n + 1)} />
+        <Gesamtstatus refreshKey={refresh} />
+        {!user.care && <AkteFragenKarte />}
+        <LetzteDokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
         <Ziele refreshKey={refresh} />
         <Erinnerungen refreshKey={refresh} onChange={bump} plan={plan} />
         <Arzttermin />
@@ -160,6 +238,9 @@ function Portal() {
     'werte/zusammenhaenge': () => <Zusammenhaenge key={refresh} />,
     'werte/befinden': () => <Checkin key={theme} history refreshKey={refresh} />,
     'werte/woche': () => <Wochenrueckblick active={here === 'werte/woche'} refreshKey={refresh} onSeen={() => setDocs((n) => n + 1)} />,
+    'werte/longevity': () => <BiologischesAlter key={theme} refreshKey={refresh} onChange={bump} />,
+    'werte/longevity-fitness': () => <Fitness key={`${theme}-${refresh}`} />,
+    'werte/longevity-vergleich': () => <VorherNachher refreshKey={refresh} />,
     'longevity/': () => <BiologischesAlter key={theme} refreshKey={refresh} onChange={bump} />,
     'longevity/fitness': () => <Fitness key={`${theme}-${refresh}`} />,
     'longevity/vergleich': () => <VorherNachher refreshKey={refresh} />,
@@ -202,7 +283,7 @@ function Portal() {
           </div>
         </a>
         <nav className="pages" aria-label="Bereiche">
-          {(user.care ? AREAS.filter((a) => a.id === 'heute') : AREAS).map(({ id, label }) => {
+          {(user.care ? AREAS.filter((a) => a.id === 'heute') : AREAS.filter((a) => a.nav !== false)).map(({ id, label }) => {
             const Icon = ICONS[id];
             return <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><Icon size={20} /> {label}</a>;
           })}

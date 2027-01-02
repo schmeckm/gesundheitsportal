@@ -44,11 +44,12 @@ export function pairCode(input) {
   return code;
 }
 
-export async function syncPhoneHealth() {
+// Liest die letzten Tage aus Health. 30 für den normalen Abgleich, 90 für den vollständigen.
+export async function syncPhoneHealth(days = 30) {
   const { registerPlugin } = await import('@capacitor/core');
   const PortalHealth = registerPlugin('PortalHealth');
   await PortalHealth.requestPermissions();
-  const payload = await PortalHealth.readDaily({ days: 30 });
+  const payload = await PortalHealth.readDaily({ days });
   if (!payload?.data?.metrics) throw new Error('Vom Telefon kamen keine Tageswerte.');
   return payload;
 }

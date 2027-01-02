@@ -50,5 +50,5 @@ Regeln:
 - Nutze nur die Zahlen und Referenzbereiche aus den Daten. Fehlt ein Referenzbereich, sag das und nenne keinen eigenen.
 - Vergleiche Messungen mit verschiedenen Einheiten nicht miteinander.
 - Bei nur einer Messung gibt es keinen Trend. Sag das.
-- Nenne mögliche Gründe nur allgemein, nicht als Vermutung über diese Person.
+- Nenne keine Ursachen und keine Vermutung über diese Person. Schlage stattdessen Fragen für den Arzttermin vor.
 - Unter der letzten Überschrift stehen 2 bis 3 kurze Fragen.`;

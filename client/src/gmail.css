@@ -36,3 +36,13 @@
 .gmail-foot { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 10px 20px 20px; background: var(--surface); border-top: 1px solid var(--line); }
 .gmail-foot p { margin: 0; }
 .gmail-foot .read-cost { margin: 6px 0 0; }
+
+/* Anbieter-Symbol (eigene Gestaltung, keine Markenlogos) */
+.imap-badge { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.provider-symbol { flex: 0 0 auto; }
+.provider-symbol .symbol-indigo { fill: var(--indigo); }
+.provider-symbol .symbol-good { fill: var(--good); }
+.provider-symbol .symbol-muted { fill: var(--muted); }
+.provider-symbol .symbol-text { font: 700 11px system-ui, sans-serif; fill: var(--on-accent); }
+.imap-badge { font-size: 1rem; margin: 8px 0; }
+.gmail-steps > li { margin-bottom: 6px; }

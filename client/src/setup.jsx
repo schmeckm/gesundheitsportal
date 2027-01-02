@@ -12,6 +12,11 @@ export function Einrichtung({ onDone, onLogout }) {
   const [created, setCreated] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function copyPassword(pw) {
+    navigator.clipboard?.writeText(pw).then(() => setCopied(true)).catch(() => setCopied(false));
+  }
 
   useEffect(() => {
     api('/api/setup').then((s) => { if (!s.pending) onDone(); else setProfile((p) => ({ ...p, ...s.profile })); }).catch((e) => setError(e.message));
@@ -68,7 +73,7 @@ export function Einrichtung({ onDone, onLogout }) {
     <div className="login-wrap">
       <div className="card login-card">
         <h1>Portal einrichten</h1>
-        <p className="muted">Schritt {step} von 3. Du kannst Angaben überspringen und später im Menü ergänzen. KI-Schlüssel und Health Auto Export trägst du danach im Benutzermenü unter Einstellungen ein.</p>
+        <p className="muted">Drei kurze Angaben, jede ist freiwillig: mit «Später» geht es weiter, und alles lässt sich im Menü nachtragen. Ohne KI-Schlüssel speichert das Portal Befunde, liest sie aber nicht aus. Den Schlüssel trägst du im Benutzermenü unter Einstellungen ein.</p>
         {step === 1 && (
           <form onSubmit={saveProfile}>
             <p>Dein Gesundheitsprofil. Diese Angaben bleiben im Portal und gehen nicht an die KI.</p>
@@ -80,7 +85,7 @@ export function Einrichtung({ onDone, onLogout }) {
               <select className="input" value={profile.blood_type || ''} onChange={set('blood_type')}><option value="">keine Angabe</option>{BLOOD.map((b) => <option key={b}>{b}</option>)}</select></label>
             {error && <div className="alert" role="alert">{error}</div>}
             <button className="btn primary" disabled={busy}>Weiter</button>
-            <button className="btn" type="button" onClick={() => setStep(2)}>Überspringen</button>
+            <button className="btn" type="button" onClick={() => setStep(2)}>Später</button>
           </form>
         )}
         {step === 2 && (
@@ -88,13 +93,22 @@ export function Einrichtung({ onDone, onLogout }) {
             <p>Optional ein eigenes Alltagskonto. Das erste Konto bleibt die Verwaltung.</p>
             <label className="field"><span>Benutzername für das Alltagskonto</span><input className="input" value={personal} onChange={(e) => setPersonal(e.target.value)} /></label>
             {error && <div className="alert" role="alert">{error}</div>}
-            <button className="btn primary" disabled={busy}>{personal.trim() ? 'Konto anlegen' : 'Weiter'}</button>
+            <button className={personal.trim() ? 'btn primary' : 'btn'} disabled={busy}>{personal.trim() ? 'Konto anlegen' : 'Später'}</button>
           </form>
         )}
         {step === 3 && (
           <form onSubmit={addFamily}>
-            {created && <p role="status">Alltagskonto <b>{created.username}</b> angelegt. Startpasswort: <b>{created.password}</b>. Es muss beim ersten Anmelden geändert werden.</p>}
-            <p>Optional eine weitere Person, zum Beispiel ein Kind. Die Akte hat kein eigenes Konto und wird von dir geführt.</p>
+            {created && (
+              <div className="consent" role="status">
+                <p>Alltagskonto <b>{created.username}</b> angelegt.</p>
+                <p>Startpasswort: <code>{created.password}</code></p>
+                <div className="row">
+                  <button type="button" className="btn" onClick={() => copyPassword(created.password)}>{copied ? 'Kopiert' : 'Kopieren'}</button>
+                </div>
+                <p className="small muted">Bitte notieren. Es muss beim ersten Anmelden geändert werden.</p>
+              </div>
+            )}
+            <p>Optional eine weitere Person, zum Beispiel ein Kind. Die Akte hat kein eigenes Konto und wird von dir geführt. Ohne Eingabe einfach abschliessen.</p>
             <label className="field"><span>Name</span><input className="input" value={family} onChange={(e) => setFamily(e.target.value)} /></label>
             {error && <div className="alert" role="alert">{error}</div>}
             <button className="btn primary" disabled={busy}>Einrichtung abschliessen</button>
