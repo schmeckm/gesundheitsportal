@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KeyRound, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { api, post } from './api.js';
 import { usd } from './ai-costs.jsx';
+import { ServerStatus } from './ServerStatus.jsx';
 import './accounts.css';
 import './family.css';
 
@@ -87,6 +88,11 @@ export function Verwaltung({ me, onCosts, onClose }) {
           </div>
         </div>
       )}
+
+      {data?.operations && <ServerStatus info={data.operations} busy={busy} onRefresh={async () => {
+        const next = await api('/api/admin');
+        setData(d => ({ ...d, operations: next.operations, backup: next.backup }));
+      }} />}
 
       <h4>Konten</h4>
       <ul className="accounts-list">

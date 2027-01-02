@@ -30,6 +30,11 @@ test('Browser-Backup prüft Datenbank, ZIP und Scans vor dem Austausch', async (
   const image = { name: 'scans/1.enc', data: fs.readFileSync(scan) };
   fs.renameSync(scan, path.join(scans, '2.enc'));
   const zip = zipStore([data, image]);
+  const future = openDatabase(saved);
+  future.pragma('user_version = 99999');
+  future.close();
+  const newer = zipStore([{ ...data, data: fs.readFileSync(saved) }, image]);
+  assert.throws(() => stageBackup(newer), /neuere Version/);
   for (const bad of [zipStore([data]), zipStore([data, { ...image, data: 'defekt' }]), zipStore([data, image, image]), zip.subarray(0, -1)]) {
     assert.throws(() => stageBackup(bad));
     assert.equal(fs.existsSync(path.join(dir, 'restore-pending')), false);

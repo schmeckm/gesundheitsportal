@@ -19,3 +19,9 @@
 .share-form fieldset p { margin: 4px 0 0; }
 .share-form input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--teal-text); }
 .accounts summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+.admin .ops { margin: 14px 0; padding: 0 12px 12px; border: 1px solid var(--line); border-radius: var(--r-s); }
+.admin .ops p { margin: 3px 0; }
+.admin .ops-space { display: grid; gap: 4px; margin-top: 8px; }
+.admin .ops progress { width: 100%; height: 8px; accent-color: var(--teal-text); }
+.admin .ops .link-btn { min-height: 44px; }
