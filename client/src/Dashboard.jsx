@@ -13,15 +13,20 @@ export function Range({ days, change }) {
 }
 
 function Spark({ points }) {
-  if (points.length < 2 || points.some(p => p.sign || p.value2 != null)) return null;
+  if (points.length < 2 || points.some(p => p.sign)) return null;
   const values = points.map(p => p.value);
-  const lo = values.reduce((a,b) => Math.min(a,b)), span = values.reduce((a,b) => Math.max(a,b)) - lo;
+  const paired = points.every(p => Number.isFinite(p.value2));
+  if (!paired && points.some(p => p.value2 != null)) return null;
+  const both = paired ? values.concat(points.map(p => p.value2)) : values;
+  const lo = both.reduce((a,b) => Math.min(a,b)), span = both.reduce((a,b) => Math.max(a,b)) - lo;
   const times = points.map(p => Date.parse(p.day.slice(0,10)));
   const duration = times.at(-1) - times[0];
   if (!(duration > 0)) return null;
-  const xy = values.map((v,i) => [3 + (times[i] - times[0]) * 194 / duration, span ? 37 - 32 * (v-lo)/span : 21]);
+  const y = v => span ? 37 - 32 * (v-lo)/span : 21;
+  const xy = values.map((v,i) => [3 + (times[i] - times[0]) * 194 / duration, y(v)]);
   return <svg className="dash-spark" viewBox="0 0 200 42" aria-hidden="true">
     <polyline points={xy.map(p => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    {paired && <polyline points={xy.map(([x],i) => [x, y(points[i].value2)].join(',')).join(' ')} fill="none" stroke="var(--muted)" strokeDasharray="4 2" strokeWidth="2" />}
     <circle cx="197" cy={xy.at(-1)[1]} r="3" fill="currentColor" />
   </svg>;
 }
@@ -37,6 +42,7 @@ function Metric({ s, end, days }) {
         <span className="dash-reading">{reading(last)} <small>{s.unit}</small></span>
         <span className="small muted">{fmtDate(last.day)} · {visible.length} {visible.length === 1 ? 'Wert' : 'Werte'}</span>
         <Spark points={visible} />
+        {last.value2 != null && visible.length > 1 && visible.every(p => Number.isFinite(p.value2) && !p.sign) && visible[0].day.slice(0,10) !== last.day.slice(0,10) && <span className="small">Zweiter Wert gestrichelt</span>}
         {diff != null && <span className="small">{diff > 0 ? '+' : ''}{num(diff)} {s.unit} seit {fmtDate(visible[0].day)}</span>}
       </> : <span className="small muted">Keine Messung im Zeitraum{recent && ' · letzter Wert am ' + fmtDate(recent.day)}</span>}
     </summary>
@@ -97,6 +103,6 @@ export function Dashboard({ refreshKey, own, active }) {
       <div className="dash-grid">{selected.map(s => <Metric key={seriesKey(s)} s={s} days={days} end={end} />)}</div>
       <p className="small muted">Kachel öffnen für Einzelwerte. Die Differenz vergleicht die erste und letzte Messung im Zeitraum.</p>
     </>}
-    <a href="#werte/schilddruese">Schilddrüse und Hashimoto öffnen</a>
+    <a className="link-btn" href="#werte/schilddruese">Schilddrüse und Hashimoto öffnen</a>
   </section>;
 }

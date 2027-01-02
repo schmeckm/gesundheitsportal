@@ -26,3 +26,9 @@
 .thy-days li { display:grid; grid-template-columns:7rem 1fr; align-items:baseline; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; line-height:1.6; }
 .thy-days time { font-weight:600; color:var(--teal-text); }
 @media(max-width:520px) { .thy-days li { grid-template-columns:1fr; gap:2px; } .dash-range button { padding-inline:8px; } }
+
+.health-dash a, .thy-history a { color:var(--teal-text); text-underline-offset:3px; }
+@media(max-width:520px) {
+  .dash-range { display:grid; grid-template-columns:1fr 1.1fr 1.1fr 1.33fr .8fr; }
+  .dash-range button { min-height:44px; padding:4px 1px; font-size:13px; }
+}
