@@ -1,5 +1,5 @@
 # Stufe 1: React-Oberfläche bauen (Vite, Ergebnis in /app/dist). Hängt nicht vom Prozessor ab, läuft deshalb immer auf dem des Bau-Rechners.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS client
+FROM --platform=$BUILDPLATFORM node:24-alpine AS client
 WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY client/ ./
 RUN npm run build
 
 # Stufe 2: Pakete des Servers. Die Build-Werkzeuge (falls für better-sqlite3 kein fertiges Binary passt) bleiben in dieser Stufe.
-FROM node:22-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
@@ -15,7 +15,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && rm -rf node_modules/better-sqlite3/deps node_modules/better-sqlite3/src
 
 # Stufe 3: Laufzeit-Image mit Express-Server
-FROM node:22-alpine AS portal
+FROM node:24-alpine AS portal
 WORKDIR /app
 # npm braucht das fertige Portal nicht. Weniger Programme heisst weniger Schwachstellen.
 # Das Basis-Image hinkt bei Sicherheits-Updates von Alpine manchmal hinterher, deshalb zuerst upgrade.

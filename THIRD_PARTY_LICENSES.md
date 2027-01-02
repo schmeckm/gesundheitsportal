@@ -37,7 +37,7 @@ Wer ein fertiges Docker-Image oder die gebaute Oberfläche weitergibt, muss die 
 | [async-generator-function](https://www.npmjs.com/package/async-generator-function) | 1.0.0 | MIT |
 | [base64-js](https://www.npmjs.com/package/base64-js) | 1.5.1 | MIT |
 | [bcryptjs](https://www.npmjs.com/package/bcryptjs) | 3.0.3 | BSD-3-Clause |
-| [better-sqlite3](https://www.npmjs.com/package/better-sqlite3) | 11.10.0 | MIT |
+| [better-sqlite3](https://www.npmjs.com/package/better-sqlite3) | 12.11.1 | MIT |
 | [bindings](https://www.npmjs.com/package/bindings) | 1.5.0 | MIT |
 | [bl](https://www.npmjs.com/package/bl) | 4.1.0 | MIT |
 | [body-parser](https://www.npmjs.com/package/body-parser) | 2.4.0 | MIT |
