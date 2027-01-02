@@ -87,6 +87,10 @@ test('Hinweis bestätigen, KI je Akte und Anbieter zustimmen, ohne Zustimmung ge
   assert.equal((await call('anna', 'POST', `/api/documents/${first.id}/read`, {})).status, 409);
   assert.equal((await call('anna', 'POST', `/api/documents/${first.id}/confirm`, filled)).body.values, 1);
   assert.equal((await call('anna', 'POST', '/api/explain', { parameter: 'Testwert' })).status, 428);
+  const preview = (await call('anna', 'GET', '/api/chat/specialists/labs')).body;
+  assert.equal(preview.rows.length, 1);
+  const specialist = { provider:'claude', message:'Test', version:preview.version, indices:[0] };
+  assert.equal((await call('anna', 'POST', '/api/chat/specialists/labs', specialist)).status, 428);
   const second = (await upload('anna', 'zwei')).body;
   assert.deepEqual(sent(), []);
 

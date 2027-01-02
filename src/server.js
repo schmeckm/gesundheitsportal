@@ -29,6 +29,7 @@ import { createHealthImports } from './health-imports.js';
 import { importSetupRoutes } from './import-setup.js';
 import { aiSetupRoutes } from './ai-setup.js';
 import { securityHeaders, blockForeign, attemptLimiter } from './protection.js';
+import { specialistRoutes } from './specialists.js';
 import { askAssistant, assistantRoutes } from './assistant.js';
 import { noticeAccepted, noticeRoutes } from './notice.js';
 import { checkConsent, consentPending, consentRoutes, hasConsent } from './consent.js';
@@ -826,6 +827,8 @@ app.use('/api', todoRouter);
 app.use('/api', goalsRouter);
 app.use('/api', loseRouter);
 app.use('/api', weekReviewRouter);
+
+specialistRoutes(app, COACH_PROMPT);
 
 app.post('/api/chat', express.json({ limit: '10kb' }), async (req, res) => {
   const message = String(req.body?.message || '').slice(0, 2000);
