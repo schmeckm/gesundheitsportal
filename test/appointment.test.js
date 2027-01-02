@@ -40,6 +40,7 @@ test('Arzttermin: Fragen verwalten, Zusammenfassung mit Verlauf und Medikamenten
   db = new Database(env.DB_PATH);
   const add = db.prepare('INSERT INTO measurements (measured_on, parameter, value, value_text, unit, ref_high, source, person_id) VALUES (?, ?, ?, ?, ?, ?, ?, 1)');
   add.run('2020-02-01', 'Testwert', 5, null, 'mg/l', 4, 'lab');
+  add.run('2020-02-01', 'Testwert', 5, null, 'mg/l', 4, 'lab');
   add.run('2020-01-01', 'Testwert', 1, '< 1', 'mg/l', 4, 'lab');
   add.run('unbekannt', 'Testwert', 2, null, 'mg/l', 4, 'lab');
   add.run('2020-01-01', 'Testprobe', null, 'negativ', null, null, 'lab');
@@ -52,9 +53,10 @@ test('Arzttermin: Fragen verwalten, Zusammenfassung mit Verlauf und Medikamenten
   const c = await summary();
   // Apple-Tageswerte gehören nicht zu den Laborwerten
   assert.deepEqual(c.laborwerte.map((s) => s.parameter), ['Testwert']);
+  assert.equal(c.laborwerte[0].gruppe, 'Weitere Biomarker');
   assert.deepEqual(c.laborwerte[0].points.map((p) => [p.day, p.sign, p.value, p.out]), [['2020-01-01', '<', 1, false], ['2020-02-01', undefined, 5, true]]);
   assert.equal(c.labor_ohne_datum, 1);
-  assert.deepEqual(c.labor_ohne_zahl, [{ parameter: 'Testprobe', text: 'negativ', day: '2020-01-01' }]);
+  assert.deepEqual(c.labor_ohne_zahl, []);
   assert.deepEqual([c.medikamente[0].dosis, c.medikamente[0].anzahl], ['10 mg', 3]);
   assert.deepEqual(c.berichtsmedikamente, [{ name: 'Testmittel B', dose: '1 mg', status: 'aktuell', quelle: 'Testbericht', quelle_tag: '2020-01-05' }]);
 });

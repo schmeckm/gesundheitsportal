@@ -1,4 +1,5 @@
 import { isDay } from './trends.js';
+import { portalName } from './names.js';
 
 // Zuordnung von Messwerten zu Organsystemen. Anpassbar, transparent.
 // Jeder Laborwert gehört zu genau einem System, damit er nirgends doppelt zählt.
@@ -8,8 +9,8 @@ export const SYSTEMS = [
   {
     id: 'hormone', name: 'Hormone', werte: [
       ['TSH', 'TSH basal', 'basales TSH', 'TSH sensitiv', 'TSH ultrasensitiv', 'Thyreotropin'],
-      ['fT4', 'Freies T4', 'T4 frei', 'T4 freies', 'Freies Thyroxin', 'Thyroxin frei'],
-      ['fT3', 'Freies T3', 'T3 frei', 'T3 freies', 'Freies Trijodthyronin', 'Trijodthyronin frei'],
+      ['fT4', 'Freies T4', 'T4 frei', 'T4 freies', 'Free T4', 'Freies Thyroxin', 'Thyroxin frei', 'Freies Thyroxin (T4)', 'Freies T4 (fT4)'],
+      ['fT3', 'Freies T3', 'T3 frei', 'T3 freies', 'Free T3', 'Freies Trijodthyronin', 'Trijodthyronin frei', 'Freies Trijodthyronin (T3)', 'Freies T3 (fT3)'],
       ['T4', 'T4 gesamt', 'Thyroxin'], ['T3', 'T3 gesamt', 'Trijodthyronin'],
       ['TPO-Antikörper', 'TPO-AK', 'Anti-TPO', 'Anti-TPO-Antikörper', 'Anti-TPO-AK', 'TPO', 'Thyreoperoxidase-Antikörper'],
       ['Thyreoglobulin-Antikörper', 'Tg-AK', 'TAK', 'Anti-Tg', 'Tg-Antikörper'], ['Thyreoglobulin'],
@@ -87,6 +88,8 @@ export const SYSTEMS = [
 const norm = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/[^a-z0-9äöüγ]/g, '');
 const KNOWN = new Map(SYSTEMS.flatMap((s) => s.werte.flatMap((names) => names.map((n) => [norm(n), { system: s.id, key: names[0] }]))));
 
+export const OTHER_BIOMARKERS = 'Weitere Biomarker';
+
 // Findet das Organsystem zu einem Wert. Unbekannte Namen geben null, geraten wird nicht.
 export function findOrgan(parameter) {
   const name = String(parameter || '');
@@ -104,6 +107,31 @@ export function findOrgan(parameter) {
   const inner = KNOWN.get(norm(m[2]));
   if (outer && inner) return outer === inner || outer.key === inner.key ? outer : null;
   return outer || inner || null;
+}
+
+// Gruppe für Verlauf und Arzt-Zusammenfassung. Unbekannte Namen bleiben Weitere Biomarker, geraten wird nicht.
+export function labGroup(parameter) {
+  const hit = findOrgan(parameter) || findOrgan(portalName(parameter));
+  return SYSTEMS.find((s) => s.id === hit?.system)?.name || OTHER_BIOMARKERS;
+}
+
+const GROUP_RANK = new Map([...SYSTEMS.map((s) => s.name), OTHER_BIOMARKERS].map((name, i) => [name, i]));
+
+export function withLabGroups(series) {
+  return series
+    .map((s) => ({ ...s, gruppe: labGroup(s.parameter) }))
+    .sort((a, b) => GROUP_RANK.get(a.gruppe) - GROUP_RANK.get(b.gruppe) || a.parameter.localeCompare(b.parameter, 'de') || String(a.unit || '').localeCompare(String(b.unit || ''), 'de'));
+}
+
+export function groupedLabs(series) {
+  const list = series[0]?.gruppe ? series : withLabGroups(series);
+  const out = [];
+  for (const s of list) {
+    const last = out[out.length - 1];
+    if (last && last.title === s.gruppe) last.items.push(s);
+    else out.push({ title: s.gruppe, items: [s] });
+  }
+  return out;
 }
 
 export function rate({ value, ref_low: lo, ref_high: hi }) {

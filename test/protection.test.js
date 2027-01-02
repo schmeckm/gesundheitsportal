@@ -63,6 +63,7 @@ test('Kopfzeilen, kein Zwischenspeichern, fremde Seiten dürfen nicht schreiben'
   const csp = page.headers.get('content-security-policy');
   assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`), 'das Skript der Druckseite ist erlaubt');
   assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+  assert.match(csp, /frame-src 'self' blob:/);
   assert.equal(page.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(page.headers.get('x-powered-by'), null);
   assert.equal(page.headers.get('strict-transport-security'), null, 'ohne https kein HSTS');

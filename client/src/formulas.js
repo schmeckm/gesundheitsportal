@@ -175,6 +175,22 @@ export const FORMULAS = {
     limits: 'Die 5 Prozentpunkte hat das Portal festgelegt, sie sind keine medizinische Grenze. Fehlt ein Nährwert, gibt es keinen Teller. Tage ohne Eintrag zählen nicht als 0.',
     source: null,
   },
+  'eiweiss-gewicht': {
+    title: 'Eiweiss aus Gewicht und Ziel',
+    group: 'Ernährung',
+    formula: 'Eiweiss in g = Gewicht in kg × gewählter Faktor in g/kg',
+    text: 'Du wählst das Gewicht und den Faktor. 0.8 g/kg ist der DGE-Referenzwert für Erwachsene von 19 bis unter 65 Jahren, 1.0 g/kg der Schätzwert ab 65. 1.4 bis 2.0 g/kg nennt die ISSN für Menschen, die trainieren. 1.6 g/kg liegt dazwischen. Die Bandbreite reicht vom gewählten Faktor bis 0.2 g/kg darüber, höchstens 2.0 g/kg.',
+    limits: 'Das ist eine Rechenhilfe, keine persönliche Vorgabe. Die DGE rechnet bei Übergewicht mit dem Normalgewicht. Schwangerschaft, Stillzeit, Nierenerkrankung und andere Besonderheiten gehören in die Praxis. Ohne Speichern gilt der Vorschlag nicht.',
+    source: { name: 'DGE, Referenzwert Protein', url: 'https://www.dge.de/wissenschaft/referenzwerte/protein/' },
+  },
+  'richtwerte-ernaehrung': {
+    title: 'Richtwerte für Energie und Nährstoffe',
+    group: 'Ernährung',
+    formula: 'Grundumsatz Männer = 10 × kg + 6.25 × cm − 5 × Alter + 5\nGrundumsatz Frauen = 10 × kg + 6.25 × cm − 5 × Alter − 161\nTagesenergie = Grundumsatz × Aktivitätsfaktor + Zielanpassung\nFaustformel ohne vollständiges Profil = kg × kcal je kg der Aktivität + Zielanpassung\nEnergie von–bis = Zielwert ± 100 kcal\nEiweiss von–bis = kg × Faktor bis kg × (Faktor + 0.2)\nFett von–bis = kg × 0.8 bis kg × 1.0\nKohlenhydrate = (Energie − Eiweiss × 4.1 − Fett × 9.3) ÷ 4.1\nSoll % = Energie des Nährstoffs ÷ Summe × 100',
+    text: 'Du wählst Ziel, Aktivität und den Eiweiss-Faktor. Mit Grösse, Alter und Geschlecht männlich oder weiblich gilt Mifflin-St. Jeor. Fehlt eine dieser Angaben, gilt die Gewichts-Faustformel: 25, 30 oder 35 kcal je kg. Die Soll-Anteile kommen aus den mittleren Grammwerten, die Rundung geht an die Kohlenhydrate, damit die Summe 100 % bleibt.',
+    limits: 'Das ist eine Rechenhilfe, keine persönliche Vorgabe. Schwangerschaft, Stillzeit, Nierenerkrankung und andere Besonderheiten gehören in die Praxis. Ohne Speichern gilt der Vorschlag nicht.',
+    source: { name: 'Mifflin et al., American Journal of Clinical Nutrition 1990', url: 'https://pubmed.ncbi.nlm.nih.gov/2305711/' },
+  },
   'ernaehrung-schnitt': {
     title: 'Durchschnitt der Nährwerte',
     group: 'Ernährung',

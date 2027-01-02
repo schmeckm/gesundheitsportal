@@ -52,6 +52,9 @@ export const currentModel = () => db.prepare('SELECT model FROM ai_settings WHER
 // Höchstlänge der KI-Antwort. Leer = 16000. Das Nachdenken zählt mit, abgerechnet wird nur der Verbrauch.
 export const TOKEN_CHOICES = [16000, 32000, 64000, 128000];
 const DEFAULT_TOKENS = 16000;
+// Lange Befunde brauchen oft mehr als die Voreinstellung. Die Erkennung startet deshalb mindestens hier.
+export const BEFUND_MIN_TOKENS = 64000;
+export const nextTokenChoice = (n) => TOKEN_CHOICES.find((x) => x > n);
 export const currentMaxTokens = () => {
   const n = db.prepare('SELECT max_tokens FROM ai_settings WHERE id = 1').get()?.max_tokens;
   return TOKEN_CHOICES.includes(n) ? n : DEFAULT_TOKENS;
@@ -113,7 +116,7 @@ export class AiLimitError extends Error {
 // ---- Tageslimit je Konto ----
 // Berichte zählen einzeln, alles andere (Akte fragen, Erklärungen, Empfehlungen) zusammen als Fragen.
 // Die lokale KI kostet nichts und zählt nicht.
-const kindOf = (purpose) => (purpose === 'befund' ? 'reports' : 'questions');
+const kindOf = (purpose) => (purpose === 'befund' ? 'reports' : String(purpose).endsWith('-retry') ? null : 'questions');
 const KIND_NAME = { reports: ['Bericht', 'Berichte'], questions: ['Frage', 'Fragen'] };
 const dailyLimits = () => db.prepare('SELECT daily_reports AS reports, daily_questions AS questions FROM ai_settings WHERE id = 1').get();
 
@@ -125,8 +128,10 @@ function usedToday() {
   // Ein Schweizer Tag dauert höchstens 25 Stunden, genau trennt danach dayOf
   for (const r of db.prepare("SELECT account_id AS id, at, purpose FROM ai_usage WHERE at >= ? AND account_id IS NOT NULL AND model NOT LIKE 'ollama/%'").all(new Date(now - 25 * 3600_000).toISOString())) {
     if (dayOf(new Date(r.at)) !== today) continue;
+    const kind = kindOf(r.purpose);
+    if (!kind) continue;
     if (!used.has(r.id)) used.set(r.id, { reports: 0, questions: 0 });
-    used.get(r.id)[kindOf(r.purpose)]++;
+    used.get(r.id)[kind]++;
   }
   return used;
 }
@@ -168,7 +173,7 @@ export function oneByOne(job) {
 }
 
 // Ist die Monatsgrenze erreicht, geht nichts mehr an die API.
-function checkLimit() {
+export function checkLimit() {
   const month = monthOf(new Date());
   const limit = limitOf();
   if (limit == null || spentIn(month) < limit) return;
@@ -181,14 +186,14 @@ function checkLimit() {
 
 // Nach jeder Antwort, auch wenn sie unbrauchbar ist: abgerechnet wird sie trotzdem.
 // Ein Fehler beim Zählen darf die schon bezahlte Antwort nicht verlieren.
-export function recordUsage(purpose, model, usage) {
+export function recordUsage(purpose, model, usage, { daily = true } = {}) {
   if (!usage) return;
   try {
     const now = new Date();
     const { cost, known } = costOf(model, usage);
     db.prepare(`INSERT INTO ai_usage (at, month, purpose, model, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd, known_price, account_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(now.toISOString(), monthOf(now), purpose, String(model), usage.input_tokens || 0, usage.output_tokens || 0,
+      .run(now.toISOString(), monthOf(now), daily ? purpose : `${purpose}-retry`, String(model), usage.input_tokens || 0, usage.output_tokens || 0,
         usage.cache_creation_input_tokens || 0, usage.cache_read_input_tokens || 0, cost, known ? 1 : 0, account()?.id ?? null);
   } catch (err) {
     console.error('KI-Verbrauch nicht gezählt:', err.code || err.message);
@@ -205,7 +210,7 @@ function overview() {
     since: db.prepare('SELECT since FROM ai_settings WHERE id = 1').get().since,
     prices_as_of: PRICES_AS_OF,
     unknown: db.prepare('SELECT DISTINCT model FROM ai_usage WHERE month = ? AND known_price = 0').all(month).map((r) => r.model),
-    by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY purpose ORDER BY cost DESC').all(month),
+    by: db.prepare("SELECT REPLACE(purpose, '-retry', '') AS purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? GROUP BY 1 ORDER BY cost DESC").all(month),
     earlier: db.prepare('SELECT month, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month < ? GROUP BY month ORDER BY month DESC LIMIT 11').all(month),
   };
 }
@@ -226,7 +231,7 @@ function ownUsage(id) {
     month,
     today: usedBy(id),
     daily: dailyLimits(),
-    by: db.prepare('SELECT purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? AND account_id = ? GROUP BY purpose ORDER BY cost DESC').all(month, id),
+    by: db.prepare("SELECT REPLACE(purpose, '-retry', '') AS purpose, COUNT(*) AS calls, SUM(cost_usd) AS cost FROM ai_usage WHERE month = ? AND account_id = ? GROUP BY 1 ORDER BY cost DESC").all(month, id),
   };
 }
 

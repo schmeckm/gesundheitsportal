@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY, RARE, compare, weekSummary, weeks } from '../src/fitness-data.js';
+import { BETTER, DAILY, RARE, compare, stepTone, trendTone, weekSummary, weeks } from '../src/fitness-data.js';
 
 // Alle Werte sind erfunden. Der 2. März 2026 ist ein Montag.
 const from = (start, values) => values.map((value, i) => ({ day: new Date(Date.parse(start) + i * 86400000).toISOString().slice(0, 10), value })).filter((p) => p.value != null);
@@ -37,4 +37,14 @@ test('Zusammenfassung: angebrochene Wochen zählen weder als letzte Woche noch i
   assert.deepEqual(weekSummary([]), { full: null, before: null, sums: [], current: null });
   const only = weekSummary(weeks(points.slice(0, 1), '2026-03-03'));
   assert.deepEqual([only.full, only.current.sum], [null, 100]);
+});
+
+test('Günstige Richtung ist grün, die andere rot', () => {
+  assert.equal(stepTone(32, 33, BETTER['VO₂max']), 'good');
+  assert.equal(stepTone(33, 32, BETTER['VO₂max']), 'bad');
+  assert.equal(stepTone(66, 62, BETTER.Ruhepuls), 'good');
+  assert.equal(stepTone(62, 66, BETTER.Ruhepuls), 'bad');
+  assert.equal(trendTone(48.6, 52.7, BETTER.HRV), 'bad');
+  assert.equal(trendTone(79, 165, BETTER.Trainingsminuten), 'bad');
+  assert.equal(stepTone(60, 60, BETTER.HRV), null);
 });

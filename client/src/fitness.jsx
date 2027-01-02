@@ -3,7 +3,7 @@ import { Chart, Line } from 'react-chartjs-2';
 import { ChevronDown, HeartPulse } from 'lucide-react';
 import { api, fmtDate } from './api.js';
 import { Card } from './cards-a.jsx';
-import { DAILY, RARE, compare, weekSummary, weeks } from './fitness-data.js';
+import { BETTER, DAILY, RARE, compare, stepTone, trendTone, weekSummary, weeks } from './fitness-data.js';
 import { DAY_MS, RANGES, toMs, visiblePoints } from './overview.js';
 import { themed } from './theme.js';
 import { tickLabel, timeTicks } from './trends.jsx';
@@ -14,6 +14,7 @@ const WHO_MINUTES = 150;
 const num = (v, digits) => v.toLocaleString('de-CH', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const stepText = { day: (d) => fmtDate(d), week: (d) => `Ø Woche ab ${fmtDate(d)}`, month: (d) => `Ø Monat ab ${fmtDate(d)}` };
 const axis = () => ({ ticks: { color: themed('muted'), maxTicksLimit: 4, font: { size: 11 } }, grid: { color: themed('grid') } });
+const toneColor = (tone) => themed(tone === 'good' ? 'good' : tone === 'bad' ? 'danger' : 'teal-text');
 
 const VALUES = [
   { name: 'VO₂max', unit: 'ml/kg/min', digits: 1, rule: RARE, text: 'Ausdauer: wie viel Sauerstoff dein Körper bei voller Belastung aufnehmen kann.', none: 'Die Apple Watch schätzt VO₂max nach zügigem Gehen, Laufen oder Wandern im Freien.' },
@@ -26,8 +27,15 @@ function Missing({ children }) {
 }
 
 function LineChart({ v, points, step, min, max }) {
+  const better = BETTER[v.name];
   const { data, options } = useMemo(() => ({
-    data: { datasets: [{ data: points.map((p) => ({ x: toMs(p.day), y: p.value })), borderColor: themed('teal-text'), backgroundColor: themed('teal-text'), borderWidth: 2, pointRadius: points.length > 45 ? 0 : 3, pointHitRadius: 14 }] },
+    data: { datasets: [{
+      data: points.map((p) => ({ x: toMs(p.day), y: p.value })),
+      borderColor: themed('teal-text'), backgroundColor: themed('teal-text'), borderWidth: 2,
+      pointRadius: points.length > 45 ? 0 : 3, pointHitRadius: 14,
+      pointBackgroundColor: points.map((p, i) => toneColor(stepTone(points[i - 1]?.value, p.value, better))),
+      segment: { borderColor: (ctx) => toneColor(stepTone(ctx.p0.parsed.y, ctx.p1.parsed.y, better)) },
+    }] },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
       scales: {
@@ -43,8 +51,16 @@ function LineChart({ v, points, step, min, max }) {
         tooltip: { displayColors: false, callbacks: { title: ([i]) => stepText[step](points[i.dataIndex].day), label: (i) => `${num(i.parsed.y, 1)} ${v.unit}` } },
       },
     },
-  }), [v, points, step, min, max]);
-  return <div className="trend-chart fit-chart"><Line data={data} options={options} role="img" aria-label={`Verlauf ${v.name}, ${points.length} Punkte`} /></div>;
+  }), [v, points, step, min, max, better]);
+  return (
+    <>
+      <div className="trend-chart fit-chart"><Line data={data} options={options} role="img" aria-label={`Verlauf ${v.name}, ${points.length} Punkte`} /></div>
+      <div className="trend-legend small muted">
+        <span><i className="fit-key good" /> günstige Richtung</span>
+        <span><i className="fit-key bad" /> andere Richtung</span>
+      </div>
+    </>
+  );
 }
 
 function Value({ v, points, fromMs, max }) {
@@ -59,7 +75,7 @@ function Value({ v, points, fromMs, max }) {
       {!last ? <Missing>{v.none}</Missing> : (
         <>
           <div><b className="fit-num">{num(last.value, v.digits)}</b> {v.unit} <span className="small muted">am {fmtDate(last.day)}</span></div>
-          <p className="small muted">
+          <p className={`small muted${c ? ` fit-${trendTone(c.now, c.before, BETTER[v.name]) || 'flat'}` : ''}`}>
             {c ? <>Ø {v.rule.recent} Tage bis {fmtDate(c.to)}: <b>{num(c.now, 1)}</b>, {v.rule.base} Tage davor: <b>{num(c.before, 1)}</b> {v.rule === RARE ? <Formel id="fitness-vo2max" values={values} /> : <Formel id="fitness-tageswerte" name={v.name} values={values} />}</> : 'Für einen Vergleich mit deinem Verlauf gibt es noch zu wenige Messungen.'}
           </p>
           {shown.length ? <LineChart v={v} points={shown} step={step} min={min} max={max} /> : <p className="small muted">Keine Werte in diesem Zeitraum.</p>}
@@ -78,8 +94,14 @@ function WeekChart({ list }) {
       labels: list.map((w) => w.start),
       datasets: [
         {
-          data: list.map((w) => w.sum), maxBarThickness: 26, borderWidth: 1.5, borderColor: themed('teal-text'),
-          backgroundColor: list.map((w) => (w.open ? 'transparent' : themed('teal-text'))),
+          data: list.map((w) => w.sum), maxBarThickness: 26, borderWidth: 1.5,
+          backgroundColor: list.map((w, i) => {
+            const prev = list.slice(0, i).findLast((x) => x.sum != null);
+            const tone = stepTone(prev?.sum, w.sum, BETTER.Trainingsminuten);
+            if (w.open) return 'transparent';
+            return toneColor(tone);
+          }),
+          borderColor: list.map((w, i) => toneColor(stepTone(list.slice(0, i).findLast((x) => x.sum != null)?.sum, w.sum, BETTER.Trainingsminuten))),
         },
         { type: 'line', data: list.map(() => WHO_MINUTES), borderColor: themed('ref'), borderDash: [5, 4], borderWidth: 1.5, pointRadius: list.length > 1 ? 0 : 2, pointHitRadius: 0 },
       ],
@@ -118,13 +140,14 @@ function Training({ points, last, fromMs }) {
           {full
             ? <div><b className="fit-num">{num(full.sum, 0)}</b> min <span className="small muted">Woche vom {fmtDate(full.start)} bis {fmtDate(full.end)}</span></div>
             : <p className="small muted">Noch keine ganze Woche aufgezeichnet.</p>}
-          <p className="small muted">{before != null ? <>Ø der 4 Wochen davor: <b>{num(before, 0)} min</b> <Formel id="fitness-wochen" values={[['Letzte ganze Woche', `${num(full.sum, 0)} min`]]} calc={`(${sums.map((s) => num(s, 0)).join(' + ')}) ÷ ${sums.length} = ${num(before, 0)} min`} /></> : 'Für einen Vergleich mit den Wochen davor fehlen noch ganze Wochen.'}</p>
+          <p className={`small muted${before != null ? ` fit-${trendTone(full.sum, before, BETTER.Trainingsminuten) || 'flat'}` : ''}`}>{before != null ? <>Ø der 4 Wochen davor: <b>{num(before, 0)} min</b> <Formel id="fitness-wochen" values={[['Letzte ganze Woche', `${num(full.sum, 0)} min`]]} calc={`(${sums.map((s) => num(s, 0)).join(' + ')}) ÷ ${sums.length} = ${num(before, 0)} min`} /></> : 'Für einen Vergleich mit den Wochen davor fehlen noch ganze Wochen.'}</p>
           {current && <p className="small">Angebrochene Woche ({openText(current)}): <b>{num(current.sum, 0)} min</b></p>}
           {list.length ? (
             <>
               <WeekChart list={list} />
               <div className="trend-legend small muted">
-                <span><i className="fit-key" /> ganze Woche</span>
+                <span><i className="fit-key good" /> günstige Richtung</span>
+                <span><i className="fit-key bad" /> andere Richtung</span>
                 {list.some((w) => w.open) && <span><i className="fit-key open" /> angebrochen</span>}
                 <span><i className="fit-key line" /> {WHO_MINUTES} min (WHO)</span>
                 {list.some((w) => w.sum == null) && <span>Lücke: keine Angaben</span>}
@@ -171,7 +194,7 @@ export function Fitness() {
         <Training points={series.Trainingsminuten} last={last} fromMs={fromMs} />
         {VALUES.slice(1).map((v) => <Value key={v.name} v={v} points={series[v.name]} fromMs={fromMs} max={max} />)}
       </div>
-      <p className="small muted hint">Verglichen wird nur mit deinem eigenen Verlauf, ohne Bewertung. VO₂max ist eine Schätzung der Apple Watch, keine Messung im Labor. Medikamente, die den Puls senken, können sie verfälschen, wenn sie in der Health-App nicht eingetragen sind (<a className="link" href="https://www.apple.com/health/pdf/Using_Apple_Watch_and_iPhone_to_estimate_Cardio_Fitness_with_VO2_max.pdf" target="_blank" rel="noreferrer">Apple</a>).</p>
+      <p className="small muted hint">Verglichen wird nur mit deinem eigenen Verlauf. Grün heisst: der Wert ging in die günstige Richtung, rot in die andere. Bei VO₂max, HRV und Trainingsminuten ist das nach oben, beim Ruhepuls nach unten. Das ist keine ärztliche Bewertung. VO₂max ist eine Schätzung der Apple Watch, keine Messung im Labor. Medikamente, die den Puls senken, können sie verfälschen, wenn sie in der Health-App nicht eingetragen sind (<a className="link" href="https://www.apple.com/health/pdf/Using_Apple_Watch_and_iPhone_to_estimate_Cardio_Fitness_with_VO2_max.pdf" target="_blank" rel="noreferrer">Apple</a>).</p>
     </>,
   );
 }

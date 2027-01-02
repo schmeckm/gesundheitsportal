@@ -17,6 +17,7 @@ export function securityHeaders({ pages, secure }) {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "worker-src 'self' blob:",
+    "frame-src 'self' blob:", // Gmail-Vorschau zeigt den Anhang als Blob im Dialog
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

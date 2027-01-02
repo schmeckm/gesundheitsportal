@@ -3,21 +3,21 @@
 const GROUPS = [
   // Schilddrüse und Hormone
   ['TSH', 'TSH basal', 'basales TSH', 'TSH sensitiv', 'TSH ultrasensitiv', 'Thyreotropin'],
-  ['fT4', 'Freies T4', 'T4 frei', 'T4 freies', 'Freies Thyroxin', 'Thyroxin frei', 'Freies Thyroxin (T4)', 'Freies T4 (fT4)'],
-  ['fT3', 'Freies T3', 'T3 frei', 'T3 freies', 'Freies Trijodthyronin', 'Trijodthyronin frei', 'Freies Trijodthyronin (T3)', 'Freies T3 (fT3)'],
-  ['TPO-Antikörper', 'TPO-AK', 'Anti-TPO', 'Anti-TPO-Antikörper', 'Anti-TPO-AK', 'Thyreoperoxidase-Antikörper', 'Thyreoperoxidase (TPO-AK)'],
-  ['Thyreoglobulin-Antikörper', 'Tg-AK', 'TAK', 'Anti-Tg', 'Tg-Antikörper', 'Thyreoglobulin-Antikörper (TAK)'],
-  ['TSH-Rezeptor-Antikörper', 'TRAK', 'TSH-Rezeptor-AK', 'TSH-Rezeptor Antikörper (TRAK)'],
+  ['fT4', 'Freies T4', 'T4 frei', 'T4 freies', 'Free T4', 'Freies Thyroxin', 'Thyroxin frei', 'Freies Thyroxin (T4)', 'Freies T4 (fT4)', 'Freies Thyroxin (FT4)'],
+  ['fT3', 'Freies T3', 'T3 frei', 'T3 freies', 'Free T3', 'Freies Trijodthyronin', 'Trijodthyronin frei', 'Freies Trijodthyronin (T3)', 'Freies T3 (fT3)', 'Fr. Trijodthyronin (FT3)', 'Freies Trijodthyronin (FT3)'],
+  ['TPO-Antikörper', 'TPO-AK', 'Anti-TPO', 'Anti-TPO-Antikörper', 'Anti-TPO-AK', 'Thyreoperoxidase-Antikörper', 'Thyreoperoxidase (TPO-AK)', 'Mikrosomale AK (TPO-AK)', 'Mikrosomale Antikörper'],
+  ['Thyreoglobulin-Antikörper', 'Tg-AK', 'TAK', 'Anti-Tg', 'Tg-Antikörper', 'Thyreoglobulin-Antikörper (TAK)', 'Thyreoglobulin-AK', 'Thyreoglobulin-AK (ECLIA)'],
+  ['TSH-Rezeptor-Antikörper', 'TRAK', 'TSH-Rezeptor-AK', 'TSH-Rezeptor Antikörper (TRAK)', 'TSH-Rezeptor-Auto-AK', 'TSH-Rezeptor-Auto-AK (ECLIA)'],
   ['Thyreoglobulin'],
-  ['FSH', 'Follitropin', 'Follikelstimulierendes Hormon'], ['LH', 'Luteinisierendes Hormon', 'Luteinisierendes Hormon (LH)'], ['Prolaktin'],
-  ['Testosteron', 'Testosteron gesamt', 'Gesamt-Testosteron'],
+  ['FSH', 'Follitropin', 'Follikelstimulierendes Hormon', 'Follikel-stim. Hormon'], ['LH', 'Luteinisierendes Hormon', 'Luteinisierendes Hormon (LH)', 'Lutein. Hormon'], ['Prolaktin'],
+  ['Testosteron', 'Testosteron gesamt', 'Gesamt-Testosteron', 'Testosteron im Serum'],
   // Blutbild
   ['Leukozyten', 'Leukocyten', 'WBC'], ['Erythrozyten', 'Erythrocyten', 'RBC'], ['Hämoglobin', 'Hb', 'Haemoglobin'], ['Hämatokrit', 'Hkt', 'Hk'],
-  ['MCV', 'Mittleres Zellvolumen'], ['MCH', 'Mittleres korpuskuläres Hämoglobin'], ['MCHC', 'Mittlere zelluläre Hämoglobinkonzentration'],
+  ['MCV', 'Mittleres Zellvolumen'], ['MCH', 'Mittleres korpuskuläres Hämoglobin', 'HbE (MCH)'], ['MCHC', 'Mittlere zelluläre Hämoglobinkonzentration', 'MCHC (mittl. Hb-Konz/Ery)'],
   ['RDW', 'EVB', 'Erythrozytenverteilungsbreite', 'Erythrozytenverteilungsbreite (EVB)', 'RDW-CV'], ['RDW-SD', 'EVB-SD', 'Erythrozytenverteilungsbreite (EVB-SD)'],
   ['Thrombozyten', 'Thrombocyten', 'PLT'], ['MPV', 'Mittleres Thrombozytenvolumen'], ['PDW', 'PDW-SD', 'Thrombozytenverteilungsbreite (PDW-SD)'],
   ['P-LCR', 'Anteil großzelliger Thrombozyten (P-LCR), %'], ['Thrombokrit'],
-  ['Neutrophile', 'Neutrophiler', 'Neutrophile Granulozyten'], ['Lymphozyten'], ['Monozyten'],
+  ['Neutrophile', 'Neutrophiler', 'Neutrophile Granulozyten', 'Segmentkernige Neutrophile'], ['Lymphozyten'], ['Monozyten'],
   ['Eosinophile', 'Eosinophiler', 'Eosinophile Granulozyten'], ['Basophile', 'Basophiler', 'Basophile Granulozyten'],
   ['Unreife Granulozyten'], ['Retikulozyten'], ['Normoblasten'],
   // Gerinnung
@@ -35,14 +35,14 @@ const GROUPS = [
   ['eGFR', 'GFR', 'eGFR CKD-EPI', 'GFR CKD-EPI', 'eGFR (CKD-EPI)', 'GFR (CKD-EPI)', 'Glomeruläre Filtrationsrate', 'Glomeruläre Filtrationsrate (GFR)'],
   ['Harnstoff'], ['Harnstoff-Stickstoff (BUN)', 'Harnstoff-N', 'BUN', 'Blut-Harnstoff-Stickstoff'], ['Harnsäure', 'Harnsäure, Serum'], ['PSA', 'PSA gesamt', 'Prostataspezifisches Antigen, gesamt'],
   // Stoffwechsel
-  ['Cholesterin', 'Cholesterin gesamt', 'Gesamtcholesterin', 'Cholesterol'], ['LDL', 'LDL-Cholesterin', 'LDL-C'], ['HDL', 'HDL-Cholesterin', 'HDL-C'],
+  ['Cholesterin', 'Cholesterin gesamt', 'Gesamtcholesterin', 'Cholesterol'], ['LDL', 'LDL-Cholesterin', 'LDL-C', 'LDL-Cholesterin (direkt)'], ['HDL', 'HDL-Cholesterin', 'HDL-C'],
   ['Non-HDL-Cholesterin', 'Non-HDL', 'Nicht-HDL-Cholesterin'], ['Triglyzeride', 'Triglyceride', 'Neutralfette'], ['Lipoprotein (a)', 'Lp(a)'], ['Atherogener Index'],
-  ['Glukose', 'Glucose', 'Blutzucker'], ['HbA1c', 'Hämoglobin A1c', 'Hämoglobin A1c (HbA1c)'], ['Mittlere Blutglukose', 'Errechnete mittlere Blutglukose (ADAG)'],
+  ['Glukose', 'Glucose', 'Blutzucker'], ['HbA1c', 'Hämoglobin A1c', 'Hämoglobin A1c (HbA1c)', 'HbA1c (HPLC)'], ['Mittlere Blutglukose', 'Errechnete mittlere Blutglukose (ADAG)', 'mittlere Blutglucose', 'mittlere Blutglukose'],
   // Vitamine, Mineralstoffe, Eisen, Entzündung
   ['Vitamin D', '25-OH-Vitamin D', 'Vitamin D3', '25-OH-Vitamin D3', '25-Hydroxy-Vitamin D', 'Vitamin D 25-OH', 'Vitamin D, 25-Hydroxy-Vitamin-D'],
   ['Vitamin B12', 'B12', 'Cobalamin'], ['Folsäure', 'Folat'], ['Calcium', 'Kalzium', 'Calcium, Serum'], ['Magnesium', 'Magnesium, Serum'],
   ['Kalium', 'Kalium, Serum'], ['Natrium', 'Natrium, Serum'], ['Chlorid', 'Chlorid, Serum'],
-  ['Eisen'], ['Ferritin'], ['Transferrin'], ['Transferrinsättigung'], ['CRP', 'C-reaktives Protein', 'C-reaktives Protein (CRP)'],
+  ['Eisen'], ['Ferritin'], ['Transferrin'], ['Transferrinsättigung'], ['CRP', 'C-reaktives Protein', 'C-reaktives Protein (CRP)', 'CRP (C-reaktives Protein)'],
   ['Hämolyse-Index', 'Index Hemolysis'], ['Ikterus-Index', 'Index Icterus'], ['Lipämie-Index', 'Index Lipemia'],
 ];
 
@@ -64,5 +64,5 @@ export function portalName(name) {
   if (name === 'Spezifisches Uringewicht') return 'Spezifisches Gewicht im Urin';
   const known = KNOWN.get(norm(name));
   if (!known) return name;
-  return / %$/.test(name) && !/,/.test(name) ? `${known} %` : known;
+  return /%/.test(name) ? (known.endsWith(' %') ? known : `${known} %`) : known;
 }
