@@ -16,6 +16,7 @@ export function pairClaimRoute(app, startSession) {
   const json = express.json({ limit: '1kb' });
 
   app.post('/api/pair/claim', json, (req, res) => {
+    res.set('Cache-Control', 'no-store');
     const code = String(req.body?.code || '');
     const row = code && db.prepare('SELECT person_id, expires_at FROM pair_codes WHERE token_hash = ?').get(sha256(code));
     db.prepare('DELETE FROM pair_codes WHERE token_hash = ? OR expires_at <= ?').run(sha256(code || 'x'), Date.now());
@@ -31,6 +32,7 @@ export function pairRoutes(app) {
     const code = crypto.randomBytes(16).toString('base64url');
     db.prepare('DELETE FROM pair_codes WHERE expires_at <= ? OR person_id = ?').run(Date.now(), req.account);
     db.prepare('INSERT INTO pair_codes (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(sha256(code), req.account, Date.now() + TTL);
+    res.set('Cache-Control', 'no-store');
     res.json({ code, expires_in: TTL / 1000 });
   });
 }

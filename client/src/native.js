@@ -1,5 +1,3 @@
-const STORE = 'portal-server';
-
 export function isNativeApp() {
   return !!globalThis.Capacitor?.isNativePlatform?.();
 }
@@ -13,34 +11,24 @@ export function needsPortalAddress() {
   return isNativeApp() && isLocalShell();
 }
 
-export function savedPortal() {
-  try { return localStorage.getItem(STORE) || ''; } catch { return ''; }
-}
-
-export function rememberPortal(url) {
-  localStorage.setItem(STORE, url);
-}
-
-export function forgetPortal() {
-  localStorage.removeItem(STORE);
-}
-
-// Adresse des eigenen Servers. Nur http und https, ohne Pfad ausser dem Ursprung.
+// Nur ein eigener HTTPS-Server pro Build. Keine Zugangsdaten oder Kopplungscodes in der Konfiguration.
 export function portalUrl(input) {
-  let raw = String(input || '').trim();
-  if (!raw) throw new Error('Bitte die Adresse des Portals eintragen.');
-  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) raw = `https://${raw}`;
+  const raw = String(input || '').trim();
+  const invalid = new Error('Eine HTTPS-Adresse ohne Pfad angeben, z. B. https://portal.example');
+  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?\/?$/i.test(raw)) throw invalid;
   let url;
-  try { url = new URL(raw); } catch { throw new Error('Die Adresse ist ungültig.'); }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Die Adresse muss mit https:// oder http:// beginnen.');
-  if (!url.hostname) throw new Error('Die Adresse ist ungültig.');
+  try { url = new URL(raw); } catch { throw invalid; }
+  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost') ||
+      url.hostname.startsWith('127.') || url.hostname === '0.0.0.0' ||
+      !url.hostname.split('.').every(s => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(s)) ||
+      url.port === '0') throw invalid;
   return url.origin;
 }
 
 export function pairCode(input) {
   const code = String(input || '').trim();
   if (!code) return '';
-  if (!/^[A-Za-z0-9_-]+$/.test(code)) throw new Error('Der Kopplungscode ist ungültig.');
+  if (!/^[A-Za-z0-9_-]{22}$/.test(code)) throw new Error('Der Kopplungscode ist ungültig.');
   return code;
 }
 

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "node --test \"test/*.test.js\"",
-    "cap:sync": "npm run build --prefix client && cap sync"
+    "cap:sync": "npm run build --prefix client && cap sync && node scripts/mobile-host.js"
   },
   "dependencies": {
     "@cantoo/fontkit": "^2.0.12",

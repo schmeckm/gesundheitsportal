@@ -81,6 +81,7 @@ export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) 
           {!me.care && <button onClick={() => { setOpen(false); setFormulas(true); }}><Calculator size={16} /> Formeln</button>}
           <button onClick={() => { setOpen(false); setPrivacy(true); }}><Shield size={16} /> Datenschutz</button>
           <button onClick={() => { setOpen(false); setNotice(true); }}><ScrollText size={16} /> Nutzungshinweis</button>
+          {own && !me.care && location.protocol === 'https:' && <button onClick={() => { setOpen(false); onPair(); }}><KeyRound size={16} /> Handy verbinden</button>}
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}
