@@ -2,6 +2,7 @@ import { db } from './db.js';
 import { unify } from './units.js';
 import { NUTRITION_PARAMETERS } from './nutrition.js';
 import { FITNESS } from './fitness.js';
+import { BODY_PARAMETERS } from './body-values.js';
 import { pearson, interval, dailyCorrelations, DAILY_PARAMETERS, WINDOW_DAYS } from './correlation.js';
 
 // Der Code rechnet, Claude erklärt. Diese Datei liefert nur Zahlen.
@@ -53,9 +54,9 @@ function appleParameters() {
   return db.prepare(`SELECT DISTINCT parameter FROM measurements WHERE source = 'apple' ORDER BY parameter`).all().map((r) => r.parameter);
 }
 
-// Diese Auswertung geht an die Anthropic-API. Ernährungswerte, VO₂max und Trainingsminuten bleiben deshalb draussen,
+// Diese Auswertung geht an die Anthropic-API. Ernährungswerte, VO₂max, Trainingsminuten und die Werte aus body-values.js bleiben deshalb draussen,
 // ausser für Anzeigen im Portal (nutrition = true).
-const LOCAL_ONLY = new Set([...NUTRITION_PARAMETERS, ...FITNESS.map((f) => f.q.parameter)]);
+const LOCAL_ONLY = new Set([...NUTRITION_PARAMETERS, ...BODY_PARAMETERS, ...FITNESS.map((f) => f.q.parameter)]);
 // correlations = false lässt den Vergleich von Labor- und Apple-Werten weg, wo ihn niemand braucht.
 export function buildSummary({ nutrition = false, correlations = true } = {}) {
   const labs = labParameters().map((p) => {

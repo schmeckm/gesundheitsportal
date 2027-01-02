@@ -163,6 +163,24 @@ function Training({ points, last, fromMs }) {
   );
 }
 
+// Trainings aus Health Auto Export, die neusten zuerst
+function Trainings() {
+  const [list, setList] = useState([]);
+  useEffect(() => { api('/api/workouts').then(setList).catch(() => {}); }, []);
+  if (!list.length) return null;
+  return (
+    <details>
+      <summary>Letzte Trainings ({list.length === 100 ? 'die neusten 100' : list.length})</summary>
+      <ul>
+        {list.map((w) => (
+          <li key={w.id}><b>{w.name}</b> <span className="muted small">{fmtDate(w.started_at)}</span>
+            <div className="small">{[w.minutes != null && `${num(w.minutes, 0)} min`, w.distance_km > 0 && `${num(w.distance_km, 2)} km`, w.energy_kcal > 0 && `${num(w.energy_kcal, 0)} kcal`, w.avg_hr && `Puls Ø ${w.avg_hr}`, w.max_hr && `max. ${w.max_hr}`].filter(Boolean).join(' · ')}</div></li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 // ---- Fitness: VO₂max, Ruhepuls, HRV und Trainingsminuten im eigenen Verlauf ----
 export function Fitness() {
   const [data, setData] = useState(null);
@@ -194,6 +212,7 @@ export function Fitness() {
         <Training points={series.Trainingsminuten} last={last} fromMs={fromMs} />
         {VALUES.slice(1).map((v) => <Value key={v.name} v={v} points={series[v.name]} fromMs={fromMs} max={max} />)}
       </div>
+      <Trainings />
       <p className="small muted hint">Verglichen wird nur mit deinem eigenen Verlauf. Grün heisst: der Wert ging in die günstige Richtung, rot in die andere. Bei VO₂max, HRV und Trainingsminuten ist das nach oben, beim Ruhepuls nach unten. Das ist keine ärztliche Bewertung. VO₂max ist eine Schätzung der Apple Watch, keine Messung im Labor. Medikamente, die den Puls senken, können sie verfälschen, wenn sie in der Health-App nicht eingetragen sind (<a className="link" href="https://www.apple.com/health/pdf/Using_Apple_Watch_and_iPhone_to_estimate_Cardio_Fitness_with_VO2_max.pdf" target="_blank" rel="noreferrer">Apple</a>).</p>
     </>,
   );

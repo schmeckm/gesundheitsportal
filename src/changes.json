@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.8",
+    "date": "2027-01-02",
+    "items": [
+      "Apple Health verbinden: eigener Schlüssel je iPhone und für jede Akte, mit Verlauf der Übertragungen.",
+      "Die App Health Auto Export lässt sich auf dem iPhone mit einem Knopf einrichten.",
+      "Mehr Werte aus Apple Health: Körperfett, Sauerstoff im Blut, Blutzucker, Schlafphasen, Trainings und weitere. Sie gehen nicht an eine KI.",
+      "Auf Wunsch bleiben Tageswerte aus Apple Health nur 1, 2, 5 oder 10 Jahre gespeichert.",
+      "Systemzustand mit Ampel für Admins: Speicherplatz, Backup, Apple Health und Befunde."
+    ]
+  },
+  {
     "version": "0.7",
     "date": "2027-01-01",
     "items": [

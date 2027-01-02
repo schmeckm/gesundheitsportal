@@ -65,6 +65,8 @@ import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from '
 import { buildExplainData, EXPLAIN_TASK } from './explain.js';
 import { readExport, AppleHealthError } from './apple-health.js';
 import { parseLive, validToken } from './apple-auto.js';
+import { importDeviceRoutes, importRoute, storeImport } from './health-import.js';
+import { operationsRoutes } from './operations.js';
 import { FITNESS_PARAMETERS, fitnessView } from './fitness.js';
 import { gmailRoutes } from './gmail.js';
 import { imapRoutes } from './imap-mail.js';
@@ -98,7 +100,7 @@ const COOKIE = 'gp_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';
 const secure = (req) => COOKIE_SECURE || req.secure;
-app.use(securityHeaders({ pages: ['public/chronologie.html'], secure }));
+app.use(securityHeaders({ pages: ['public/chronologie.html', 'dist/index.html'].filter((f) => fs.existsSync(f)), secure }));
 app.use(compression()); // mehrere Jahre Tageswerte sind sonst einige MB pro Aufruf
 // Daten nie im Zwischenspeicher von Browser oder Proxy ablegen, Schreiben nur von der eigenen Seite aus
 app.use('/api', (req, res, next) => { res.set('cache-control', 'private, no-store'); next(); }, blockForeign);
@@ -238,14 +240,12 @@ app.post('/api/import/apple', (req, res, next) => {
     if (!(err instanceof AppleHealthError)) throw err;
     return res.status(400).json({ error: err.message });
   }
-  asPerson(OWNER, db.transaction(() => {
-    for (const r of result.rows) upsertApple.run(r.day, r.parameter, r.value, r.unit);
-    if (result.rows.length) {
-      db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES ('apple_auto_last', ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
-    }
-  }));
+  asPerson(OWNER, () => storeImport(result));
   res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
 });
+
+// Derselbe Import mit einem eigenen Schlüssel je Gerät, für jede Akte
+importRoute(app);
 
 // Freigabe-Link für Ärztinnen und Ärzte, prüft seinen eigenen Schlüssel
 publicShare(app, () => chronology());
@@ -331,6 +331,8 @@ noticeRoutes(app);
 consentRoutes(app);
 privacyRoutes(app);
 versionRoutes(app);
+operationsRoutes(app);
+importDeviceRoutes(app, confirmPassword);
 
 // ---- Dokumente hochladen und auslesen ----
 // Status: pending = wird gelesen, review = wartet auf die Prüfung, done = übernommen, error = Einlesen fehlgeschlagen.
@@ -912,7 +914,7 @@ const upsertApple = db.prepare(`
   INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id)
   VALUES (?, ?, ?, ?, 'apple', person())
   ON CONFLICT(person_id, parameter, measured_on) WHERE source = 'apple'
-  DO UPDATE SET value = excluded.value, unit = excluded.unit
+  DO UPDATE SET value = excluded.value, unit = excluded.unit, device = NULL, raw_value = NULL
 `);
 
 // Stand des automatischen Wegs, für die Karte «Apple Health importieren»

@@ -159,6 +159,54 @@ export const MIGRATIONS = [
       );
     `);
   } },
+  // Geräte mit eigenem Schlüssel für den automatischen Import, Verlauf der Sendungen, Trainings, Herkunft eines Tageswerts
+  { version: 11, up: (db) => {
+    const PERSON = 'person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE';
+    const cols = db.prepare('PRAGMA table_info(measurements)').all().map((c) => c.name);
+    if (!cols.includes('device')) db.exec('ALTER TABLE measurements ADD COLUMN device TEXT');
+    if (!cols.includes('raw_value')) db.exec('ALTER TABLE measurements ADD COLUMN raw_value TEXT');
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS import_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL,
+        rotated_at INTEGER,
+        last_used_at INTEGER,
+        ${PERSON}
+      );
+      CREATE INDEX IF NOT EXISTS idx_import_devices_person ON import_devices(person_id);
+      CREATE TABLE IF NOT EXISTS import_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER REFERENCES import_devices(id) ON DELETE SET NULL,
+        at INTEGER NOT NULL,
+        ok INTEGER NOT NULL,
+        added INTEGER NOT NULL DEFAULT 0,
+        changed INTEGER NOT NULL DEFAULT 0,
+        same INTEGER NOT NULL DEFAULT 0,
+        failed INTEGER NOT NULL DEFAULT 0,
+        skipped TEXT,
+        error TEXT,
+        ${PERSON}
+      );
+      CREATE INDEX IF NOT EXISTS idx_import_runs_person ON import_runs(person_id, at);
+      CREATE TABLE IF NOT EXISTS workouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        external_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at TEXT,
+        minutes REAL,
+        energy_kcal REAL,
+        distance_km REAL,
+        avg_hr REAL,
+        max_hr REAL,
+        device TEXT,
+        ${PERSON},
+        UNIQUE (person_id, external_id)
+      );
+    `);
+  } },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1).version;
 

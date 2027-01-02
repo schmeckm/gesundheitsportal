@@ -141,7 +141,7 @@ function HealthAutoExport() {
         <fieldset disabled={busy}>
           <legend>Health Auto Export</legend>
           <AppleWeg />
-          <p className="muted small">Die App Health Auto Export schickt Tageswerte an dieses Portal. Die eigene Heimakte-App braucht es dafür nicht. Das schreibt nur die Akte der ersten Person.</p>
+          <p className="muted small">Die App Health Auto Export schickt Tageswerte an dieses Portal. Die eigene Heimakte-App braucht es dafür nicht. Das schreibt nur die Akte der ersten Person. Für andere Akten oder mehrere iPhones gibt es im Benutzermenü «Apple Health».</p>
           <p className="small">{data.active ? 'Eingeschaltet.' : 'Ausgeschaltet. Ohne diesen Weg bleibt der Datei-Upload im Browser.'}</p>
           {data.active && (
             <>

@@ -46,6 +46,11 @@ function ways() {
       when: first ? 'Automatisch, sobald es etwas zu melden gibt.' : 'Betrifft deine eigene Akte nicht.',
     },
     {
+      name: 'Nach einer neuen Version suchen', to: 'GitHub (USA)', active: false, state: env('UPDATE_REPO') ? 'nur auf Knopfdruck eines Admins' : 'nicht eingerichtet',
+      data: ['Keine Daten aus dem Portal. GitHub sieht wie bei jedem Abruf die Internetadresse des Portals'],
+      when: 'Nur, wenn ein Admin auf «Nach neuer Version suchen» drückt.',
+    },
+    {
       name: 'Freigabe-Link', to: 'wer den Link hat', active: db.prepare('SELECT COUNT(*) AS n FROM shares WHERE revoked_at IS NULL AND expires_at > ?').get(Date.now()).n > 0,
       state: 'nur, wenn du einen erstellst',
       data: ['Die Abschnitte der Arzt-Zusammenfassung, die du auswählst, und dein Benutzername'],

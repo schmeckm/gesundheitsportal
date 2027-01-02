@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronDown, Coins, Sparkles, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, ScrollText, Settings, Shield, ShieldCheck, TriangleAlert, User, UserRound } from 'lucide-react';
+import { Activity, Calculator, ChevronDown, Coins, Sparkles, Fingerprint, HeartHandshake, Info, KeyRound, LogOut, Mail, ScrollText, Settings, Shield, ShieldCheck, TriangleAlert, User, UserRound, Watch } from 'lucide-react';
 import { api, post } from './api.js';
 import { Verwaltung } from './accounts.jsx';
 import { Familie } from './family.jsx';
@@ -12,9 +12,11 @@ import { Version } from './version.jsx';
 import { Sheet } from './add.jsx';
 import { Formeln } from './formula.jsx';
 import { Datenschutz, Nutzungshinweis } from './privacy.jsx';
+import { AppleVerbindung } from './apple-connect.jsx';
+import { SystemSeite } from './system.jsx';
 import { KontoDaten } from './account.jsx';
 
-// Benutzermenü oben rechts: Profil, Familie, Passwort ändern, Wiederherstellungs-E-Mail, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, Abmelden
+// Benutzermenü oben rechts: Profil, Familie, Apple Health, Systemzustand, Passwort ändern, Wiederherstellungs-E-Mail, Version, Passkeys, Verwaltung, KI-Kosten oder KI-Verbrauch, Einstellungen, Formeln, Datenschutz, Nutzungshinweis, Abmelden
 export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) {
   const { username, admin, requests } = me;
   const own = me.person === me.account; // in einer anderen Akte zeigt «Profil» deren Angaben, der Knopf bleibt dein Konto
@@ -36,6 +38,7 @@ export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) 
   const [notice, setNotice] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
   const [version, setVersion] = useState(false);
+  const [page, setPage] = useState(''); // 'apple' | 'system'
   const [info, setInfo] = useState(null);
   const wrap = useRef(null);
   const trigger = useRef(null);
@@ -82,6 +85,8 @@ export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) 
             </div>
           )}
           <button onClick={() => { setOpen(false); setKontoOpen(true); }}><Shield size={16} /> Konto und Daten</button>
+          {!me.care && <button onClick={() => { setOpen(false); setPage('apple'); }}><Watch size={16} /> Apple Health</button>}
+          {admin && !me.care && <button onClick={() => { setOpen(false); setPage('system'); }}><Activity size={16} /> Systemzustand</button>}
           {admin && !me.care && <button onClick={() => { setOpen(false); setAccounts(true); }}><ShieldCheck size={16} /> Verwaltung</button>}
           {!me.care && (
             <>
@@ -107,6 +112,7 @@ export default function UserMenu({ me, onFamily, onLogout, onProfile, onPair }) 
           <button onClick={onLogout}><LogOut size={16} /> Abmelden</button>
         </div>
       )}
+      {page && React.createElement({ apple: AppleVerbindung, system: SystemSeite }[page], { onClose: () => { setPage(''); trigger.current?.focus(); } })}
       {profile && <Sheet label="Profil" onClose={() => { setProfile(false); trigger.current?.focus(); }}><Profil onSaved={onProfile} /></Sheet>}
       {formulas && <Formeln onClose={() => { setFormulas(false); trigger.current?.focus(); }} />}
       {privacy && <Datenschutz admin={admin} onClose={() => { setPrivacy(false); trigger.current?.focus(); }} />}
