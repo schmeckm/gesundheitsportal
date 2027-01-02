@@ -92,6 +92,18 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   assert.deepEqual((await call(anna, 'GET', route)).body.devices, []);
   assert.equal((await call(anna, 'POST', route, { action: 'remove', id: phone.id })).status, 404);
   assert.equal((await send(token, 1, { 'automation-period': 'Since Last Sync' })).status, 400);
+  const selection = '/api/dashboard/selection';
+  const keys = [JSON.stringify(['Schritte', 'Schritte'])];
+  assert.equal((await call('', 'GET', selection)).status, 401);
+  assert.equal((await call(berta, 'PUT', selection, { keys: [...keys,...keys] })).status, 400);
+  assert.equal((await call(berta, 'PUT', selection, { keys })).status, 200);
+  assert.deepEqual((await call(berta, 'GET', selection)).body.keys, keys);
+  assert.deepEqual((await call(anna, 'GET', selection)).body.keys, []);
+  const check = { day: '2026-03-01', energie: 4 };
+  assert.equal((await call(berta,'POST','/api/checkins',check)).status, 200);
+  const historyOf = async cookie => (await call(cookie,'GET','/api/thyroid/history')).body;
+  assert.equal((await historyOf(berta))[0].checkin.energie,4);
+  assert.deepEqual(await historyOf(anna),[]);
   const stale = async cookie => (await call(cookie, 'GET', '/api/reminders?ohne=termine')).body.some(x => x.includes('48 Stunden'));
   assert.equal(await stale(berta), false);
   db.prepare('UPDATE health_devices SET created_at=? WHERE id=?').run(Date.now() - 49 * 3600000, phone.id);

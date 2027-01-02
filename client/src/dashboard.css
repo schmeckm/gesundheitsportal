@@ -1,0 +1,28 @@
+.dash-head, .dash-range { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.dash-head { justify-content:space-between; }
+.health-dash .dash-head h2, .thy-history h3 { margin:0; }
+.dash-range { margin:12px 0; gap:4px; }
+.dash-range button { border:1px solid var(--line); border-radius:var(--r-s); background:var(--surface); color:var(--text); min-height:40px; padding:6px 12px; font:inherit; font-size:14px; cursor:pointer; }
+.dash-range button[aria-pressed=true] { color:var(--teal-text); background:var(--teal-soft); border-color:currentColor; font-weight:600; }
+.dash-grid, .dash-edit > div:first-of-type { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px; align-items:start; }
+.dash-metric, .dash-edit { min-width:0; border:1px solid var(--line); border-radius:var(--r-m); background:var(--surface-2); overflow-wrap:anywhere; }
+.dash-metric summary { display:grid; gap:5px; cursor:pointer; padding:14px; position:relative; }
+.dash-metric summary::-webkit-details-marker { display:none; }
+.dash-metric summary::after { content:'+'; position:absolute; right:14px; top:10px; font-size:20px; color:var(--teal-text); }
+.dash-metric[open] summary::after { content:'−'; }
+.dash-name { padding-right:20px; font-weight:600; }
+.dash-reading { font-size:1.5rem; font-weight:650; font-variant-numeric:tabular-nums; }
+.dash-reading small { font-size:.85rem; font-weight:400; color:var(--muted); }
+.dash-spark { width:100%; height:42px; color:var(--teal-text); }
+.dash-values { border-top:1px solid var(--line); padding:10px 14px; max-height:225px; overflow:auto; font-size:14px; }
+.dash-values p { margin:0 0 8px; }
+.dash-edit { margin:12px 0; padding:12px; }
+.dash-edit > div:first-of-type { max-height:240px; overflow:auto; margin:8px 0; gap:2px; }
+.dash-edit label { display:flex; align-items:center; gap:8px; min-height:40px; }
+.dash-edit input { width:18px; height:18px; flex:none; accent-color:var(--teal); }
+.thy-history { margin:18px 0; border-block:1px solid var(--line); padding:16px 0; }
+.thy-history .input { width:auto; max-width:100%; }
+.thy-days { list-style:none; margin:8px 0; padding:0; }
+.thy-days li { display:grid; grid-template-columns:7rem 1fr; align-items:baseline; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; line-height:1.6; }
+.thy-days time { font-weight:600; color:var(--teal-text); }
+@media(max-width:520px) { .thy-days li { grid-template-columns:1fr; gap:2px; } .dash-range button { padding-inline:8px; } }

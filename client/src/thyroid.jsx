@@ -1,3 +1,4 @@
+import { ThyroidHistory } from './ThyroidHistory.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { TestTubes, Plus, Trash2 } from 'lucide-react';
@@ -122,6 +123,7 @@ export function Schilddruese({ refreshKey, onChange }) {
         <button type="button" className="btn" onClick={() => { setSaved(''); setForm(true); }}><Plus size={16} /> Werte eintragen</button>
       </div>
       <div role="status" className="small">{saved}</div>
+      {d && !tage.length && <ThyroidHistory refreshKey={refreshKey} />}
       {d && !tage.length && <p className="muted">Noch keine Werte für TSH, fT3 oder fT4</p>}
 
       {tage.length > 0 && (
@@ -148,6 +150,7 @@ export function Schilddruese({ refreshKey, onChange }) {
             <Formel id="bewertung" />
           </div>
           <p className="small muted hint">Die Bewertung richtet sich nur nach dem Referenzbereich des jeweiligen Befunds. Die 10 % hat das Portal festgelegt, sie sind keine medizinische Grenze. Was ein Wert für dich bedeutet, klärst du ärztlich.</p>
+          <ThyroidHistory refreshKey={refreshKey} />
           {pair && (
             <p className="hint">Am {fmtDate(pair.day)} liegt fT3 bei <b>{pct(pair.lage.ft3)}</b> und fT4 bei <b>{pct(pair.lage.ft4)}</b>, das sind <b>{pair.abstand} {pair.abstand === 1 ? 'Prozentpunkt' : 'Prozentpunkte'}</b> Abstand.{' '}
               <Formel id="ft-abstand" values={[['Lage fT3', pct(pair.lage.ft3)], ['Lage fT4', pct(pair.lage.ft4)]]} calc={`| ${pct(pair.lage.ft3)} − ${pair.lage.ft4 < 0 ? `(${pct(pair.lage.ft4)})` : pct(pair.lage.ft4)} | = ${pair.abstand} ${pair.abstand === 1 ? 'Prozentpunkt' : 'Prozentpunkte'}`} /></p>
