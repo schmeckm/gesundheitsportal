@@ -472,7 +472,7 @@ Im Chat kann statt Claude ein anderer Anbieter antworten. Befunde, Arztberichte,
 
 ## Mit Passkey anmelden
 
-Oben rechts im Benutzermenü unter „Passkeys“ lässt sich die Anmeldung per Fingerabdruck, Gesicht oder Geräte-PIN einrichten. Danach zeigt die Anmeldeseite den Knopf „Mit Passkey anmelden“.
+Oben rechts im Benutzermenü unter „Sicherheit“ und „Passkeys“ lässt sich die Anmeldung per Fingerabdruck, Gesicht oder Geräte-PIN einrichten. Danach steht auf der Anmeldeseite zuoberst der Knopf „Mit Gesicht oder Fingerabdruck anmelden“, darunter das Passwort. Ohne https oder `localhost` erklärt die Seite, warum er fehlt.
 
 - Das Passwort gilt immer weiter, der Passkey ist der bequemere zweite Weg. Fehlt ein Gerät, meldest du dich mit dem Passwort an und entfernst den Passkey.
 - Einrichten verlangt das Passwort. In der Datenbank liegt nur der öffentliche Schlüssel.

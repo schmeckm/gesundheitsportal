@@ -3,6 +3,7 @@ import { Fingerprint } from 'lucide-react';
 import { Mark } from './Mark.jsx';
 import { api } from './api.js';
 import { supported, signIn } from './passkeys.jsx';
+import { passkeyPlace } from './passkey-place.js';
 import { isNativeApp } from './native.js';
 import { ThemeToggle } from './theme-toggle.jsx';
 import { PasswordField } from './password-field.jsx';
@@ -125,15 +126,21 @@ export default function Login({ onLogin, theme, onTheme }) {
         <div className="login-icon"><Mark size={28} /></div>
         <h1>Heimakte</h1>
         <p className="muted">Bitte anmelden. Die Sitzung bleibt auf diesem Gerät 7 Tage aktiv.</p>
+        {passkey && (
+          <>
+            <button className="btn primary login-passkey" type="button" onClick={withPasskey} disabled={busy}><Fingerprint size={20} aria-hidden="true" /> {isNativeApp() ? 'Mit Gesicht anmelden' : 'Mit Gesicht oder Fingerabdruck anmelden'}</button>
+            <p className="login-or"><span>oder mit Passwort</span></p>
+          </>
+        )}
         <label className="field">
           <span>Benutzername</span>
           <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
         </label>
         <PasswordField label="Passwort" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <div className="alert">{error}</div>}
-        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Anmelden …' : 'Anmelden'}</button>
-        {passkey && <button className="btn" type="button" onClick={withPasskey} disabled={busy}><Fingerprint size={16} /> {isNativeApp() ? 'Mit Gesicht anmelden' : 'Mit Passkey anmelden'}</button>}
+        {error && <div className="alert" role="alert">{error}</div>}
+        <button className={passkey ? 'btn' : 'btn primary'} type="submit" disabled={busy}>{busy ? 'Anmelden …' : 'Anmelden'}</button>
         <button className="btn ghost" type="button" onClick={() => { setStep('forgot'); setError(''); }}>Passwort vergessen</button>
+        {!passkeyPlace(window.location) && <p className="small muted">Mit Gesicht oder Fingerabdruck kannst du dich hier nicht anmelden. Dafür muss das Portal über eine https-Adresse mit Namen geöffnet sein, oder auf dem Rechner selbst über <code>localhost</code>. Das Passwort geht immer.</p>}
         {themeBtn}
       </form>
     </div>
