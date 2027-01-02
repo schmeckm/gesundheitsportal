@@ -9,6 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { AsyncResource } from 'node:async_hooks';
 import { db, OWNER, asPerson, asAccount, isOwner, showsOperations } from './db.js';
+import { thyroidHistory, validSelection } from './dashboard.js';
 import { readiness } from './operations.js';
 import { accountRoutes } from './accounts.js';
 import { versionRoutes } from './version.js';
@@ -771,6 +772,29 @@ app.get('/api/trends', (req, res) => {
     events: buildEvents(intakes),
     favorites: db.prepare('SELECT parameter FROM favorites').all().map((r) => r.parameter),
   });
+});
+
+// Eigene Auswahl pro Akte, unabhängig von den Sternen in «Alle Werte».
+app.get('/api/dashboard/selection', (req, res) => {
+  const raw = db.prepare("SELECT value FROM profile WHERE key='dashboard_v1'").get()?.value;
+  let keys;
+  try { keys = JSON.parse(raw || '[]'); } catch { keys = []; }
+  res.json({ keys: validSelection(keys) ? keys : [] });
+});
+app.put('/api/dashboard/selection', express.json({ limit: '16kb' }), (req, res) => {
+  if (req.account !== req.person) return res.status(403).json({ error: 'Nur in der eigenen Akte einstellbar.' });
+  const keys = req.body?.keys;
+  if (!validSelection(keys)) return res.status(400).json({ error: 'Bis zu acht verschiedene Werte auswählen.' });
+  db.prepare("INSERT INTO main.profile (key,value,person_id) VALUES ('dashboard_v1',?,person()) ON CONFLICT(person_id,key) DO UPDATE SET value=excluded.value").run(JSON.stringify(keys));
+  res.json({ keys });
+});
+
+app.get('/api/thyroid/history', (req, res) => {
+  const labs = db.prepare("SELECT measured_on,parameter,value,value_text,unit,ref_low,ref_high,lab,source FROM measurements WHERE source!='apple' ORDER BY id").all();
+  const doses = db.prepare('SELECT medication,dose,taken_at,slot FROM intakes ORDER BY taken_at,id').all();
+  const checks = db.prepare('SELECT day,energie,stimmung,schlaf,konzentration FROM checkins').all();
+  const symptoms = db.prepare("SELECT at,name,value,duration FROM entries WHERE kind='symptom' ORDER BY at").all();
+  res.set('Cache-Control','no-store').json(thyroidHistory(labs, doses, checks, symptoms));
 });
 
 app.put('/api/favorites', express.json({ limit: '2kb' }), (req, res) => {

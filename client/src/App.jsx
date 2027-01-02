@@ -1,3 +1,4 @@
+import { Dashboard } from './Dashboard.jsx';
 import React, { useEffect, useState } from 'react';
 import { LayoutDashboard, ChartLine, CirclePlus, FolderHeart, Hourglass, MessageCircle, HeartPulse } from 'lucide-react';
 import { Mark } from './Mark.jsx';
@@ -146,6 +147,7 @@ function Portal() {
     '/': () => (
       <>
         <Gesamtstatus refreshKey={refresh} />
+        <Dashboard key={user.person} active={here === '/'} refreshKey={refresh} own={user.person === user.account} />
         <LetzteDokumente refreshKey={docsKey} onChange={bump} onReview={setReview} />
         <ToDo refreshKey={docsKey} onChange={bump} onReview={setReview} onPlan={() => setPlan((n) => n + 1)} />
         <Ziele refreshKey={refresh} />
