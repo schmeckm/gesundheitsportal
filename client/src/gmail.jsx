@@ -5,6 +5,7 @@ import { werte } from './cards-b.jsx';
 import { UNREAD } from './review.jsx';
 import { estimateFiles, mimeFromName } from './read-estimate.js';
 import { KostenHinweis, useEstimate } from './read-cost.jsx';
+import { PdfPreview } from './pdf-preview.jsx';
 import './review.css';
 import './gmail.css';
 
@@ -147,7 +148,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
   const [state, setState] = useState({}); // je Anhang: { kind, text }
   const [first, setFirst] = useState(null); // erster importierter Befund
   const [count, setCount] = useState(0);
-  const [preview, setPreview] = useState(null); // { key, filename, mime, url }
+  const [preview, setPreview] = useState(null); // { key, filename, mime, url, blob }
   const [looking, setLooking] = useState(null);
   const previewUrl = useRef(null);
 
@@ -171,7 +172,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
       const url = URL.createObjectURL(blob);
       previewUrl.current = url;
-      setPreview({ key: keyOf(f), filename: f.filename, mime: blob.type, url });
+      setPreview({ key: keyOf(f), filename: f.filename, mime: mimeFromName(f.filename, blob.type), url, blob });
     } finally {
       setLooking(null);
     }
@@ -266,7 +267,7 @@ function Treffer({ run, locked, setLocked, onDone, onReview }) {
             <button type="button" className="btn" onClick={hidePreview}>Schliessen</button>
           </div>
           {preview.mime === 'application/pdf'
-            ? <iframe src={preview.url} title={`Vorschau von ${preview.filename}`} />
+            ? <PdfPreview blob={preview.blob} title={`Vorschau von ${preview.filename}`} />
             : <img src={preview.url} alt={`Vorschau von ${preview.filename}`} />}
         </div>
       )}

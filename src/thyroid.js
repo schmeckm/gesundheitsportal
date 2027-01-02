@@ -8,6 +8,7 @@
 // Dietrich et al. 2016, doi:10.3389/fendo.2016.00057.
 import { findOrgan } from './organs.js';
 import { findKnowledge } from './knowledge/index.js';
+import { valueKey } from './names.js';
 import { isDay } from './trends.js';
 import { parseNumber } from './review.js';
 import { convert } from './units.js';
@@ -23,8 +24,12 @@ export const KINDS = { tsh: 'TSH', ft3: 'fT3', ft4: 'fT4' };
 export const UNITS = { tsh: ['mU/l'], ft3: ['pmol/l', 'pg/ml'], ft4: ['pmol/l', 'ng/dl'] };
 
 // Welcher Wert ist gemeint? Nur genaue Namen, «TSH-Rezeptor-Antikörper» oder «T4 gesamt» sind andere Werte.
+// Dieselben Schreibweisen wie bei den übrigen Laborwerten, sonst fehlen fT3 und fT4 hier, obwohl Akte fragen sie zeigt.
 const BY_ORGAN = { TSH: 'tsh', fT3: 'ft3', fT4: 'ft4' };
+const BY_KEY = { TSH: 'tsh', fT3: 'ft3', fT4: 'ft4' };
 export function thyroidKind(parameter) {
+  const name = valueKey(parameter);
+  if (Object.hasOwn(BY_KEY, name)) return BY_KEY[name];
   const id = findKnowledge(parameter)?.id;
   return id in KINDS ? id : BY_ORGAN[findOrgan(parameter)?.key] || null;
 }

@@ -20,3 +20,12 @@
 .band-form fieldset { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .band-form legend { font-weight: 600; margin-bottom: 4px; }
 .band-form .field { min-width: 88px; }
+.protein-calc { margin: 0 0 12px; }
+.protein-calc .row { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.protein-calc .field { min-width: 180px; flex: 1; }
+.share-sum { margin: 0 0 8px; }
+.band-lauf { margin: 12px 0; }
+.band-lauf-tage { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.band-tag { width: 14px; height: 14px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--line); cursor: pointer; }
+.band-tag.in { background: var(--plate-carb); border-color: var(--plate-carb); }
+.band-tag.out { background: var(--plate-protein); border-color: var(--plate-protein); }

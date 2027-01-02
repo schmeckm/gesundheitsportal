@@ -5,6 +5,7 @@ import { api } from './api.js';
 import { supported, signIn } from './passkeys.jsx';
 import { isNativeApp } from './native.js';
 import { ThemeToggle } from './theme-toggle.jsx';
+import { PasswordField } from './password-field.jsx';
 
 export default function Login({ onLogin, theme, onTheme }) {
   const [username, setUsername] = useState('');
@@ -103,14 +104,8 @@ export default function Login({ onLogin, theme, onTheme }) {
                 <span>Code aus der E-Mail</span>
                 <input className="input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required />
               </label>
-              <label className="field">
-                <span>Neues Passwort, mindestens 10 Zeichen</span>
-                <input className="input" type="password" autoComplete="new-password" minLength={10} value={next.password} onChange={(e) => setNext({ ...next, password: e.target.value })} required />
-              </label>
-              <label className="field">
-                <span>Neues Passwort wiederholen</span>
-                <input className="input" type="password" autoComplete="new-password" value={next.repeat} onChange={(e) => setNext({ ...next, repeat: e.target.value })} required />
-              </label>
+              <PasswordField label="Neues Passwort, mindestens 10 Zeichen" autoComplete="new-password" minLength={10} value={next.password} onChange={(e) => setNext({ ...next, password: e.target.value })} />
+              <PasswordField label="Neues Passwort wiederholen" autoComplete="new-password" value={next.repeat} onChange={(e) => setNext({ ...next, repeat: e.target.value })} />
             </>
           )}
           {step === 'done' && <p role="status">Passwort gespeichert. Du kannst dich jetzt anmelden.</p>}
@@ -134,10 +129,7 @@ export default function Login({ onLogin, theme, onTheme }) {
           <span>Benutzername</span>
           <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
         </label>
-        <label className="field">
-          <span>Passwort</span>
-          <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
+        <PasswordField label="Passwort" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <div className="alert">{error}</div>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Anmelden …' : 'Anmelden'}</button>
         {passkey && <button className="btn" type="button" onClick={withPasskey} disabled={busy}><Fingerprint size={16} /> {isNativeApp() ? 'Mit Gesicht anmelden' : 'Mit Passkey anmelden'}</button>}

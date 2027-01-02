@@ -152,6 +152,7 @@ const LANES = [
   ['einnahme', 'Medikamente', 'var(--teal)'],
   ['checkin', 'Check-ins', 'var(--amber)'],
   ['symptom', 'Symptome', 'var(--pink)'],
+  ['ernaehrung', 'Ernährung', 'var(--plate-carb)'],
 ];
 
 export function Zeitachse() {
@@ -169,7 +170,7 @@ export function Zeitachse() {
   if (!items.length) {
     return (
       <Card title="Zeitachse: wann was angefallen ist" icon={<CalendarClock size={16} />} wide>
-        <p className="muted">Noch keine Einträge. Krankheitshistorie, Impfungen, Befunde, Einnahmen, Check-ins und Symptome erscheinen hier.</p>
+        <p className="muted">Noch keine Einträge. Krankheitshistorie, Impfungen, Befunde, Einnahmen, Check-ins, Symptome und die Ernährungs-Bandbreite erscheinen hier.</p>
       </Card>
     );
   }

@@ -92,6 +92,17 @@ export function bands(points, x, y, box) {
 
 const isFood = (s) => s.parameter.endsWith('(Ernährung)');
 
+// Dieselbe Reihenfolge wie die Organsysteme. Unbekannte Laborwerte stehen unter Weitere Biomarker.
+export const LAB_GROUPS = [
+  'Kopf und Nerven', 'Hormone', 'Immunsystem', 'Atmung', 'Herz und Gefäße', 'Leber', 'Verdauung',
+  'Blut', 'Stoffwechsel', 'Niere und Harnwege', 'Vitamine und Mineralstoffe', 'Knochen und Gelenke', 'Weitere Biomarker',
+];
+const labTitle = (s) => s.gruppe || 'Weitere Biomarker';
+const labRank = (title) => {
+  const i = LAB_GROUPS.indexOf(title);
+  return i < 0 ? LAB_GROUPS.length - 1 : i;
+};
+
 // Auswahl über der Liste. Favoriten bleiben auch bei «Vitalwerte» und «Laborwerte» enthalten.
 export const FILTERS = [
   ['alle', 'Alle', () => true],
@@ -106,10 +117,12 @@ export function groupSeries(series, favorites, search = '', filter = 'alle') {
   const q = search.trim().toLocaleLowerCase('de');
   const hit = series.filter((s) => s.parameter.toLocaleLowerCase('de').includes(q) && keep(s, favorites.includes(s.parameter)));
   const fav = (s) => favorites.includes(s.parameter);
+  const labs = hit.filter((s) => !fav(s) && !isVital(s));
+  const titles = [...new Set(labs.map(labTitle))].sort((a, b) => labRank(a) - labRank(b) || a.localeCompare(b, 'de'));
   return [
     { title: 'Favoriten', items: hit.filter(fav) },
     { title: 'Vitalzeichen und Aktivität', items: hit.filter((s) => !fav(s) && isVital(s) && !isFood(s)) },
     { title: 'Ernährung', items: hit.filter((s) => !fav(s) && isFood(s)) },
-    { title: 'Laborwerte', items: hit.filter((s) => !fav(s) && !isVital(s)) },
+    ...titles.map((title) => ({ title, items: labs.filter((s) => labTitle(s) === title) })),
   ].filter((g) => g.items.length);
 }

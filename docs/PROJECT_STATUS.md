@@ -39,13 +39,20 @@ Die frühere Einschätzung stimmt weiterhin:
 - Ein Klick auf das Heimakte-Zeichen führt zur Übersicht. Admins sehen das letzte Backup unter Einstellungen und unter Verwaltung.
 - Der Chat heisst Akte fragen. Die Adresse bleibt `#assistant`.
 - Befunde kommen als normale Datei. Ein früherer Sammel-Import ohne KI ist entfernt. Schon übernommene Werte bleiben.
-- Im Gmail-Import zeigt «Ansehen» den Anhang, ohne ihn zu speichern und ohne die KI. Ausgelesen wird erst beim Import. Die Suche findet neben Labor auch Arztbrief, Spital und Radiologie. Wahrscheinliche Befunde stehen oben. Der Mailtext bleibt ungelesen.
+- Im Gmail-Import zeigt «Ansehen» den Anhang, ohne ihn zu speichern und ohne die KI. PDFs werden im Dialog gezeichnet, damit die Vorschau nicht leer bleibt. Ausgelesen wird erst beim Import. Die Suche findet neben Labor auch Arztbrief, Spital und Radiologie. Wahrscheinliche Befunde stehen oben. Der Mailtext bleibt ungelesen.
 - Vor dem Einlesen, vor dem Gmail-Import angekreuzter Dateien und vor «Nochmal einlesen» oder «Mit KI auslesen» zeigt das Portal die ungefähren Kosten. Gerechnet wird mit dem aktuellen Modellpreis, ohne die KI aufzurufen. Beim PDF zählt die Seitenzahl, sonst die Dateigrösse. Die Zahl ist eine Schätzung.
-- Ist ein Befund für die KI-Antwort zu lang, sagt das Portal das. Admins stellen die Länge unter Einstellungen ein, Standard bleiben 16’000 Tokens.
+- Ist ein Befund für die KI-Antwort zu lang, sagt das Portal das. Admins stellen die Länge unter Einstellungen ein, Standard bleiben 16’000 Tokens. Die Befund-Erkennung nimmt mindestens 64’000 Tokens und wiederholt einen abgeschnittenen Versuch einmal mit 128’000.
 - Einnahmen zeigen Name und Dosis und lassen sich ändern oder löschen. Ein leerer Name wird nicht mehr als L-Thyroxin gespeichert.
 - Apple-Tageswerte lassen sich einzeln löschen. Ein späterer Import kann denselben Tag wieder bringen.
 - Check-in und Symptome können eine Dauer tragen. Der Beginn einer Periode lässt sich eintragen. Zusammenhänge nutzen die Periode noch nicht.
 - Die Körper-Übersicht zeigt neben Laborwerten auch Knochen und Gelenke: Messwerte wie den T-Score, Angaben aus Arztbriefen und der Krankheitshistorie sowie angetippte Stellen aus dem Check-in. Hinter den Ringen liegt ein selbst gezeichnetes Skelett in der Silhouette.
+- Die Schilddrüsen-Seite erkennt dieselben Namen für TSH, fT3 und fT4 wie die übrigen Laborwerte, auch «Freies Thyroxin (T4)» und «Freies Trijodthyronin (T3)».
 - Die dunkle Ansicht steht als Schalter in der Kopfzeile, nicht mehr im Benutzermenü. Die Wahl bleibt in diesem Browser, auch nach An- und Abmelden.
-- Beim Abnehmziel zeigt das Portal, ob Eiweiss reicht und ob die Tage in der eigenen Bandbreite liegen. Unter Ernährung stehen der Teller mit Ist und Soll und, nach Klick, Tipps vom Gesundheitscoach. Die Zahlen setzt die Person selbst. Das Portal empfiehlt keine.
+- Auf der Anmeldeseite lässt sich das Passwort mit einem Auge einblenden und wieder verbergen.
+- In der Arzt-Zusammenfassung steht bei einem Laborwert ausserhalb des Referenzbereichs das Messdatum, nicht der Tag der Übernahme.
+- In der Arzt-Zusammenfassung erscheint derselbe Laborwert einmal, auch wenn er unter anderem Namen, in anderer Einheit oder aus einem zweiten Import noch einmal gelesen wurde.
+- Beim Abnehmziel zeigt das Portal, ob Eiweiss reicht und ob die Tage in der eigenen Bandbreite liegen. Unter Ernährung stehen der Teller mit Ist und Soll und, nach Klick, Tipps vom Gesundheitscoach. Richtwerte für Energie, Eiweiss, Fett, Kohlenhydrate und die Soll-Aufteilung lassen sich aus Gewicht, Ziel, Alltagsbewegung und Eiweiss-Faktor rechnen und mit einem Klick übernehmen. Mit Grösse, Alter und Geschlecht im Profil gilt Mifflin-St. Jeor, sonst eine Gewichts-Faustformel. Ob die Tage in der Bandbreite liegen, steht auf der Ernährungskarte und auf der Zeitachse. Die Felder bleiben danach änderbar.
+- Die Fitnesskurven sind grün, wenn VO₂max, HRV oder Trainingsminuten steigen oder der Ruhepuls sinkt, und rot in die andere Richtung. Das vergleicht nur mit dem eigenen Verlauf.
+- In der Arzt-Zusammenfassung stehen Zeitachse und Jostel-TSH-Index mit dem neuesten Datum zuerst, wie die Krankheitshistorie.
+- Laborwerte unter Alle Werte und in der Arzt-Zusammenfassung stehen in Gruppen nach Organsystem, etwa Hormone, Blut, Leber und Vitamine und Mineralstoffe. Unbekannte Namen bleiben unter Weitere Biomarker.
 - Offen bleiben eine Lebensmittel-Datenbank, Zusammenhänge mit der Periode, die native App und der Papierplan.

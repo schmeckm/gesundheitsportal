@@ -333,7 +333,7 @@ function KiModell() {
           </fieldset>
           <fieldset disabled={busy}>
             <legend>Länge der KI-Antwort</legend>
-            <p className="muted small">Höchstzahl der Ausgabe-Tokens für alle Konten. Das Nachdenken des Modells zählt mit. Abgerechnet wird nur der tatsächliche Verbrauch. Lange Befunde brauchen oft mehr als 16’000.</p>
+            <p className="muted small">Höchstzahl der Ausgabe-Tokens für alle Konten. Das Nachdenken des Modells zählt mit. Abgerechnet wird nur der tatsächliche Verbrauch. Befunde nutzen mindestens 64’000 Tokens und versuchen es bei Abschneiden noch einmal mit 128’000.</p>
             <label className="field"><span>Tokens</span>
               <select className="input" value={tokens} onChange={(e) => { setTokens(Number(e.target.value)); setStatus(''); }}>
                 {(data.token_choices || [16000, 32000, 64000, 128000]).map((n) => <option key={n} value={n}>{n.toLocaleString('de-CH')}{n === 16000 ? ' · bisher' : n === 64000 ? ' · lange Befunde' : n === 128000 ? ' · Maximum der aktuellen Modelle' : ''}</option>)}

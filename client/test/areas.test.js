@@ -37,6 +37,15 @@ test('Handy verbinden bleibt ausgeblendet, solange die native App fehlt', () => 
   assert.doesNotMatch(menu, /Handy verbinden/);
 });
 
+test('Beim Login lässt sich das Passwort anzeigen', () => {
+  const login = fs.readFileSync(new URL('../src/Login.jsx', import.meta.url), 'utf8');
+  const field = fs.readFileSync(new URL('../src/password-field.jsx', import.meta.url), 'utf8');
+  assert.match(login, /<PasswordField label="Passwort"/);
+  assert.match(field, /aria-label=\{show \? 'Passwort verbergen' : 'Passwort anzeigen'\}/);
+  assert.match(field, /type="button"/);
+  assert.match(field, /<Eye /);
+});
+
 test('Die dunkle Ansicht steht als Schalter in der Kopfzeile', () => {
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const menu = fs.readFileSync(new URL('../src/UserMenu.jsx', import.meta.url), 'utf8');
@@ -45,6 +54,14 @@ test('Die dunkle Ansicht steht als Schalter in der Kopfzeile', () => {
   assert.doesNotMatch(menu, /Dunkle Ansicht|Helle Ansicht/);
   assert.match(toggle, /role="switch"/);
   assert.match(toggle, /aria-label="Dunkle Ansicht"/);
+});
+
+test('Gmail-Ansehen zeichnet das PDF, statt es in einen leeren Rahmen zu legen', () => {
+  const gmail = fs.readFileSync(new URL('../src/gmail.jsx', import.meta.url), 'utf8');
+  const preview = fs.readFileSync(new URL('../src/pdf-preview.jsx', import.meta.url), 'utf8');
+  assert.match(gmail, /<PdfPreview /);
+  assert.doesNotMatch(gmail, /<iframe /);
+  assert.match(preview, /pdfjs-dist/);
 });
 
 test('Apple Health erklärt Datei und Push für Einsteiger', () => {

@@ -41,13 +41,14 @@ import { cleanEntry, entryText } from './entries.js';
 import { mergeOriginals } from './export-pdf.js';
 import { firstDay, lastDay, formatPartial } from './partial-date.js';
 import { buildSeries, buildEvents, splitDaily, addVitals, bmiSeries, isDay } from './trends.js';
+import { forSummary, uniqueMeasurements } from './summary.js';
 import { notify } from './notify.js';
 import { remindersRouter, tick } from './reminders.js';
 import { todoRouter } from './todo.js';
 import { vaccinationsRouter, listVaccinations } from './vaccinations.js';
 import { preventionRouter, preventionReminders } from './prevention.js';
 import { goalsRouter } from './goals.js';
-import { applyBandRows, applyBands, loseRouter } from './lose.js';
+import { applyBandRows, applyBands, bandTimeline, loseRouter } from './lose.js';
 import { weekReviewRouter } from './week-review.js';
 import { profileRouter } from './profile.js';
 import { initializeFirstUser, setupRoutes } from './setup.js';
@@ -57,6 +58,7 @@ import { backupReminder } from './backup-status.js';
 import { CATALOG, THYROXIN_SPACING_HOURS } from './catalog.js';
 import { buildSummary, buildCorrelations } from './analysis.js';
 import { bodyView } from './body.js';
+import { labGroup, withLabGroups } from './organs.js';
 import { findKnowledge } from './knowledge/index.js';
 import { buildPhenoAge, FORMULA, MARKERS, MIN_AGE } from './phenoage.js';
 import { buildThyroid, cleanThyroid, thyroidKind, normUnit, INDEX_RANGE } from './thyroid.js';
@@ -758,7 +760,8 @@ app.get('/api/trends', (req, res) => {
   const weights = vitals.filter(isWeight).map((v) => ({ measured_on: v.at.slice(0, 10), parameter: v.name, value: v.value, unit: v.unit, lab: 'Von Hand', source: 'manuell' }));
   const { daily, rest } = splitDaily([...rows, ...weights]);
   const single = buildSeries(rest);
-  const series = applyBands(addVitals([...daily, ...single.series], vitals.filter((v) => !isWeight(v))))
+  const labs = single.series.map((s) => ({ ...s, gruppe: labGroup(s.parameter) }));
+  const series = applyBands(addVitals([...daily, ...labs], vitals.filter((v) => !isWeight(v))))
     .sort((a, b) => a.parameter.localeCompare(b.parameter, 'de'));
   const bmi = bmiSeries(series, height);
   res.json({
@@ -1338,7 +1341,7 @@ app.get('/api/timeline', (req, res) => {
     };
   });
   const impfungen = listVaccinations().map((v) => ({ lane: 'historie', day: firstDay(v.given_on), date: v.given_on, to: null, label: `Impfung: ${v.name}` }));
-  res.json([...historie, ...impfungen, ...befunde, ...einnahmen, ...checkins, ...symptome].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
+  res.json([...historie, ...impfungen, ...befunde, ...einnahmen, ...checkins, ...symptome, ...bandTimeline()].filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.day)));
 });
 
 // ---- Arzt-Zusammenfassung für den Ausdruck. Welche Abschnitte gedruckt werden, wählt die Druckseite. ----
@@ -1372,30 +1375,31 @@ function chronology() {
       FROM documents d WHERE d.status = 'done' ORDER BY day
     `)
     .all();
+  // Gleiche Messung nur einmal, auch wenn sie in einem zweiten Befund noch einmal gelesen wurde
+  const laborZeilen = uniqueMeasurements(forSummary(db
+    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source, document_id, source FROM measurements WHERE source != 'apple'")
+    .all()));
+  const docDay = new Map(docs.map((d) => [d.id, d.day]));
+  for (const v of laborZeilen) {
+    if (v.value == null || !outOfRange(v)) continue;
+    // Das Messdatum, nicht der Tag, an dem der Befund übernommen wurde
+    const day = isDay(v.measured_on) ? v.measured_on : (docDay.get(v.document_id) || v.measured_on);
+    const manuell = v.document_id == null ? ', manuell' : '';
+    ausreisser.push({ day, typ: 'Labor', text: `${v.parameter} ${v.value}${v.unit ? ' ' + v.unit : ''} (Referenz ${refText(v)})${manuell}` });
+  }
+
   for (const d of docs) {
-    const vals = db
-      .prepare('SELECT parameter, value, unit, ref_low, ref_high FROM measurements WHERE document_id = ? AND value IS NOT NULL')
-      .all(d.id);
-    const out = vals.filter(outOfRange);
     const findings = parseList(d.findings);
-    for (const v of out) {
-      ausreisser.push({ day: d.day, typ: 'Labor', text: `${v.parameter} ${v.value}${v.unit ? ' ' + v.unit : ''} (Referenz ${refText(v)})` });
-    }
+    const out = laborZeilen.some((v) => v.document_id === d.id && v.value != null && outOfRange(v));
     for (const f of findings) ausreisser.push({ day: d.day, typ: 'Untersuchung', text: f });
     zeitachse.push({
       day: d.day,
       typ: 'befund',
       titel: [d.doc_type || 'Befund', d.lab || d.provider].filter(Boolean).join(' · '),
       details: d.notes || '',
-      ausreisser: out.length + findings.length > 0,
+      ausreisser: out || findings.length > 0,
     });
   }
-
-  // Laborwerte ohne Befund (manuell eingetragen)
-  db.prepare("SELECT measured_on AS day, parameter, value, unit, ref_low, ref_high FROM measurements WHERE document_id IS NULL AND source != 'apple' AND value IS NOT NULL")
-    .all()
-    .filter(outOfRange)
-    .forEach((v) => ausreisser.push({ day: v.day, typ: 'Labor', text: `${v.parameter} ${v.value}${v.unit ? ' ' + v.unit : ''} (Referenz ${refText(v)}), manuell` }));
 
   // Medikamente: Beginn und Umfang je Präparat
   const medikamente = db
@@ -1438,28 +1442,39 @@ function chronology() {
     });
   }
 
-  // Laborwerte im Verlauf, ohne Apple-Tageswerte
-  const labor = buildSeries(db
-    .prepare("SELECT measured_on, parameter, value, value_text, unit, ref_low, ref_high, lab, ref_source FROM measurements WHERE source != 'apple'")
-    .all());
+  // Laborwerte im Verlauf, ohne Apple-Tageswerte. Namen und doppelte Messungen sind schon zusammengeführt.
+  const labor = buildSeries(laborZeilen);
 
   const byDay = (a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+  // Wie die Krankheitshistorie: das neueste Datum zuerst. Ein blosses Jahr zählt ab Jahresbeginn.
+  const newestFirst = (a, b) => firstDay(b.day).localeCompare(firstDay(a.day));
   return {
     erstellt: new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich' }),
     tag: zurichToday(),
     fragen: openQuestions(),
-    laborwerte: labor.series,
+    laborwerte: withLabGroups(labor.series),
     labor_ohne_datum: labor.undated.length,
-    labor_ohne_zahl: labor.textual,
+    // Qualitative Angaben wie «negativ» gehören in den Befund, nicht in die Arzt-Zusammenfassung.
+    labor_ohne_zahl: [],
     berichtsmedikamente: listMedications().map(({ name, dose, status, source_label, source_day }) => ({ name, dose, status, quelle: source_label, quelle_tag: source_day })),
-    zeitachse: zeitachse.sort(byDay),
-    historie: historie.map((h) => ({
-      art: HISTORY_KIND[h.kind], name: h.name, status: DIAGNOSIS_STATUS[h.status] || '', beginn: formatPartial(h.begin_on), ende: formatPartial(h.end_on), notiz: h.note || '',
-      quelle: h.source_label ? [h.source_label, h.source_day && formatPartial(h.source_day)].filter(Boolean).join(', ') : '',
-    })),
+    zeitachse: zeitachse.sort(newestFirst),
+    // Datum zuerst: Beginn, sonst das Briefdatum. Gleicher Tag und dieselbe Quelle bilden einen Block.
+    historie: historie.map((h) => {
+      const tag = h.begin_on || h.source_day || h.end_on || '';
+      return {
+        art: HISTORY_KIND[h.kind], name: h.name, status: DIAGNOSIS_STATUS[h.status] || '', datum: formatPartial(tag), tag,
+        beginn: formatPartial(h.begin_on), ende: formatPartial(h.end_on), notiz: h.note || '',
+        quelle: h.source_label || '', block: `${tag}|${h.document_id || ''}|${h.source_label || ''}`,
+      };
+    }).sort((a, b) => {
+      if (!a.tag !== !b.tag) return a.tag ? -1 : 1;
+      if (a.tag && b.tag && a.tag !== b.tag) return firstDay(b.tag).localeCompare(firstDay(a.tag));
+      if (a.block !== b.block) return a.block.localeCompare(b.block, 'de');
+      return a.name.localeCompare(b.name, 'de');
+    }).map(({ tag, ...h }) => h),
     medikamente,
     ausreisser: ausreisser.sort(byDay),
-    schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null).reverse(), bereich: INDEX_RANGE },
+    schilddruese: { tage: buildThyroid(thyroidRows()).filter((t) => t.index != null), bereich: INDEX_RANGE },
   };
 }
 

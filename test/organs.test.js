@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attachReports, buildBody, findOrgan, findReportSystem, light, SYSTEMS } from '../src/organs.js';
+import { attachReports, buildBody, findOrgan, findReportSystem, groupedLabs, labGroup, light, SYSTEMS, withLabGroups } from '../src/organs.js';
 
 // Alle Werte sind erfunden.
 const row = (parameter, value, o = {}) => ({ measured_on: '2025-05-01', parameter, value, value_text: null, unit: 'x', ref_low: 1, ref_high: 10, ...o });
@@ -59,6 +59,22 @@ test('Zuordnung: Schreibweisen ja, anderes Material und Widersprüche nein', () 
   assert.equal(id('T-Score'), 'knochen');
   assert.equal(id('Knochendichte'), 'knochen');
   assert.equal(id('Calcium'), 'vitamine');
+});
+
+test('Laborgruppen folgen den Organsystemen, unbekannte Namen bleiben Weitere Biomarker', () => {
+  assert.equal(labGroup('TSH'), 'Hormone');
+  assert.equal(labGroup('Freies Thyroxin (T4)'), 'Hormone');
+  assert.equal(labGroup('Vitamin D'), 'Vitamine und Mineralstoffe');
+  assert.equal(labGroup('Ferritin'), 'Blut');
+  assert.equal(labGroup('ALT'), 'Leber');
+  assert.equal(labGroup('Fantasiewert'), 'Weitere Biomarker');
+  const grouped = withLabGroups([{ parameter: 'Fantasiewert' }, { parameter: 'Vitamin D' }, { parameter: 'TSH' }, { parameter: 'Ferritin' }]);
+  assert.deepEqual(grouped.map((s) => [s.gruppe, s.parameter]), [
+    ['Hormone', 'TSH'], ['Blut', 'Ferritin'], ['Vitamine und Mineralstoffe', 'Vitamin D'], ['Weitere Biomarker', 'Fantasiewert'],
+  ]);
+  assert.deepEqual(groupedLabs(grouped).map((g) => [g.title, g.items.map((s) => s.parameter)]), [
+    ['Hormone', ['TSH']], ['Blut', ['Ferritin']], ['Vitamine und Mineralstoffe', ['Vitamin D']], ['Weitere Biomarker', ['Fantasiewert']],
+  ]);
 });
 
 test('Kein Name ist zwei Werten zugeordnet', () => {
