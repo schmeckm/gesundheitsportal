@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Fingerprint, Trash2, X } from 'lucide-react';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { api, post } from './api.js';
+import { passkeyPlace } from './passkey-place.js';
 import './accounts.css';
 
-const isIp = /^(\d{1,3}\.){3}\d{1,3}$|^\[/.test(window.location.hostname);
-export const supported = () => browserSupportsWebAuthn() && !isIp;
+export const supported = () => passkeyPlace(window.location) && browserSupportsWebAuthn();
 
 const day = (ms) => new Date(ms).toLocaleDateString('de-CH', { dateStyle: 'medium' });
 // Fehler des Browsers in verständliche Worte
@@ -17,7 +17,10 @@ const readable = (e) => {
 
 export async function signIn() {
   const optionsJSON = await post('/api/passkey/options', {});
-  const response = await startAuthentication({ optionsJSON }).catch((e) => { throw readable(e); });
+  const response = await startAuthentication({ optionsJSON }).catch((e) => {
+    // Der Browser sagt nicht, ob abgebrochen wurde oder ob auf diesem Gerät kein Passkey liegt
+    throw e.name === 'NotAllowedError' ? new Error('Das hat nicht geklappt. Versuch es nochmal oder melde dich mit dem Passwort an.') : readable(e);
+  });
   return post('/api/passkey/login', response);
 }
 

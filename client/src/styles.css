@@ -208,6 +208,9 @@ input[type=file] { padding: 8px; max-width: 100%; }
 .login-card h1 { margin-top: 6px; }
 .login-card .field { margin-top: 10px; margin-bottom: 0; }
 .login-card .btn { margin-top: 14px; justify-content: center; }
+.login-card .login-passkey { min-height: 48px; }
+.login-or { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
+.login-or::before, .login-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .login-icon {
   width: 44px; height: 44px; border-radius: var(--r-l); display: grid; place-items: center;
   background: var(--button); color: var(--on-accent);
