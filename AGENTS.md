@@ -16,7 +16,7 @@ Persönliches, selbst gehostetes Gesundheitsportal. React und Vite im Ordner `cl
 
 ## Prüfen
 
-Node.js 22 verwenden. Auf diesem Windows-Rechner liegt es unter dem nvm-Pfad, nicht zwingend auf dem Standard-PATH.
+Node.js 24 verwenden. Auf diesem Windows-Rechner liegt es unter dem nvm-Pfad, nicht zwingend auf dem Standard-PATH.
 
 ```
 npm test

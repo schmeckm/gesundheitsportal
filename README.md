@@ -5,7 +5,7 @@
 # Heimakte
 
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-c41e2a.svg)](LICENSE)
-![Node.js 22.9+](https://img.shields.io/badge/Node.js-22.9%2B-339933.svg)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-339933.svg)
 ![Status: in Entwicklung](https://img.shields.io/badge/Status-in%20Entwicklung-f59e0b.svg)
 
 Die Heimakte ist das persönliche, selbst gehostete Gesundheitsportal, auf Wunsch mit eigenen Konten für weitere Personen. Befunde hochladen, Laborwerte als Verlauf sehen, Medikamente und Check-ins erfassen und unter Akte fragen nachfragen. Im Repository und im Code heisst das Projekt weiterhin Gesundheitsportal.
@@ -41,7 +41,7 @@ Die ausführliche Anleitung bleibt auf Deutsch. Dieser Einstieg reicht für den 
 git clone https://github.com/schmeckm/gesundheitsportal.git
 cd gesundheitsportal
 Copy-Item .env.example .env
-docker run --rm node:22-alpine node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+docker run --rm node:24-alpine node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 notepad .env
 ```
 
@@ -672,7 +672,7 @@ Die iPhone-App lässt sich nur auf einem Mac mit Xcode bauen und auf das Gerät 
 Du brauchst:
 
 - einen Mac mit aktuellem macOS und [Xcode](https://developer.apple.com/xcode/) aus dem App Store
-- Node.js 22 auf diesem Mac
+- Node.js 24 auf diesem Mac
 - das iPhone per Kabel
 - eine Apple-ID. Für das eigene iPhone reicht die kostenlose Anmeldung in Xcode. Die App läuft dann 7 Tage und muss danach neu aufgespielt werden. Für die Handys der Familie, TestFlight oder den Store brauchst du das Apple Developer Program.
 
@@ -683,7 +683,7 @@ Ohne eigenen Mac mietest du einen Mac in der Cloud und bedienst ihn von diesem W
 1. Beim Apple Developer Program als Einzelperson anmelden. Die Prüfung kann einen Tag dauern.
 2. Bei [MacinCloud](https://www.macincloud.com/) Pay-As-You-Go wählen, macOS Tahoe oder Sequoia, 16 GB. Der Einstieg sind 25 vorausbezahlte Stunden. Jede Sitzung zählt mindestens eine Stunde. Am Ende im Apple-Menü abmelden, sonst läuft die Zeit weiter.
 3. Unter Windows die Remotedesktopverbindung öffnen und die `.rdp`-Datei aus der MacinCloud-Mail starten.
-4. Auf dem Cloud-Mac das Projekt ablegen, Node.js 22 und bei Bedarf Xcode prüfen. HealthKit unter Signing & Capabilities einschalten, Team das bezahlte Developer-Konto.
+4. Auf dem Cloud-Mac das Projekt ablegen, Node.js 24 und bei Bedarf Xcode prüfen. HealthKit unter Signing & Capabilities einschalten, Team das bezahlte Developer-Konto.
 5. In Xcode **Product**, **Archive**, dann **Distribute App**, **TestFlight**.
 6. Auf dem iPhone TestFlight aus dem App Store installieren, die Einladung annehmen und Heimakte laden.
 
@@ -720,7 +720,7 @@ Du brauchst:
 - JDK 21. Das Plugin `portal-health` übersetzt mit Java 21. Android Studio bringt ein JDK mit, sonst [Temurin 21](https://adoptium.net/)
 - das Handy mit eingeschaltetem USB-Debugging, oder einen Emulator mit Health Connect
 
-Im Projektordner, mit Node.js 22:
+Im Projektordner, mit Node.js 24:
 
 ```bash
 npm ci
@@ -829,7 +829,7 @@ Voraussetzung sind [Docker Desktop](https://www.docker.com/products/docker-deskt
 git clone https://github.com/schmeckm/gesundheitsportal.git
 cd gesundheitsportal
 Copy-Item .env.example .env
-docker run --rm node:22-alpine node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+docker run --rm node:24-alpine node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 notepad .env
 ```
 
@@ -878,7 +878,7 @@ cp .env.example .env   # Werte eintragen, APP_ENCRYPTION_KEY nicht vergessen
 npm start
 ```
 
-Dafür braucht es Node 22.9 oder neuer. Die Daten liegen dann im Ordner `data`. Im Browser `http://localhost:3000` öffnen.
+Dafür braucht es Node 24. Die Daten liegen dann im Ordner `data`. Im Browser `http://localhost:3000` öffnen.
 
 ## Entwicklung
 
