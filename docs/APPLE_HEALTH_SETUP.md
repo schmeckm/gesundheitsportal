@@ -15,7 +15,7 @@ Ohne die App geht es auch: Du lädst ab und zu den Export aus der Health-App hoc
 
 Mach das am besten direkt auf dem iPhone.
 
-1. Im Portal das Benutzermenü öffnen und «Apple Health verbinden» wählen.
+1. Im Portal das Benutzermenü öffnen und «Apple Health» wählen.
 2. Einen Namen eingeben, zum Beispiel «iPhone», und auf «Gerät verbinden» tippen.
 3. Health Auto Export installieren und ihr erlauben, Apple Health zu lesen.
 4. Zurück im Portal auf «Messwerte einrichten» tippen. Die App öffnet sich mit allen Angaben. Prüfen und speichern.
@@ -37,3 +37,7 @@ Für Trainings tippst du zusätzlich auf «Trainings einrichten». Standorte for
 ## Gerät verloren oder verkauft
 
 «Trennen» sperrt den Schlüssel sofort. «Neuer Schlüssel» ersetzt ihn, danach die App neu einrichten. Ein Schlüssel kann nur Werte in deine Akte schreiben, nie etwas lesen.
+
+## Der frühere Weg
+
+Unter «Einstellungen» gibt es weiterhin einen einzelnen Schlüssel für Health Auto Export. Er schreibt nur in die Akte der ersten Person und hat keinen Verlauf. Bestehende Einrichtungen laufen unverändert weiter.

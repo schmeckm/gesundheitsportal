@@ -8,7 +8,7 @@
 | --- | --- |
 | Du | alles |
 | Anbieter der Software | nichts. Das Portal meldet sich nirgends |
-| Dein Hoster | betreibt den Speicher und könnte technisch darauf zugreifen. Zu Hause entfällt das |
+| Dein Hoster | betreibt Speicher und laufendes Portal. Die Daten sind verschlüsselt, der Schlüssel liegt aber in den Einstellungen beim Hoster. Zu Hause entfällt das |
 | KI-Anbieter, Google, Telegram | nur was du einschaltest und bestätigst. Was genau, steht im Portal unter «Datenschutz» |
 | Health Auto Export | liest Apple Health auf dem iPhone und schickt an dein Portal. Es gilt deren Datenschutzerklärung |
 | GitHub | deine IP-Adresse, wenn du nach einer neuen Version suchst |
@@ -17,9 +17,9 @@ Neue Werte aus Apple Health wie Blutdruck, Blutzucker und Schlafphasen gehen nie
 
 ## Deine Rechte im Portal
 
-- **Mitnehmen:** «Meine Daten und Geräte», «Herunterladen». Eine Zip-Datei mit allen Angaben und Scans.
-- **Löschen:** «Meine Daten und Geräte», «Löschen». Das erste Konto löscht damit das ganze Portal. Backups, die du heruntergeladen hast, und das automatische Backup musst du selbst löschen.
-- **Aufbewahren:** Tageswerte auf Wunsch nach 1, 2, 5 oder 10 Jahren automatisch löschen.
+- **Mitnehmen:** «Konto und Daten», Export. Eine Zip-Datei mit den Angaben und Scans.
+- **Löschen:** «Konto und Daten», Konto löschen. Das erste Konto kann sich nicht selbst löschen. Dafür entfernst du die ganze Installation samt Backups.
+- **Aufbewahren:** unter «Apple Health» Tageswerte auf Wunsch nach 1, 2, 5 oder 10 Jahren automatisch löschen.
 
 ## Einordnung
 

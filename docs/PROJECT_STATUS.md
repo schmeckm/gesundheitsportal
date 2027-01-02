@@ -1,6 +1,6 @@
 # Projektstand
 
-Stand: 1. Januar 2027. `feature/native-health` ist nach `main` gemerged.
+Stand: 2. Januar 2027. `feature/native-health` ist nach `main` gemerged. Pull Request 64 setzt darauf auf.
 
 ## Ausgangslage
 
@@ -20,6 +20,14 @@ Die frühere Einschätzung stimmt weiterhin:
 | 4 Ersteinrichtung | Erstes Konto muss das Passwort wechseln. Assistent für Profil, optionales Alltagskonto und weitere Personen. Wiederholte Anlage ist gesperrt. |
 | 5 Günstiges Hosting | Railway-Vorlage, Einzelcontainer, Erststart-Skript, Messung und Kostenschätzung. README nennt günstige und kostenlose Anbieter samt Grenzen und die Railway-Pflichtwerte. Auf Railway gilt `DB_JOURNAL_MODE=DELETE`, lokal bleibt WAL. Die letzte Stufe des gemeinsamen Dockerfiles ist das Portal. Eine leere öffentliche Probe läuft auf Railway unter HTTPS, ohne echte Gesundheitsdaten. Das lokale Portal bleibt getrennt. |
 | 6 Handy | Installierbare PWA. Native iOS- und Android-Projekte mit Capacitor. HealthKit und Health Connect liefern dieselben Tageswerte wie Health Auto Export. Geräte-Builds brauchen Xcode beziehungsweise das Android-SDK. Die Oberfläche heisst Heimakte und nutzt Weiss, dunkle Schrift und Schweizer Rot, in der hellen und in der dunklen Ansicht. README und Architektur beschreiben Name, Zeichen, Installation auf dem Handy als Web-App und als native App, die Mac-Voraussetzung für iOS samt Cloud-Mac und TestFlight und wo die Daten liegen. |
+
+## Pull Request 64
+
+- Apple Health je Gerät: eigener Schlüssel für jede Akte, Verlauf, Trainings, mehr Messwerte, Aufbewahrung (`src/health-import.js`, `client/src/apple-connect.jsx`). Der bisherige Schlüssel aus den Einstellungen gilt weiter.
+- Systemzustand mit Ampel und Suche nach neuer Version auf Klick (`src/operations.js`).
+- Datenbank auf Stand 11. Durchlauf im Browser auch auf GitHub. Anleitungen, ADRs und Bewertung unter `docs/`.
+- Eigene Fassungen von Backup-Datei, Kontoverwaltung, Passwort-Rettung und Einrichtung in acht Schritten sind entfallen, weil `main` das inzwischen anders löst.
+- Nächste Schritte: [RELEASE_READINESS.md](RELEASE_READINESS.md).
 
 ## Bewusst offen
 

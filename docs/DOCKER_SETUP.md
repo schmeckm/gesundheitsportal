@@ -4,29 +4,16 @@ Für Leute, die Docker schon kennen. Alle anderen: [INSTALLATION.md](INSTALLATIO
 
 | Datei | Zweck |
 | --- | --- |
-| `deploy/docker-compose.yml` | fertiges Abbild, ein Container. Geht nach der ersten Veröffentlichung |
-| `docker-compose.single.yml` | selbst gebaut, ein Container |
-| `docker-compose.yml` | selbst gebaut, dazu automatisches Backup mit restic |
+| `docker-compose.yml` | Portal und Backup-Dienst für den eigenen Rechner |
+| `docker-compose.single.yml` | dasselbe mit festem Limit von 512 MB für kleine Rechner |
+| `Dockerfile.railway` | nur das Portal, für Railway |
 
-## Einstellungen
+Alle Einstellungen stehen mit Erklärung in `.env.example`. Nötig sind `APP_ENCRYPTION_KEY` und für den ersten Start `APP_USER` und `APP_PASSWORD` oder `APP_SETUP=generate`.
 
-Alle stehen mit Erklärung in `.env.example`. Nötig sind nur `APP_USER` und `APP_PASSWORD`, und auch die nur beim ersten Start.
-
-- **`APP_ENCRYPTION_KEY`** ist freiwillig. Fehlt er, erzeugt das Portal einen und legt ihn als `portal-key.json` zu den Daten. Sicherer ist es, ihn getrennt zu setzen.
-- **`PORT`**: auf diesem Port hört das Portal. Hoster geben ihn oft vor.
-- **`LOG_FORMAT=json`**: eine Zeile JSON je Meldung.
-- **`UPDATE_REPO`**: damit ein Admin nach einer neuen Version suchen kann. Nur auf Klick.
-
-## Was das Abbild zusichert
-
-- Läuft als Benutzer 1000, auch mit `read_only` und ohne Rechte (`cap_drop: ALL`). Gehört `/data` root, hilft ein Start als root: `src/boot.js` übernimmt den Ordner und gibt die Rechte ab.
+- Läuft als Benutzer 1000, auch mit `read_only` und ohne Rechte (`cap_drop: ALL`).
 - `/healthz` sagt, ob der Prozess lebt. `/readyz` sagt, ob die Daten erreichbar sind.
 - Bei `docker stop` schliesst es Verbindungen und Datenbank.
-- Endet es mit Code 75, will es neu gestartet werden, zum Beispiel nach dem Zurückholen eines Backups. Deshalb braucht es `restart: unless-stopped` oder `on-failure`.
-
-Nur ein Container darf gleichzeitig auf `/data` schreiben.
-
-## Selbst bauen
+- Nur ein Container darf gleichzeitig auf `/data` schreiben.
 
 ```bash
 docker build --target portal -t gesundheitsportal .

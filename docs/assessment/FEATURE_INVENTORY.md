@@ -11,11 +11,11 @@ Geprüft heisst: ein automatischer Test oder ein Durchlauf im Browser mit erfund
 | Passkeys | `src/passkeys.js` | Tests |
 | Apple Health aus Datei | `src/apple-health.js` | Tests |
 | Apple Health automatisch, je Gerät | `src/health-import.js`, `src/apple-auto.js`, `src/body-values.js` | Tests, Browser. Kein echtes iPhone |
-| Apple Health verbinden | `client/src/connect.jsx`, `client/src/apple-link.js` | Browser. Link in die App nicht auf einem iPhone |
-| Einrichtung in acht Schritten | `src/setup.js`, `client/src/setup.jsx` | `test/setup.test.js`, Browser |
-| Backup als Datei, Zurückholen | `src/portal-backup.js`, `src/restore-swap.js` | `test/portal-backup.test.js`, Browser, Container |
+| Apple Health verbinden | `client/src/apple-connect.jsx`, `client/src/apple-link.js` | Browser. Link in die App nicht auf einem iPhone |
+| Einrichtungsassistent | `src/setup.js`, `client/src/setup.jsx` | `test/setup.test.js`, Browser |
+| Backup als Datei, Einspielen | `src/backup-http.js` | `test/restore.test.js`, Browser |
 | Automatisches Backup mit restic | `src/backup.js` | Tests |
-| Systemübersicht, Suche nach neuer Version | `src/operations.js`, `client/src/system.jsx` | `test/operations.test.js`, Browser |
-| Sitzungen, Datenexport, Konto löschen | `src/my-data.js`, `client/src/my-data.jsx` | `test/my-data.test.js`, Browser |
+| Systemzustand, Suche nach neuer Version | `src/operations.js`, `client/src/system.jsx` | `test/import-devices.test.js`, Browser |
+| Sitzungen, Datenexport, Konto löschen | `src/account.js`, `client/src/account.jsx` | Tests |
 | Installierbar auf Handy und Tablet | `client/public/`, [MOBILE.md](../MOBILE.md) | Dateien geprüft. Nicht auf einem echten Gerät installiert |
 | Notfallblatt, Impfpass, Vorsorge, Termine, Ziele, Wochenrückblick | je eine Datei in `src/` | Tests |

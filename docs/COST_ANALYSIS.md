@@ -8,9 +8,9 @@ Auf einem Linux-Rechner, nicht beim Anbieter. Einzelheiten: [TEST_REPORT.md](TES
 
 | | Wert |
 | --- | --- |
-| Arbeitsspeicher im Container, Leerlauf | 44 MB |
-| Nach Nutzung, fünf Jahre Daten | rund 210 MB (ganzer Prozess) |
-| Höchststand | rund 270 MB |
+| Arbeitsspeicher im Container, Leerlauf | 52 MB |
+| Nach Nutzung, fünf Jahre Daten | rund 230 MB (ganzer Prozess) |
+| Höchststand | rund 230 MB |
 | Rechenzeit im Leerlauf | 0 bis 1 Prozent eines Kerns |
 | Datenbank mit fünf Jahren Tageswerten | 16 MB |
 
@@ -22,7 +22,7 @@ Railway rechnet ab: Arbeitsspeicher 10 USD je GB und Monat, Rechenzeit 20 USD je
 | --- | --- | --- | --- | --- |
 | Schläft meistens, wach 2 Stunden am Tag mit 150 MB | 0,12 | 0,03 | 0,08 | **rund 0,25 USD** |
 | Immer wach, 100 MB | 1,00 | 0,20 | 0,08 | **rund 1,30 USD** |
-| Immer wach, 210 MB | 2,10 | 0,20 | 0,08 | **rund 2,40 USD** |
+| Immer wach, 230 MB | 2,30 | 0,20 | 0,08 | **rund 2,60 USD** |
 
 Alle drei liegen unter dem Guthaben von 5 USD im kostenlosen Plan.
 

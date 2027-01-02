@@ -1,9 +1,9 @@
-# ADR 3: Backup als eine Datei
+# ADR 3: Backup zusätzlich als Datei
 
 Stand: angenommen, 1. Januar 2027
 
-**Ausgangslage.** restic braucht einen zweiten Container und die Kommandozeile. Hoster mit einem Volume je Dienst können das nicht.
+**Ausgangslage.** restic braucht einen eigenen Dienst und die Kommandozeile. Für einen Umzug ist eine Datei einfacher.
 
-**Entscheidung.** Zusätzlich eine Datei aus dem Browser: Datenbank, Scans und Schlüssel, verschlüsselt mit einem eigenen Passwort (scrypt, AES-256-GCM in Blöcken von 1 MB). Zurückholen prüft alles in einem Zwischenordner. Erst beim Neustart tauscht `src/restore-swap.js` die Daten aus, der alte Stand bleibt liegen.
+**Entscheidung.** Admins laden eine Zip-Datei mit Datenbank und Scans herunter und spielen sie im Browser ein (`src/backup-http.js`). Beides ist schon mit `APP_ENCRYPTION_KEY` verschlüsselt. Das Portal prüft die Datei, getauscht wird erst beim nächsten Start.
 
-**Folgen.** Die Datei genügt allein, auch nach dem Verlust des Rechners oder beim Wechsel des Anbieters. Ohne das Passwort ist sie wertlos, niemand kann es zurücksetzen. Das Zurückholen braucht kurz den doppelten Speicherplatz.
+**Folgen.** Zum Wiederherstellen braucht es Datei und Schlüssel. Eine Datei mit eigenem Passwort, die den Schlüssel enthält, wurde gebaut und zugunsten des einfacheren Wegs verworfen.

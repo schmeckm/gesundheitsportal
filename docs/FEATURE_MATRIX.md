@@ -10,6 +10,8 @@ Stand der Zusammenführung. Ausführlicher und aktueller: [FEATURE_INVENTORY.md]
 | Passwort vergessen, Admin-Reset, Notweg auf dem Server | neu |
 | Nutzungshinweis, Datenschutz, KI-Zustimmung | übernommen aus PR 63 |
 | Apple Health Datei-Import und Health Auto Export | vorhanden, mit erfundenen Daten geprüft. Health Auto Export lässt sich unter Einstellungen einschalten |
+| Apple Health je Gerät: eigener Schlüssel, Verlauf, Trainings, Aufbewahrung | neu, mit erfundenen Daten geprüft |
+| Systemzustand mit Ampel | neu |
 | Docker, Migration, Backup vor Umbau, sauberes Anhalten | übernommen aus `claude/project-thread-rrtarr` |
 | Pflicht zum Passwortwechsel beim ersten Admin | neu |
 | Einrichtungsassistent | neu |
