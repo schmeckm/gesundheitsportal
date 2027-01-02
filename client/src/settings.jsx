@@ -10,7 +10,7 @@ import './settings.css';
 const usd = (n) => `USD ${n.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
 const when = (ms) => (ms ? new Date(ms).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) : null);
 
-// ---- Was dieser Stand kann. Die native App kommt später. ----
+// ---- Was dieser Stand kann. ----
 function DieserStand() {
   return (
     <section className="model-form">
@@ -22,7 +22,7 @@ function DieserStand() {
           <li>Eigene Konten für die Familie, Passwort vergessen</li>
           <li>Apple Health: Datei im Browser hochladen. Das geht auch, wenn das Portal nur auf diesem PC läuft.</li>
           <li>Steht der KI-Schlüssel in der .env, gilt er für alle Konten. Fehlt er, trägt ihn ein Admin hier ein. Health Auto Export schaltest du hier ein. Das Handy muss das Portal dafür erreichen.</li>
-          <li>Die native App für iPhone und Android kommt später. Bis dahin reicht der Browser. «Vom Telefon übernehmen» gibt es erst in der App.</li>
+          <li>Die native App für iPhone und Android baust du für deinen HTTPS-Server. Nur dort gibt es «Vom Telefon übernehmen». Im Browser kannst du unter «Handy verbinden» einen Einmalcode erzeugen, wenn du deine eigene Akte über HTTPS geöffnet hast.</li>
         </ul>
       </fieldset>
     </section>

@@ -210,7 +210,7 @@ flowchart LR
 - **Server:** Express liefert die API und die gebaute Oberfläche. Anmeldung mit Passwort oder Passkey. Jedes Konto sieht nur die eigene Akte, ausser jemand erlaubt unter Familie den Mitblick.
 - **Daten:** SQLite und die Befunddateien liegen in `data/` beziehungsweise im Docker-Volume `portal-data`. Die Datenbank, Scans, Vorschaubilder und der Google-Zugang sind mit `APP_ENCRYPTION_KEY` verschlüsselt.
 - **Browser und PWA:** Dieselbe Oberfläche, installierbar zum Startbildschirm. Der Service Worker speichert nur die Oberfläche, keine Gesundheitsdaten.
-- **Native App:** Die Hülle startet lokal, fragt nach der Adresse deines Servers und lädt danach dieses Portal. So bleiben Anmeldung und Cookie auf derselben Herkunft. HealthKit oder Health Connect lesen die letzten 30 Tage und schicken dieselben Tageswerte wie Health Auto Export an `POST /api/import/health`.
+- **Native App:** Die Hülle startet lokal, zeigt die beim Build festgelegte HTTPS-Adresse und lädt danach dieses Portal. So bleiben Anmeldung und Cookie auf derselben Herkunft. HealthKit oder Health Connect lesen standardmässig die letzten 30 Tage und schicken dieselben Tageswerte wie Health Auto Export an `POST /api/import/health`.
 - **Health Auto Export:** Bleibt der bestehende automatische Weg mit eigenem Schlüssel. Er schreibt weiter nur die erste Person.
 - **Was hinausgeht:** KI nur mit Zustimmung, Gmail nur nach eigener Verbindung, Telegram nur für das erste Konto und ohne Messwerte. Einzelheiten stehen im Datenschutzhinweis im Portal.
 
@@ -639,7 +639,7 @@ Yazio schreibt Energie und Nährstoffe in Apple Health, wenn du es erlaubst: auf
 
 ### Native App mit HealthKit und Health Connect
 
-Die iOS- und Android-Hülle liegt in `ios/` und `android/`. Nach dem Start trägst du die Adresse deines Portals ein. In der App kann die Karte «Apple Health» die letzten 30 Tage vom Telefon übernehmen. Health Auto Export bleibt daneben möglich. Installation: [Auf dem Handy installieren](#auf-dem-handy-installieren). Einzelheiten: [docs/MOBILE.md](docs/MOBILE.md).
+Die iOS- und Android-Hülle liegt in `ios/` und `android/`. Beim Build legst du die HTTPS-Adresse deines Portals fest. In der App kann die Karte «Apple Health» die letzten 30 Tage vom Telefon übernehmen. Health Auto Export bleibt daneben möglich. Installation: [Auf dem Handy installieren](#auf-dem-handy-installieren). Einzelheiten: [docs/MOBILE.md](docs/MOBILE.md).
 
 ## Auf dem Handy installieren
 
@@ -700,7 +700,7 @@ Auf dem Mac, im Projektordner mit den Ordnern `ios/` und `android/`:
 ```bash
 npm ci
 npm ci --prefix client
-npm run cap:sync
+npm run cap:sync -- https://portal.example
 npx cap open ios
 ```
 
@@ -713,7 +713,7 @@ Danach in Xcode:
 3. Oben das angeschlossene iPhone wählen und auf Run tippen.
 4. Auf dem iPhone den Entwicklermodus erlauben, falls iOS danach fragt, und der App vertrauen unter Einstellungen, Allgemein, VPN und Geräteverwaltung.
 
-`npm run cap:sync` baut die Oberfläche und übernimmt sie nach `ios/` und `android/`. Nach jeder Änderung an der Oberfläche den Befehl wiederholen.
+Ersetze `https://portal.example` durch deinen eigenen HTTPS-Ursprung ohne Pfad. `npm run cap:sync -- https://portal.example` baut die Oberfläche und übernimmt sie nach `ios/` und `android/`. Nach jeder Änderung an der Oberfläche den Befehl wiederholen.
 
 ### Native Android-App
 
@@ -731,7 +731,7 @@ Im Projektordner, mit Node.js 22:
 ```bash
 npm ci
 npm ci --prefix client
-npm run cap:sync
+npm run cap:sync -- https://portal.example
 npx cap open android
 ```
 
@@ -739,12 +739,11 @@ In Android Studio das Handy wählen und auf Run tippen. Für eine Datei zum Weit
 
 ### Erster Start der nativen App
 
-1. App öffnen.
-2. Adresse des eigenen Portals eintragen, zum Beispiel `https://portal.example`.
-3. Optional den Kopplungscode aus «Handy verbinden» im Benutzermenü. Der Code gilt zwei Minuten. Solange die native App fehlt, bleibt der Menüpunkt ausgeblendet.
-4. Öffnen und wie im Browser anmelden. Die Adresse bleibt auf dem Gerät. Eine andere Adresse gilt nach dem Löschen der App-Daten.
+1. App öffnen und die angezeigte Adresse prüfen. Für einen anderen Server die App mit der neuen Adresse neu bauen.
+2. Optional in der eigenen Akte im HTTPS-Browser unter «Handy verbinden» einen Code erzeugen. Nur in der eigenen App eingeben, innerhalb von zwei Minuten öffnen und «Verbinden» bestätigen.
+3. Ohne Code öffnest du das Portal und meldest dich wie im Browser an.
 
-Danach unter «Hinzufügen», Karte Apple Health, «Vom Telefon übernehmen». Das Telefon fragt nach dem Zugriff auf Health beziehungsweise Health Connect. Ohne Erlaubnis bleiben der Datei-Import und Health Auto Export. Übernommen werden die letzten 30 Tage, soweit das Telefon sie hergibt. Einzelheiten: [docs/MOBILE.md](docs/MOBILE.md).
+Danach unter «Hinzufügen», Karte Apple Health, «Vom Telefon übernehmen». Das Telefon fragt nach dem Zugriff auf Health beziehungsweise Health Connect. Ohne Erlaubnis bleiben der Datei-Import und Health Auto Export. Übernommen werden 7, 30 oder 90 Tage, soweit das Telefon sie hergibt. Einzelheiten: [docs/MOBILE.md](docs/MOBILE.md).
 
 ### Automatisch vom iPhone
 

@@ -2,18 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pairCode, portalUrl, phoneReadOptions } from '../src/native.js';
 
-test('Portal-Adresse: nur http und https, Ursprung ohne Pfad', () => {
-  assert.equal(portalUrl('https://portal.example/pfad'), 'https://portal.example');
-  assert.equal(portalUrl('portal.example'), 'https://portal.example');
-  assert.equal(portalUrl('http://192.168.1.10:3000'), 'http://192.168.1.10:3000');
-  assert.throws(() => portalUrl(''), /Adresse/);
-  assert.throws(() => portalUrl('javascript:alert(1)'), /https/);
-  assert.throws(() => portalUrl('ftp://portal.example'), /https/);
+test('Native App akzeptiert ausschliesslich einen HTTPS-Ursprung', () => {
+  assert.equal(portalUrl('https://Portal.example:8443/'), 'https://portal.example:8443');
+  for (const value of ['', 'http://portal.example', 'https://localhost', 'https://127.1',
+    'https://*.example', 'https://user@portal.example', 'https://portal.example/path',
+    'https://portal.example#pair=abc', 'https://portal.example?q=test', 'javascript:alert(1)']) {
+    assert.throws(() => portalUrl(value), /HTTPS/);
+  }
 });
 
 test('Kopplungscode: leer oder nur unbedenkliche Zeichen', () => {
   assert.equal(pairCode(''), '');
-  assert.equal(pairCode(' Ab_12-x '), 'Ab_12-x');
+  const code = 'Ab_12-x'.padEnd(22, 'x');
+  assert.equal(pairCode(' ' + code + ' '), code);
+  assert.throws(() => pairCode('short'), /Kopplungscode/);
   assert.throws(() => pairCode('a b'), /Kopplungscode/);
 });
 

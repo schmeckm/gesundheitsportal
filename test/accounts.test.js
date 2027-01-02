@@ -30,6 +30,21 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   const login = (username, password) => call('', 'POST', '/api/login', { username, password });
   const anna = (await login('anna', 'passwort-anna')).cookie;
 
+  const issue = async () => (await call(anna, 'POST', '/api/pair', {})).body.code;
+  const claim = code => call('', 'POST', '/api/pair/claim', { code });
+  assert.equal((await call('', 'POST', '/api/pair', {})).status, 401);
+  const oldCode = await issue();
+  const newCode = await issue();
+  assert.equal((await claim(oldCode)).status, 401);
+  const mobile = await claim(newCode);
+  assert.equal(mobile.status, 200);
+  assert.equal((await call(mobile.cookie, 'GET', '/api/me')).body.account, 1);
+  assert.equal((await claim(newCode)).status, 401);
+  await call(mobile.cookie, 'POST', '/api/logout', {});
+  const expired = await issue();
+  db.prepare('UPDATE pair_codes SET expires_at = 0').run();
+  assert.equal((await claim(expired)).status, 401);
+
   const admin = await call(anna, 'GET', '/api/admin');
   assert.equal(admin.status, 200);
   const ops = admin.body.operations;

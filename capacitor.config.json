@@ -4,11 +4,11 @@
   "webDir": "dist",
   "server": {
     "androidScheme": "https",
-    "iosScheme": "https",
-    "cleartext": true,
-    "allowNavigation": ["*"]
+    "iosScheme": "capacitor",
+    "cleartext": false,
+    "allowNavigation": []
   },
   "android": {
-    "allowMixedContent": true
+    "allowMixedContent": false
   }
 }

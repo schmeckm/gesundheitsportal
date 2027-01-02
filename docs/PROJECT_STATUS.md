@@ -28,7 +28,7 @@ Die frühere Einschätzung stimmt weiterhin:
 - Native Store-Builds und ein Lauf mit echten HealthKit- oder Health-Connect-Daten sind auf diesem Rechner nicht möglich.
 - Health Auto Export bleibt der bestehende automatische Weg. Das Portal holt Apple Health nicht ab. Die Datei geht im Browser, auch lokal. Der automatische Weg braucht ein Portal, das das iPhone erreicht. Einstellungen und die Apple-Health-Karte erklären das mit einem Bild.
 - Steht der KI-Schlüssel in der `.env`, gilt er für die ganze Installation und alle Konten. Fehlt er, trägt ihn ein Admin unter Einstellungen ein. Ist ein Schlüssel gesetzt, zeigt das Feld `********`, nicht den Schlüssel selbst.
-- Die native App kommt später. In diesem Stand gelten Browser, Web-App, Datei-Import und Health Auto Export. «Handy verbinden» bleibt im Benutzermenü ausgeblendet, bis die App da ist.
+- Native App für einen festen HTTPS-Host bauen, siehe [MOBILE.md](MOBILE.md). «Handy verbinden» ist in der eigenen Akte über HTTPS verfügbar. Geräteabnahme offen.
 - Passwort vergessen: Code an die hinterlegte E-Mail, Zurücksetzen durch einen Admin, Notweg `src/recover.js` auf dem Server. Die Daten bleiben, auch wenn niemand mehr angemeldet ist.
 - Pflege zu Hause: Admin wählt Schweiz oder Deutschland. Seite Heute mit Plan, Gabe und Besuch. Enger Pflegezugang sieht nur diesen Ausschnitt. Papierplan später.
 - Native App: Passkey-Anmeldung heisst dort «Mit Gesicht anmelden». Geräte-Abnahme braucht Xcode oder Android Studio.
@@ -55,4 +55,4 @@ Die frühere Einschätzung stimmt weiterhin:
 - Die Fitnesskurven sind grün, wenn VO₂max, HRV oder Trainingsminuten steigen oder der Ruhepuls sinkt, und rot in die andere Richtung. Das vergleicht nur mit dem eigenen Verlauf.
 - In der Arzt-Zusammenfassung stehen Zeitachse und Jostel-TSH-Index mit dem neuesten Datum zuerst, wie die Krankheitshistorie.
 - Laborwerte unter Alle Werte und in der Arzt-Zusammenfassung stehen in Gruppen nach Organsystem, etwa Hormone, Blut, Leber und Vitamine und Mineralstoffe. Unbekannte Namen bleiben unter Weitere Biomarker.
-- Offen bleiben eine Lebensmittel-Datenbank, Zusammenhänge mit der Periode, die native App und der Papierplan.
+- Offen bleiben eine Lebensmittel-Datenbank, Zusammenhänge mit der Periode, die Geräteabnahme der nativen App und der Papierplan.

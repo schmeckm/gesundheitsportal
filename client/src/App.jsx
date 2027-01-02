@@ -61,11 +61,15 @@ function Portal() {
   const [consent, setConsent] = useState(false); // ein KI-Aufruf braucht noch die Zustimmung
   const [setup, setSetup] = useState(false);
   const [pairOpen, setPairOpen] = useState(false);
-  const pairCode = (window.location.hash.match(/^#pair=([A-Za-z0-9_-]+)$/) || [])[1];
+  const [pairCode, setPairCode] = useState(() => window.location.hash.match(/^#pair=([A-Za-z0-9_-]{22})$/)?.[1]);
+  useEffect(() => {
+    if (window.location.hash.startsWith('#pair=')) history.replaceState(null, '', location.pathname);
+    if (user) setPairCode(undefined);
+  }, [user]);
   const docsKey = `${refresh}-${docs}`;
   const setUser = (me) => { setPerson(me?.person ?? null); setUserState(me); };
   // Beim Abmelden offene Dialoge schliessen, das nächste Konto fängt sauber an
-  const signedOut = () => { setUser(null); setReview(null); setGmail(false); setConsent(false); setSeen(new Set()); };
+  const signedOut = () => { setUser(null); setPairOpen(false); setReview(null); setGmail(false); setConsent(false); setSeen(new Set()); };
   const bump = () => setRefresh((n) => n + 1);
 
   useEffect(() => {
@@ -117,7 +121,7 @@ function Portal() {
   }
 
   if (user === undefined) return <div className="center muted pad">Lade …</div>;
-  if (!user && pairCode) return <PairClaim code={pairCode} onLogin={(me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }} />;
+  if (!user && pairCode) return <PairClaim code={pairCode} onCancel={() => setPairCode(undefined)} onLogin={(me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }} />;
   if (!user) return <Login theme={theme} onTheme={(t) => { applyTheme(t); setTheme(t); }} onLogin={(me) => { setUser(me); if (me?.owner) api('/api/setup').then((s) => setSetup(!!s.pending)).catch(() => {}); }} />;
   if (user.must_change) return <EigenesPasswort username={user.username} onDone={() => setUser({ ...user, must_change: false })} onLogout={logout} />;
   if (!user.notice) return <HinweisBestaetigen onDone={() => setUser({ ...user, notice: true })} onLogout={logout} />;
