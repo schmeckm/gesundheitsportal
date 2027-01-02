@@ -22,9 +22,16 @@ export const recordSync = db.transaction((channel, device, imported, ignored, ke
   if (device && imported) db.prepare('UPDATE main.health_devices SET last_success=? WHERE person_id=person() AND id=?').run(now, device);
 });
 
+const overdue = () => Date.now() - 48 * 3600000;
+
+export function deviceReminder() {
+  const late = db.prepare('SELECT 1 FROM health_devices WHERE coalesce(last_success, created_at) < ? LIMIT 1').get(overdue());
+  return late ? 'Health Auto Export hat für mindestens ein Gerät seit über 48 Stunden keine Werte übernommen. Bitte unter «Konto und Daten» das Importprotokoll prüfen.' : null;
+}
+
 function overview() {
   return {
-    devices: db.prepare('SELECT id,name,preferred,created_at,last_success FROM health_devices ORDER BY id').all(),
+    devices: db.prepare('SELECT id,name,preferred,created_at,last_success,coalesce(last_success,created_at) < ? AS late FROM health_devices ORDER BY id').all(overdue()),
     history: db.prepare('SELECT * FROM health_syncs ORDER BY id DESC LIMIT 30').all(),
     path: '/api/import/apple',
   };

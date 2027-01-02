@@ -92,7 +92,13 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   assert.deepEqual((await call(anna, 'GET', route)).body.devices, []);
   assert.equal((await call(anna, 'POST', route, { action: 'remove', id: phone.id })).status, 404);
   assert.equal((await send(token, 1, { 'automation-period': 'Since Last Sync' })).status, 400);
+  const stale = async cookie => (await call(cookie, 'GET', '/api/reminders?ohne=termine')).body.some(x => x.includes('48 Stunden'));
+  assert.equal(await stale(berta), false);
+  db.prepare('UPDATE health_devices SET created_at=? WHERE id=?').run(Date.now() - 49 * 3600000, phone.id);
+  assert.equal(await stale(berta), true);
+  assert.equal(await stale(anna), false);
   assert.equal((await send(token, 1234)).body.imported, 1);
+  assert.equal(await stale(berta), false);
   const daily = () => db.prepare("SELECT id,person_id,value FROM measurements WHERE parameter='Schritte'").all();
   assert.deepEqual(daily().map(r => [r.person_id, r.value]), [[2, 1234]]);
   const status = (await call(berta, 'GET', route)).body;

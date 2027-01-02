@@ -58,7 +58,7 @@ export function HealthDevices() {
       <p role="status" className="small">{message}</p>
       {!!data.devices.length && <p className="small muted">Tageswerte des bevorzugten Geräts bleiben bei anderen Importen erhalten. Manuelle Korrekturen haben immer Vorrang.</p>}
       <ul className="accounts-list">{data.devices.map(d => {
-        const late = Date.now() - (d.last_success || d.created_at) > 48 * 3600000;
+        const late = !!d.late;
         return <li key={d.id}>
           <b>{d.name}</b>{!!d.preferred && ' · Bevorzugt'}
           <p className="small">{d.last_success ? 'Zuletzt übernommen am ' + when(d.last_success) : 'Noch keine Werte übernommen'}</p>

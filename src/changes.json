@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.8",
+    "date": "2027-01-02",
+    "items": [
+      "Die eigene Akte erinnert nach 48 Stunden ohne Übernahme an die Gerätesynchronisation.",
+      "In der nativen App lassen sich 7, 30 oder 90 Tage erneut einlesen."
+    ]
+  },
+  {
     "version": "0.7",
     "date": "2027-01-01",
     "items": [
