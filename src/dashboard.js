@@ -12,6 +12,8 @@ export function validSelection(keys) {
 }
 
 // Originalwerte je Befund beibehalten. Keine Dosis aus früheren Tagen fortschreiben.
+export const isThyroxine = name => /\b(?:l[- ]?thyroxin|levothyroxin|euthyrox|eltroxin|tirosint|l[- ]?thyrox)(?:e|um)?\b/i.test(name);
+
 export function thyroidHistory(labs, intakes, checkins, symptoms) {
   const days = new Map();
   function day(key) {
@@ -27,7 +29,7 @@ export function thyroidHistory(labs, intakes, checkins, symptoms) {
   const local = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Zurich', dateStyle: 'short', timeStyle: 'short' });
   const previous = new Map();
   for (const r of [...intakes].sort((a,b) => Date.parse(a.taken_at) - Date.parse(b.taken_at))) {
-    if (!/\b(?:l[- ]?thyroxin|levothyroxin|euthyrox|eltroxin|tirosint|l[- ]?thyrox)(?:e|um)?\b/i.test(r.medication)) continue;
+    if (!isThyroxine(r.medication)) continue;
     const date = new Date(r.taken_at);
     if (!Number.isFinite(+date)) continue;
     const stamp = /(?:Z|[+-]\d\d:?\d\d)$/i.test(r.taken_at) ? local.format(date) : r.taken_at;

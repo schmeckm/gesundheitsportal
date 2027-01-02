@@ -431,6 +431,12 @@ Ein Konto, das allein eine Akte ohne eigenes Konto führt, lässt sich erst lös
 
 Die Texte stehen in `src/notice.js`, `src/consent.js` und `src/privacy.js`. Ändert sich einer der ersten beiden wesentlich, die Fassung dort hochsetzen, dann fragt das Portal alle erneut.
 
+### Fachassistenten in «Akte fragen»
+
+Wähle Laborwerte, Ernährung, Medikamente, Hashimoto, Fitness oder Arzttermin. Die Vorschau bleibt im Portal. Markiere 1 bis 24 Einträge, prüfe den Anbieter und passe die vorgeschlagene Frage an. Erst beim Senden übermittelt das Portal die Frage und die markierten Zeilen. Jede Fachfrage steht für sich. Der Chatverlauf, nicht ausgewählte Daten und vollständige Dateien werden dabei nicht mitgeschickt. Für externe Anbieter ist wegen der zusätzlichen Datenarten eine erneute Zustimmung nötig. Es gelten die bestehenden Kostenlimits des Chats.
+
+Die Vorschau ist ein Ausschnitt. Sie enthält je nach Thema die jüngsten Laborwerte, dokumentierte Einnahmen, Medikamentenlisten, offene Arztfragen oder Monatsmittel der erfassten Tage. Fehlende Tage zählen nicht als null. Die Quellen unter den Antwortabschnitten stammen aus der Auswahl. Das Portal prüft die Zuordnung der Nummern, die inhaltliche Auslegung durch die KI kann falsch sein. Eine Antwort ohne gültige Verweise wird verworfen. Auch ein solcher Aufruf kann Kosten verursachen.
+
 ## KI-Kosten
 
 Befunde auslesen, Akte fragen, Erklärungen und Empfehlungen verbrauchen Guthaben bei Anthropic, Akte fragen je nach Einstellung bei einem anderen Anbieter. Admins sehen im Benutzermenü unter „KI-Kosten“, wie viel es im laufenden Monat war und wofür.
@@ -625,7 +631,7 @@ Für neue Daten wiederholst du das. Bereits vorhandene Tage werden aktualisiert,
 | Energie, Eiweiss, Kohlenhydrate, Zucker, Ballaststoffe, Fett (Ernährung) | Tagessumme aller Einträge. Schreiben mehrere Ernährungs-Apps in Apple Health, zählt pro Tag und Nährwert nur die mit der höchsten Summe. Tage ohne Eintrag fehlen, sie zählen nicht als 0. |
 | Schlaf | Geschlafene Stunden von 18 bis 18 Uhr, dem Tag des Aufwachens zugeordnet. Zeit im Bett und Wachphasen zählen nicht. Pro Nacht zählt eine Quelle, bevorzugt die mit Schlafphasen. |
 
-Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Enthält der Export Grösse, Geburtsdatum, Geschlecht oder Blutgruppe und weichen sie vom Profil ab, schlägt das Portal sie nach dem Import vor und übernimmt nur, was du ankreuzt. Ein Profilbild steht nicht in der Export-Datei, du lädst es unter «Profil» selbst hoch. Fragst du Akte fragen, gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an die Anthropic-API. Ernährungswerte, VO₂max und Trainingsminuten gehen dabei nicht mit, auch nicht bei den Empfehlungen. Nur wenn du bei einem dieser Werte selbst auf «Meine Messungen erklären» klickst, gehen dessen Monatsmittel hinaus. Tipps zum Abnehmen gehen erst nach Klick hinaus: Ziel, Bandbreite, Soll-Aufteilung und die Ernährungswerte des letzten Tages.
+Die Export-Datei wird nach dem Einlesen gelöscht, gespeichert werden nur die Tageswerte. Enthält der Export Grösse, Geburtsdatum, Geschlecht oder Blutgruppe und weichen sie vom Profil ab, schlägt das Portal sie nach dem Import vor und übernimmt nur, was du ankreuzt. Ein Profilbild steht nicht in der Export-Datei, du lädst es unter «Profil» selbst hoch. Im allgemeinen Chat von «Akte fragen» gehen davon Durchschnitte der letzten 60 Tage und Zusammenhänge mit Laborwerten an den eingestellten Chat-Anbieter. Ernährungswerte, VO₂max und Trainingsminuten gehen dabei nicht mit, auch nicht bei den Empfehlungen. Die Monatsmittel gehen erst bei «Meine Messungen erklären» oder nach ausdrücklicher Auswahl im jeweiligen Fachassistenten hinaus. Tipps zum Abnehmen gehen erst nach Klick hinaus: Ziel, Bandbreite, Soll-Aufteilung und die Ernährungswerte des letzten Tages.
 
 ### Ernährung aus Yazio
 

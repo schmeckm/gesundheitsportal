@@ -1,3 +1,4 @@
+import { ChatModes } from './specialists.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Pill, Sparkles, PenLine, Plus, Send, Save, FileText, Watch } from 'lucide-react';
 import { api, post, put, fmtDate } from './api.js';
@@ -69,6 +70,7 @@ export function Chat({ refreshKey }) {
 
   return (
     <Card title="Akte fragen" icon={<MessageCircle size={16} />} wide>
+      <ChatModes provider={provider} reloadProvider={loadProvider} refreshKey={refreshKey}>
       <div className="chat" ref={box}>
         {msgs.map((m, i) => <div key={i} className={`msg ${m.who === 'me' ? 'me' : 'bot'}`}>{m.who === 'me' ? m.text : <Markdown text={m.text} />}</div>)}
       </div>
@@ -88,6 +90,7 @@ export function Chat({ refreshKey }) {
           </details>
         )}
       </div>
+      </ChatModes>
     </Card>
   );
 }
