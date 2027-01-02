@@ -7,79 +7,89 @@ import { readExport, AppleHealthError } from './apple-health.js';
 import { parseLive, validToken } from './apple-auto.js';
 import { db, OWNER, asPerson, isOwner } from './db.js';
 import { suggestProfile } from './profile.js';
+import { deviceRoutes, destination, recordSync } from './health-devices.js';
 import { currentImportToken } from './import-setup.js';
 
 export function createHealthImports() {
   // ---- Apple Health ----
   const upsertApple = db.prepare(`
-    INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id)
-    VALUES (?, ?, ?, ?, 'apple', person())
+    INSERT INTO main.measurements (measured_on, parameter, value, unit, source, person_id, health_channel, health_device)
+    VALUES (?, ?, ?, ?, 'apple', person(), ?, ?)
     ON CONFLICT(person_id, parameter, measured_on) WHERE source = 'apple'
-    DO UPDATE SET value = excluded.value, unit = excluded.unit
+    DO UPDATE SET value = excluded.value, unit = excluded.unit,
+      health_channel = excluded.health_channel, health_device = excluded.health_device
+    WHERE measurements.health_locked = 0 AND (
+      measurements.health_device IS excluded.health_device OR NOT EXISTS (
+        SELECT 1 FROM health_devices WHERE preferred=1 AND id=measurements.health_device
+      )
+    )
   `);
 
-  function registerTokenImport(app) {
-    // ---- Automatischer Apple-Import (App Health Auto Export) ----
-    // Die App kann sich nicht anmelden. Dieser eine Weg prüft deshalb statt der Sitzung den Import-Schlüssel,
-    // und zwar bevor der Inhalt gelesen wird. Er kann nur Tageswerte der ersten Person schreiben, nichts lesen.
-    app.post('/api/import/apple', (req, res, next) => {
-      const token = currentImportToken();
-      if (!token) return res.status(403).json({ error: 'Der automatische Import ist nicht eingerichtet.' });
-      if (!validToken(req.headers.authorization, token)) return res.status(401).json({ error: 'Falscher Import-Schlüssel' });
-      // Eigene Fehlerantwort, denn die übliche Meldung enthielte Teile des Inhalts und landete im Log
-      express.json({ limit: '5mb' })(req, res, (err) => {
-        if (!err) return next();
-        res.status(err.status || 400).json({ error: err.status === 413 ? 'Die Sendung ist zu gross (höchstens 5 MB).' : 'Kein gültiges JSON' });
-      });
-    }, (req, res) => {
-      let result;
-      try {
-        result = parseLive(req.body, req.get('automation-period'));
-      } catch (err) {
-        if (!(err instanceof AppleHealthError)) throw err;
-        return res.status(400).json({ error: err.message });
+  function receive(req, res, channel, device = null) {
+    let result;
+    try {
+      result = parseLive(req.body, req.get('automation-period'));
+    } catch (err) {
+      if (!(err instanceof AppleHealthError)) throw err;
+      const issue = /since last sync/i.test(req.get('automation-period') || '') ? 'partial' : 'format';
+      recordSync(channel, device, 0, 0, 0, issue);
+      return res.status(400).json({ error: err.message });
+    }
+    const imported = db.transaction(() => {
+      let n = 0;
+      for (const r of result.rows) n += upsertApple.run(r.day, r.parameter, r.value, r.unit, channel, device).changes;
+      const auto = channel === 'auto' || channel === 'legacy';
+      if (n) {
+        db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES (?, ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value")
+          .run(auto ? 'apple_auto_last' : 'health_sync_last', new Date().toISOString());
+        if (!auto) db.prepare("INSERT INTO main.audit_log (entity, parameter, field, new_value, source, person_id) VALUES ('import', 'Telefon', 'Import', ?, 'apple', person())")
+          .run(`${n} Tageswerte`);
       }
-      asPerson(OWNER, db.transaction(() => {
-        for (const r of result.rows) upsertApple.run(r.day, r.parameter, r.value, r.unit);
-        if (result.rows.length) {
-          db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES ('apple_auto_last', ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
-        }
-      }));
-      res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
+      recordSync(channel, device, n, result.ignored + result.skipped.length, result.rows.length - n, result.rows.length ? null : 'empty');
+      return n;
+    })();
+    const kept = result.rows.length - imported;
+    res.json({ imported, ignored: result.ignored, skipped: result.skipped, ...(kept ? { protected: kept } : {}) });
+  }
+
+  function registerTokenImport(app) {
+    // Vor dem Lesen prüfen und nach dem Upload erneut auf Widerruf prüfen.
+    app.post('/api/import/apple', (req, res) => {
+      const header = req.headers.authorization;
+      const device = destination(header);
+      const token = device ? null : currentImportToken();
+      if (!device && !token && !/^Bearer +ha_/i.test(header || '')) return res.status(403).json({ error: 'Der automatische Import ist nicht eingerichtet.' });
+      const deny = () => res.status(401).json({ error: 'Falscher Import-Schlüssel' });
+      if (!device && !validToken(header, token)) return deny();
+      express.json({ limit: '5mb' })(req, res, (err) => {
+        if (device ? destination(header)?.id !== device.id : !validToken(header, currentImportToken())) return deny();
+        asPerson(device?.person_id ?? OWNER, () => {
+          const channel = device ? 'auto' : 'legacy';
+          if (!err) return receive(req, res, channel, device?.id ?? null);
+          const large = err.status === 413;
+          recordSync(channel, device?.id ?? null, 0, 0, 0, large ? 'size' : 'json');
+          res.status(err.status || 400).json({ error: large ? 'Die Sendung ist zu gross (höchstens 5 MB).' : 'Kein gültiges JSON' });
+        });
+      });
     });
   }
 
   function registerSessionImports(app) {
-    // Stand des automatischen Wegs, für die Karte «Apple Health importieren»
+    deviceRoutes(app);
     app.get('/api/import/apple', (req, res) => {
       const last = db.prepare("SELECT value FROM profile WHERE key = 'apple_auto_last'").get()?.value;
-      res.json({ active: !!currentImportToken() && isOwner(), last: last || null });
+      const active = (isOwner() && !!currentImportToken()) || !!db.prepare('SELECT 1 FROM health_devices LIMIT 1').get();
+      res.json({ active, last: last || null });
     });
 
-    // Native App: HealthKit oder Health Connect liefern dasselbe Tagesformat wie Health Auto Export.
-    // Anders als der Schlüsselweg gilt die Sitzung, und die Werte landen in der offenen Akte.
     app.get('/api/import/health', (req, res) => {
       const last = db.prepare("SELECT value FROM profile WHERE key = 'health_sync_last'").get()?.value;
       res.json({ last: last || null });
     });
 
     app.post('/api/import/health', express.json({ limit: '5mb' }), (req, res) => {
-      let result;
-      try {
-        result = parseLive(req.body);
-      } catch (err) {
-        if (!(err instanceof AppleHealthError)) throw err;
-        return res.status(400).json({ error: err.message });
-      }
-      db.transaction(() => {
-        for (const r of result.rows) upsertApple.run(r.day, r.parameter, r.value, r.unit);
-        if (result.rows.length) {
-          db.prepare("INSERT INTO main.profile (key, value, person_id) VALUES ('health_sync_last', ?, person()) ON CONFLICT(person_id, key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
-          db.prepare("INSERT INTO main.audit_log (entity, parameter, field, new_value, source, person_id) VALUES ('import', 'Telefon', 'Import', ?, 'apple', person())")
-            .run(`${result.rows.length} Tageswerte`);
-        }
-      })();
-      res.json({ imported: result.rows.length, ignored: result.ignored, skipped: result.skipped });
+      const channel = ['healthkit', 'connect'].includes(req.body?.channel) ? req.body.channel : 'phone';
+      receive(req, res, channel);
     });
 
     // ---- Apple-Health-Import als Datei (Zip oder XML aus "Alle Gesundheitsdaten exportieren") ----
@@ -110,9 +120,11 @@ export function createHealthImports() {
       if (!rows.length) throw new AppleHealthError('Der Export enthält keine passenden Werte (Schlaf, Ruhepuls, HRV, Schritte, Gewicht, aktive Energie, VO₂max, Trainingsminuten, Ernährung).');
 
       const summary = new Map();
+      let imported = 0;
       db.transaction(() => {
         for (const r of rows) {
-          upsertApple.run(r.day, r.parameter, r.value, r.unit);
+          if (!upsertApple.run(r.day, r.parameter, r.value, r.unit, 'file', null).changes) continue;
+          imported++;
           const s = summary.get(r.parameter) || { parameter: r.parameter, days: 0, from: r.day, to: r.day };
           s.days++;
           if (r.day < s.from) s.from = r.day;
@@ -120,9 +132,10 @@ export function createHealthImports() {
           summary.set(r.parameter, s);
         }
         db.prepare("INSERT INTO main.audit_log (entity, parameter, field, new_value, source, person_id) VALUES ('import', 'Apple Health', 'Import', ?, 'apple', person())")
-          .run(`${rows.length} Tageswerte`);
+          .run(`${imported} Tageswerte`);
+        recordSync('file', null, imported, ignored, rows.length - imported);
       })();
-      return { imported: rows.length, ignored, parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), profile: suggestProfile(profile) };
+      return { imported, ignored, ...(rows.length > imported ? { protected: rows.length - imported } : {}), parameters: [...summary.values()].sort((a, b) => a.parameter.localeCompare(b.parameter, 'de')), profile: suggestProfile(profile) };
     }
 
     app.post('/api/import/apple/file', async (req, res) => {
@@ -148,6 +161,7 @@ export function createHealthImports() {
 
       if (res.destroyed) return; // Upload abgebrochen
       if (!error) return res.json(result);
+      recordSync('file', null, 0, 0, 0, 'file');
       if (error instanceof AppleHealthError) {
         if (error.cause) console.error('Apple-Health-Import:', error.cause.message);
         return fail(400, error.message);

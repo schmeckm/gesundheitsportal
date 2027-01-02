@@ -159,6 +159,39 @@ export const MIGRATIONS = [
       );
     `);
   } },
+  // Geräte sind an die eigene Akte gebunden. Kein Klartextschlüssel in der Datenbank.
+  { version: 11, up: (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS health_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+        preferred INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, last_success INTEGER,
+        UNIQUE(person_id, name)
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS one_preferred_device ON health_devices(person_id) WHERE preferred=1;
+      CREATE TABLE IF NOT EXISTS health_syncs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+        channel TEXT NOT NULL, device_id INTEGER REFERENCES health_devices(id) ON DELETE SET NULL,
+        at_ms INTEGER NOT NULL, imported INTEGER NOT NULL DEFAULT 0,
+        ignored INTEGER NOT NULL DEFAULT 0, protected_count INTEGER NOT NULL DEFAULT 0,
+        issue TEXT
+      );
+      CREATE INDEX IF NOT EXISTS syncs_by_person ON health_syncs(person_id, id);
+    `);
+    const cols = db.prepare('PRAGMA table_info(measurements)').all().map(c => c.name);
+    if (!cols.includes('health_channel')) db.exec('ALTER TABLE measurements ADD COLUMN health_channel TEXT');
+    if (!cols.includes('health_device')) db.exec('ALTER TABLE measurements ADD COLUMN health_device INTEGER REFERENCES health_devices(id) ON DELETE SET NULL');
+    if (!cols.includes('health_locked')) db.exec(`
+      ALTER TABLE measurements ADD COLUMN health_locked INTEGER NOT NULL DEFAULT 0;
+      UPDATE measurements SET health_locked=1 WHERE source='apple' AND (person_id,id) IN (
+        SELECT a.person_id,a.entity_id FROM audit_log a WHERE a.entity='measurement'
+          AND a.source='manuell' AND a.field IN ('value','value_text','unit','measured_on')
+      );
+    `);
+  } },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1).version;
 

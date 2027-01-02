@@ -23,6 +23,7 @@ import { publicShare, sharesRouter } from './shares.js';
 import { practiceRoutes } from './practices.js';
 import { encrypt, decrypt, fingerprint } from './crypto.js';
 import { checkConfig, exitOnErrors, LAB_REMINDER_DAYS, TSH_REMINDER_DAYS, TRUST_PROXY } from './config.js';
+import { deviceReminder } from './health-devices.js';
 import { createHealthImports } from './health-imports.js';
 import { importSetupRoutes } from './import-setup.js';
 import { aiSetupRoutes } from './ai-setup.js';
@@ -1004,6 +1005,9 @@ app.patch('/api/values/:id', express.json({ limit: '5kb' }), (req, res) => {
   // Eine Korrektur meldet sich nur, wenn der Wert erst dadurch aus dem Bereich fällt
   const newlyOut = !outOfRange(current) && outOfRange({ ...current, ...changes });
   db.transaction(() => {
+    if (current.source === 'apple' && ['value', 'value_text', 'unit', 'measured_on'].some(k => k in changes)) {
+      db.prepare('UPDATE main.measurements SET health_locked=1 WHERE person_id=person() AND id=?').run(current.id);
+    }
     for (const [field, v] of Object.entries(changes)) {
       // field stammt aus der festen Liste EDITABLE oder ist value_text, daher sicher interpoliert
       db.prepare(`UPDATE main.measurements SET ${field} = ? WHERE person_id = person() AND id = ?`).run(v, current.id);
@@ -1311,7 +1315,13 @@ function reminders({ checkups = true } = {}) {
   return out;
 }
 
-app.get('/api/reminders', (req, res) => res.json(reminders({ checkups: req.query.ohne !== 'termine' })));
+app.get('/api/reminders', (req, res) => {
+  const items = reminders({ checkups: req.query.ohne !== 'termine' });
+  // Gerätehinweise nur im eigenen Portal anzeigen, nie in einer freigegebenen Akte oder über Telegram.
+  const hint = req.account === req.person && deviceReminder();
+  if (hint) items.push(hint);
+  res.json(items);
+});
 
 // ---- Zeitachse: Befunde, Einnahmen, Check-ins und Symptome nach Datum ----
 app.get('/api/timeline', (req, res) => {

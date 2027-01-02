@@ -4,7 +4,7 @@ import { api, post, put, fmtDate } from './api.js';
 import { Markdown } from './markdown.js';
 import { themed } from './theme.js';
 import { ProfilVorschlag } from './profile.jsx';
-import { isNativeApp, syncPhoneHealth } from './native.js';
+import { isNativeApp, syncPhoneHealth, syncPeriods } from './native.js';
 import { AppleWeg } from './apple-weg.jsx';
 
 export function Card({ title, icon, children, wide = false }) {
@@ -100,6 +100,7 @@ export function AppleHealth({ onDone, onBusy }) {
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(null);
   const [phone, setPhone] = useState(null);
+  const [days, setDays] = useState(30);
   const input = useRef(null);
   const native = isNativeApp();
 
@@ -112,9 +113,9 @@ export function AppleHealth({ onDone, onBusy }) {
     setError('');
     setResult(null);
     try {
-      const payload = await syncPhoneHealth();
+      const payload = await syncPhoneHealth(days);
       const r = await post('/api/import/health', payload);
-      setResult({ imported: r.imported, ignored: r.ignored, parameters: [], profile: [] });
+      setResult({ ...r, parameters: [], profile: [] });
       setPhone(await api('/api/import/health'));
       onDone?.();
     } catch (e) {
@@ -152,13 +153,18 @@ export function AppleHealth({ onDone, onBusy }) {
         <p className="small muted hint">Automatisch vom iPhone: {auto.last ? `zuletzt am ${new Date(auto.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'eingerichtet, noch nichts empfangen'}. Dafür muss das iPhone dieses Portal erreichen.</p>
       )}
       {auto && !auto.active && (
-        <p className="small muted hint">Health Auto Export schaltet ein Admin unter Einstellungen ein. Läuft das Portal nur lokal auf diesem PC, bleibt der Datei-Upload der Weg vom iPhone.</p>
+        <p className="small muted hint">Für die eigene Akte unter «Konto und Daten» einen Geräteschlüssel für Health Auto Export erstellen. Läuft das Portal nur lokal auf diesem PC, bleibt der Datei-Upload der Weg vom iPhone.</p>
       )}
       {native && (
         <>
-          <p className="small muted hint">In der App: die letzten 30 Tage aus HealthKit oder Health Connect übernehmen. Health Auto Export bleibt daneben möglich.</p>
+          <p className="small muted hint">Fehlende Tageswerte aus HealthKit oder Health Connect erneut einlesen. Je nach Berechtigung liefert das Telefon einen kürzeren Zeitraum.</p>
           <p className="small muted hint">Vom Telefon: {phone?.last ? `zuletzt am ${new Date(phone.last).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'noch nichts übernommen'}</p>
           <div className="row">
+            <label className="field"><span>Zeitraum</span>
+              <select className="input" disabled={busy} value={days} onChange={e => setDays(Number(e.target.value))}>
+                {syncPeriods.map(n => <option key={n} value={n}>Letzte {n} Tage</option>)}
+              </select>
+            </label>
             <button className="btn primary" type="button" onClick={syncPhone} disabled={busy}>Vom Telefon übernehmen</button>
           </div>
         </>
@@ -178,6 +184,7 @@ export function AppleHealth({ onDone, onBusy }) {
           {result.parameters.map((p) => (
             <div key={p.parameter}><b>{p.parameter}</b>: {p.days.toLocaleString('de-CH')} {p.days === 1 ? 'Tag' : 'Tage'}, {fmtDate(p.from)} bis {fmtDate(p.to)}</div>
           ))}
+          {result.protected > 0 && <div className="muted">{result.protected} Tageswerte wegen manueller Korrektur oder Gerätepriorität beibehalten</div>}
           {result.ignored > 0 && <div className="muted">{result.ignored.toLocaleString('de-CH')} Einträge mit unlesbarem Wert oder unbekannter Einheit ausgelassen</div>}
         </div>
       )}

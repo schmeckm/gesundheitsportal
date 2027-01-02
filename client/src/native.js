@@ -44,11 +44,20 @@ export function pairCode(input) {
   return code;
 }
 
-export async function syncPhoneHealth() {
+export const syncPeriods = [7, 30, 90];
+
+export function phoneReadOptions(days = 30) {
+  if (!syncPeriods.includes(days)) throw new Error('Bitte 7, 30 oder 90 Tage wählen.');
+  return { days };
+}
+
+export async function syncPhoneHealth(days) {
+  const options = phoneReadOptions(days);
   const { registerPlugin } = await import('@capacitor/core');
   const PortalHealth = registerPlugin('PortalHealth');
   await PortalHealth.requestPermissions();
-  const payload = await PortalHealth.readDaily({ days: 30 });
+  const payload = await PortalHealth.readDaily(options);
   if (!payload?.data?.metrics) throw new Error('Vom Telefon kamen keine Tageswerte.');
-  return payload;
+  const platform = globalThis.Capacitor?.getPlatform?.();
+  return { ...payload, channel: platform === 'android' ? 'connect' : platform === 'ios' ? 'healthkit' : 'phone' };
 }

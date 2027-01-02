@@ -77,6 +77,61 @@ test('Konten: anlegen, eigenes Passwort erzwingen, zurücksetzen, löschen', asy
   for (let i = 0; i < 30 && !fs.readFileSync(env.MOCK_LOG, 'utf8'); i++) await new Promise((x) => setTimeout(x, 50));
   assert.equal(fs.readFileSync(env.MOCK_LOG, 'utf8').trim().split('\n').length, 1);
 
+  // Geräteschlüssel schreiben immer in die eigene Akte, auch ohne globalen Schlüssel.
+  const route = '/api/account/health-devices';
+  const device = (action, id, name) => call(berta, 'POST', route, { action, id, name });
+  const send = (token, qty, headers = {}) => call('', 'POST', '/api/import/apple',
+    { person_id: 1, data: { metrics: [{ name: 'step_count', units: 'count', data: [{ date: '2026-03-01', qty }] }] } },
+    { authorization: 'Bearer ' + token, ...headers });
+  assert.equal((await call('', 'GET', route)).status, 401);
+  const added = await device('add', null, 'Telefon');
+  assert.equal(added.status, 200);
+  const { token, devices: [phone] } = added.body;
+  assert.match(token, /^ha_[0-9a-f]{64}$/);
+  assert.equal((await device('add', null, 'Telefon')).status, 409);
+  assert.deepEqual((await call(anna, 'GET', route)).body.devices, []);
+  assert.equal((await call(anna, 'POST', route, { action: 'remove', id: phone.id })).status, 404);
+  assert.equal((await send(token, 1, { 'automation-period': 'Since Last Sync' })).status, 400);
+  const stale = async cookie => (await call(cookie, 'GET', '/api/reminders?ohne=termine')).body.some(x => x.includes('48 Stunden'));
+  assert.equal(await stale(berta), false);
+  db.prepare('UPDATE health_devices SET created_at=? WHERE id=?').run(Date.now() - 49 * 3600000, phone.id);
+  assert.equal(await stale(berta), true);
+  assert.equal(await stale(anna), false);
+  assert.equal((await send(token, 1234)).body.imported, 1);
+  assert.equal(await stale(berta), false);
+  const daily = () => db.prepare("SELECT id,person_id,value FROM measurements WHERE parameter='Schritte'").all();
+  assert.deepEqual(daily().map(r => [r.person_id, r.value]), [[2, 1234]]);
+  const status = (await call(berta, 'GET', route)).body;
+  assert.ok(status.devices[0].last_success);
+  assert.equal(status.history[1].issue, 'partial');
+  assert.ok(!JSON.stringify(status).includes(token) && !JSON.stringify(status).includes('token_hash'));
+  const second = (await device('add', null, 'Tablet')).body;
+  assert.equal((await device('prefer', phone.id)).status, 200);
+  assert.equal((await send(second.token, 22)).body.protected, 1);
+  assert.equal((await send(token, 2222)).body.imported, 1);
+  assert.equal((await call(berta, 'PATCH', '/api/values/' + daily()[0].id, { value: '3210' })).status, 200);
+  assert.equal((await send(token, 9999)).body.protected, 1);
+  assert.equal(daily()[0].value, 3210);
+  const rotated = (await device('rotate', phone.id)).body.token;
+  assert.equal((await send(token, 1)).status, 401);
+  assert.equal((await send(rotated, 1)).status, 200);
+  assert.equal((await device('remove', phone.id)).status, 200);
+  assert.equal((await send(rotated, 1)).status, 401);
+  assert.equal((await send(second.token, 1)).status, 200);
+  assert.equal((await device('remove', second.devices[1].id)).status, 200);
+
+  for (const channel of ['healthkit', 'connect']) {
+    const incoming = { channel, data: { metrics: [{ name: 'step_count', units: 'count', data: [{ date: '2026-03-01', qty: 9 }] }] } };
+    const result = await call(berta, 'POST', '/api/import/health', incoming);
+    assert.equal(result.body.protected, 1);
+    const history = (await call(berta, 'GET', route)).body.history;
+    assert.equal(history[0].channel, channel);
+    assert.equal(history[0].protected_count, 1);
+    assert.equal(history[0].ignored, 0);
+  }
+  assert.deepEqual((await call(anna, 'GET', route)).body.history, []);
+  assert.equal(daily()[0].value, 3210);
+
   // Eine noch offene Seite von Anna schreibt nicht in Bertas Akte
   assert.equal((await call(berta, 'POST', '/api/questions', { text: 'x' }, { 'x-person': '1' })).status, 401);
   assert.equal((await call(berta, 'POST', '/api/questions', { text: 'x' }, { 'x-person': '2' })).status, 200);

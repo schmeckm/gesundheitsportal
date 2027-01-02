@@ -54,6 +54,7 @@ export function accountSelfRoutes(app, confirmPassword) {
     const person = req.account;
     const dump = { exported_at: new Date().toISOString(), username: req.user, person };
     for (const table of PERSONAL) dump[table] = db.prepare(`SELECT * FROM main.${table} WHERE person_id = ?`).all(person);
+    for (const device of dump.health_devices) delete device.token_hash;
     const files = [{ name: 'akte.json', data: Buffer.from(JSON.stringify(dump, null, 2)) }];
     for (const stored of scansOf(person)) {
       try {

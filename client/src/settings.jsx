@@ -139,10 +139,10 @@ function HealthAutoExport() {
       {error && <div className="alert" role="alert">{error}</div>}
       {data && (
         <fieldset disabled={busy}>
-          <legend>Health Auto Export</legend>
+          <legend>Health Auto Export · erstes Konto</legend>
           <AppleWeg />
-          <p className="muted small">Die App Health Auto Export schickt Tageswerte an dieses Portal. Die eigene Heimakte-App braucht es dafür nicht. Das schreibt nur die Akte der ersten Person.</p>
-          <p className="small">{data.active ? 'Eingeschaltet.' : 'Ausgeschaltet. Ohne diesen Weg bleibt der Datei-Upload im Browser.'}</p>
+          <p className="muted small">Die App Health Auto Export schickt Tageswerte an dieses Portal. Die eigene Heimakte-App braucht es dafür nicht. Dieser Schlüssel schreibt nur in die erste Akte. Persönliche Geräteschlüssel unter «Konto und Daten» bleiben unabhängig davon aktiv.</p>
+          <p className="small">{data.active ? 'Eingeschaltet.' : 'Schlüssel für das erste Konto ausgeschaltet.'}</p>
           {data.active && (
             <>
               <p className="muted small">In Health Auto Export eine Automation «REST API» anlegen. Fürs iPhone die Tailscale-Adresse statt dieser Seite nehmen, falls du gerade localhost offen hast.</p>
